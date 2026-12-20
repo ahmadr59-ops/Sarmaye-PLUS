@@ -1,6 +1,6 @@
 'use strict';
 const PlusOffline=(()=>{
- const version=15;
+ const version=15.1;
  const independent=()=>navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches===true;
  const scope=new URL('./',location.href).href,worker=new URL('sw.js',scope).href;
  const check='sarmaye-plus-check-1';
@@ -83,7 +83,7 @@ const PlusOffline=(()=>{
  function panel(){
    const installed=independent();
    const guide='<ol><li>در Safari روی اشتراک‌گذاری بزنید.</li><li>گزینهٔ <bdi>Add to Home Screen</bdi> را انتخاب کنید. اگر <bdi>Open as Web App</bdi> را دیدید، آن را روشن کنید و <bdi>Add</bdi> را بزنید.</li><li>از آیکون PLUS وارد شوید و همان‌جا «آماده‌سازی آفلاین» را بزنید.</li></ol>';
-   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>آزمایشی ۱۵ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
+   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>آزمایشی ۱۵٫۱ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
     (installed?'':'<details open><summary>افزودن به صفحهٔ اصلی آیفون</summary>'+guide+'</details>')+
     '<div class="leaseCard"><div id="offlineState" role="status" aria-live="polite"></div><small id="plusNetwork"></small>'+
     '<button type="button" class="primary full mt" id="prepareOffline">آماده‌سازی آفلاین</button></div>'+

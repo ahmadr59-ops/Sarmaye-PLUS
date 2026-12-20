@@ -1,4 +1,4 @@
-/* A single ordered journal. Cash/marks in whole tomans, FX quantities in hundredths.
+/* A single ordered journal. Bank amounts in tomans with one-rial precision, FX quantities in hundredths.
    Reports are projections only. A confirmed reversal retains the original event. */
 const Book = (()=>{
 'use strict';
@@ -12,6 +12,28 @@ const fx=['buy','sell','rate'], estate=['rent','repair','deposit','refund','mark
 const sum=o=>Object.values(o).reduce((x,y)=>x+y,0);
 const valid=(x,msg='مبلغ خارج از محدوده است')=>{if(!x)throw Error(msg)};
 const natural=x=>Number.isSafeInteger(x)&&x>0;
+// Whole tomans retain their original range. For sub-toman values require a
+// reversible conversion to integral rials, including after each addition.
+function cashValue(x){
+ if(Number.isSafeInteger(x))return true;
+ return Number.isFinite(x)&&Math.abs(x)<2**49&&Number.isSafeInteger(x*10)&&x*10/10===x;
+}
+function toRials(x){
+ valid(cashValue(x),'مبلغ باید با دقت یک ریال قابل نمایش باشد.');
+ return Number.isInteger(x)?BigInt(x)*10n:BigInt(x*10);
+}
+function fromRials(n){
+ const x=n%10n===0n?Number(n/10n):Number(n)/10;
+ valid(cashValue(x)&&toRials(x)===n,'مانده از محدودهٔ دقیق ریالی خارج است.');
+ return x;
+}
+function cashAdd(a,b){
+ if(Number.isSafeInteger(a)&&Number.isSafeInteger(b)){
+  const n=a+b;valid(Number.isSafeInteger(n));return n;
+ }
+ return fromRials(toRials(a)+toRials(b));
+}
+const bankAmount=(kind,x)=>['income','expense','newAccount','transfer','fxMark'].includes(kind)&&cashValue(x);
 function mul(q,p){valid(natural(p)&&Number.isSafeInteger(q)&&q>=0);const n=Number((BigInt(q)*BigInt(p)+50n)/100n);valid(Number.isSafeInteger(n));return n}
 // Persian billing periods have one-based months. Dates are evaluated in Tehran.
 const calendar=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'});
@@ -85,8 +107,8 @@ function totals(s){
  const principal=loans.reduce((n,l)=>n+(l.principal||0),0),deposits=sum(s.held);
  const exposures=Object.values(s.settlements||{});
  const prepaid=sum(exposures.filter(x=>x>0)),unpaid=Math.abs(sum(exposures.filter(x=>x<0)));
- const partners=sum(s.partnerDue),cash=sum(s.cash),property=sum(s.value),foreign=Object.keys(names).reduce((v,c)=>v+mul(s.qty[c],s.rates[c]),0),debt=partners+deposits+principal+unpaid,gross=property+foreign+cash+prepaid,net=gross-debt;
- valid([s.income,s.expense,gross,debt,net,...Object.values(s.rent),...Object.values(s.repairs)].every(Number.isSafeInteger));return {partners,cash,property,foreign,debt,gross,net,principal,deposits,unknown,prepaid,unpaid}
+ const partners=sum(s.partnerDue),cash=Object.values(s.cash).reduce(cashAdd,0),property=sum(s.value),foreign=Object.keys(names).reduce((v,c)=>v+mul(s.qty[c],s.rates[c]),0),debt=partners+deposits+principal+unpaid,gross=cashAdd(cash,property+foreign+prepaid),net=cashAdd(gross,-debt);
+ valid([s.income,s.expense,gross,net].every(cashValue)&&[debt,...Object.values(s.rent),...Object.values(s.repairs)].every(Number.isSafeInteger));return {partners,cash,property,foreign,debt,gross,net,principal,deposits,unknown,prepaid,unpaid}
 }
 function validateTitle(name,existing){
  valid(typeof name==='string'&&name.trim().length>0&&name.length<=48,'نام را وارد کنید.');
@@ -176,7 +198,7 @@ function available(s,c,loc){
 }
 function apply(s,e,deferred=false){
  const {kind:k,currency:c,property:p,account:a,amount:m,quantity:q,fee=0}=e;
- valid(Object.hasOwn(types,k)&&(natural(m)||k==='newAccount'&&m===0),'مبلغ را درست وارد کنید.');
+ valid(Object.hasOwn(types,k)&&(natural(m)||bankAmount(k,m)&&(m>0||k==='newAccount'&&m===0)),'مبلغ را درست وارد کنید.');
  if(!deferred&&!['fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
  if(estate.includes(k))valid(Object.hasOwn(s.places,p),'ملک را انتخاب کنید.');
  if(fx.includes(k))valid(Object.hasOwn(names,c),'ارز را انتخاب کنید.');
@@ -238,7 +260,7 @@ function apply(s,e,deferred=false){
    allocation=payLoan(s,e);flow=-m;expense=allocation.interest??0;break;
  case 'income':flow=income=m;break;
  case 'expense':flow=-m;expense=m;break;
- case 'transfer':valid(Object.hasOwn(s.accounts,e.to)&&e.to!==a,'دو حساب متفاوت انتخاب کنید.');s.cash[e.to]+=m;flow=-m;break;
+ case 'transfer':valid(Object.hasOwn(s.accounts,e.to)&&e.to!==a,'دو حساب متفاوت انتخاب کنید.');s.cash[e.to]=cashAdd(s.cash[e.to],m);flow=-m;break;
  case 'rent':{
    const lease=s.leases[p];
    if(e.lease||lease){
@@ -305,10 +327,10 @@ function apply(s,e,deferred=false){
    valid(k==='buy'||k==='sell');
    s.settlements[e.id]=(s.settlements[e.id]||0)+flow;flow=0;
  }
- if(flow){s.cash[a]+=flow;valid(s.cash[a]>=0,'موجودی حساب کافی نیست.');}
- s.expense+=expense;s.income+=income;
+ if(flow){s.cash[a]=cashAdd(s.cash[a],flow);valid(s.cash[a]>=0,'موجودی حساب کافی نیست.');}
+ s.expense=cashAdd(s.expense,expense);s.income=cashAdd(s.income,income);
  const next=totals(s);
- return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'||k==='newPlace'?m:0,net:next.net-prev.net,debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
+ return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'||k==='newPlace'?m:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
 }
 function read(events,blank=false,history=null){
  const state=initial(blank),rows=[],receipts=new Map(),activeRows=new Map(),byId=new Map(),voided=new Set();
@@ -352,10 +374,10 @@ function performance(rows,now,period){
  for(const row of rows){
    if(row.at<=start||row.at>now)continue;
    const i=Math.ceil((row.at-start)/86400000),d=row.diff;
-   buckets[i]+=d.net-d.opening;
-   income+=d.income;expense+=d.expense;openings+=d.opening;
+   buckets[i]=cashAdd(buckets[i],cashAdd(d.net,-d.opening));
+   income=cashAdd(income,d.income);expense=cashAdd(expense,d.expense);openings=cashAdd(openings,d.opening);
  }
- for(let i=1;i<buckets.length;i++)buckets[i]+=buckets[i-1];
+ for(let i=1;i<buckets.length;i++)buckets[i]=cashAdd(buckets[i],buckets[i-1]);
  return {series:buckets,change:buckets.at(-1),income,expense,openings};
 }
 function demo(now){
@@ -375,6 +397,6 @@ function demo(now){
  at(0,'expense',1250000,{note:'خرید روزانه',account:'wallet'});
  return events;
 }
-return {available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
+return {cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
 })();
 if(typeof module!=='undefined')module.exports=Book;

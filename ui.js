@@ -146,7 +146,7 @@ function actions(){
 }
 function accountPage(){
  const rows=all.rows.filter(e=>e.at>Date.now()-30*day);
- const total=k=>rows.reduce((v,e)=>v+e.diff[k],0);
+ const total=k=>rows.reduce((v,e)=>Book.cashAdd(v,e.diff[k]),0);
  return '<div class="cards">'+card('موجودی حساب‌ها',all.summary.cash,'finance')+card('درآمد ۳۰ روز',total('income'),'income','teal')+card('هزینهٔ ۳۰ روز',total('expense'),'expense','rose')+'</div>'+actions()+
  loanStrip()+buttonPanel('حساب‌ها','form:newAccount','حساب جدید',Object.entries(accounts).map(([a,n])=>link('account:'+a,n+'<div class="right">'+money(all.state.cash[a])+'<small>تومان</small>'+I('next',16)+'</div>','block between')).join(''))+recent()
 }
@@ -167,7 +167,7 @@ function render(){
  if(studioLocked)return;
  all=readBook(record.events);
  accounts=safeNames(all.state.accounts);places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · آزمایشی':'نسخهٔ آزمایشی ۱۵ · دفتر محلی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · آزمایشی':'نسخهٔ آزمایشی ۱۵٫۱ · دفتر محلی';
  $('#title').textContent=page==='home'?(record.transfer?'Sarmaye PLUS':migrationSession?'نمای کلی':blank?'دفتر تمرین':'نمای کلی'):pages[page];
  $('#date').textContent=page==='home'?today():(record.transfer?plusLabel(record.transfer.sample):migrationSession?'دفتر مستقل':blank?'دفتر تمرین':'دفتر نمونه')+' · تومان';
  $('#nav').innerHTML=Object.entries(pages).map(([k,n])=>link('page:'+k,I(k,23)+n,k===page?'on':'')).join('');
@@ -349,8 +349,8 @@ function inspect(act,id){
 }
 function report(){
  const rows=all.rows.filter(e=>e.at>Date.now()-30*day);
- const total=k=>rows.reduce((v,e)=>v+e.diff[k],0);
- show('گزارش ۳۰ روزه','<p class="rt">به تومان</p><div class="preview">'+row('درآمد',money(total('income')))+row('هزینه',money(total('expense')))+row('مازاد درآمد',signed(total('income')-total('expense')))+row('جمع پرداخت اقساط',money(rows.filter(e=>e.kind==='payment').reduce((n,r)=>n+r.amount,0)))+row('سود یا زیان فروش ارز',signed(total('gain')))+(total('opening')?row('مانده‌های اولیهٔ ثبت‌شده',money(total('opening'))):'')+row('تغییر بدون ماندهٔ اولیه',signed(total('net')-total('opening')))+'</div>'+row('دارایی ناخالص',money(all.summary.gross))+(all.summary.prepaid?row('مطالبات صرافی',money(all.summary.prepaid)):'')+(all.summary.unpaid?row('بدهی صرافی',money(all.summary.unpaid)):'')+row('بدهی ودیعه',money(all.summary.deposits))+(all.summary.partners?row('بدهی به شریک از اجاره',money(all.summary.partners)):'')+row('اصل وام‌های مشخص',money(all.summary.principal))+row(all.summary.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی',money(all.summary.net))+(all.summary.unknown?'<p class="rt attention">وام بدون ماندهٔ اصل در بدهی کسر نشده است.</p>':'')+'<p class="rt mt">اصل قسط هزینه نیست. سود مشخص‌شده در هزینه‌ها آمده و پرداخت تفکیک‌نشده فقط از وجه نقد کم شده است. تغییرات دوره شامل تغییر ارزش ارز و ملک است. سود فروش جدا از درآمد است. جابه‌جایی بین حساب‌ها و دریافت ودیعه درآمد محسوب نمی‌شوند.</p>');
+ const total=k=>rows.reduce((v,e)=>Book.cashAdd(v,e.diff[k]),0);
+ show('گزارش ۳۰ روزه','<p class="rt">به تومان</p><div class="preview">'+row('درآمد',money(total('income')))+row('هزینه',money(total('expense')))+row('مازاد درآمد',signed(Book.cashAdd(total('income'),-total('expense'))))+row('جمع پرداخت اقساط',money(rows.filter(e=>e.kind==='payment').reduce((n,r)=>n+r.amount,0)))+row('سود یا زیان فروش ارز',signed(total('gain')))+(total('opening')?row('مانده‌های اولیهٔ ثبت‌شده',money(total('opening'))):'')+row('تغییر بدون ماندهٔ اولیه',signed(Book.cashAdd(total('net'),-total('opening'))))+'</div>'+row('دارایی ناخالص',money(all.summary.gross))+(all.summary.prepaid?row('مطالبات صرافی',money(all.summary.prepaid)):'')+(all.summary.unpaid?row('بدهی صرافی',money(all.summary.unpaid)):'')+row('بدهی ودیعه',money(all.summary.deposits))+(all.summary.partners?row('بدهی به شریک از اجاره',money(all.summary.partners)):'')+row('اصل وام‌های مشخص',money(all.summary.principal))+row(all.summary.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی',money(all.summary.net))+(all.summary.unknown?'<p class="rt attention">وام بدون ماندهٔ اصل در بدهی کسر نشده است.</p>':'')+'<p class="rt mt">اصل قسط هزینه نیست. سود مشخص‌شده در هزینه‌ها آمده و پرداخت تفکیک‌نشده فقط از وجه نقد کم شده است. تغییرات دوره شامل تغییر ارزش ارز و ملک است. سود فروش جدا از درآمد است. جابه‌جایی بین حساب‌ها و دریافت ودیعه درآمد محسوب نمی‌شوند.</p>');
 }
 document.addEventListener('click',ev=>{
  const btn=ev.target.closest('[data-do]');if(!btn)return;

@@ -42,20 +42,37 @@ const Reconcile=(()=>{
   const reordered=!rows.length&&A.s.tx.some((t,i)=>t.id!==B.s.tx[i].id);
   return {rows,other,reordered,match:!rows.length&&!other.length&&!reordered};
  }
- function finance(s){
+ const faNumber=n=>n.toLocaleString('fa-IR',{useGrouping:false});
+ function finance(s,fileIndex){
+  const sourceLabel='پشتیبان سرمایه'+(fileIndex?' دوم':'');
+  function amountError(x){
+   if(typeof x!=='number'||!Number.isFinite(x))return 'مبلغ عددی نیست';
+   if(x<0)return 'مبلغ منفی است';
+   if(!B.cashValue(x))return x>=2**49?'مبلغ از محدودهٔ دقیق خارج است':'مبلغ با دقت یک ریال قابل ثبت نیست';
+   return '';
+  }
   const tx=index(s.tx,'تراکنش‌ها'),accounts=index(s.accounts,'حساب‌ها'),pairs=new Map(),source=new Map(),cash=new Map(),seen=new Map(),issues=[],operations=[];
   const describe=t=>({date:when(t),amount:t.a,kind:t.tp==='income'?'واریز':'برداشت',account:clean(accounts.get(t.accId)?.name)||clean(accounts.get(t.accId)?.bank)||'بدون حساب',note:clean(t.dsc),id:t.id});
   for(const [k,v] of accounts){
-   const n=v.initBalance??0;need(whole(n),'ماندهٔ اولیهٔ حساب نامعتبر است.');
-   cash.set(k,n);source.set(k,BigInt(n));
+   const n=v.initBalance??0;need(B.cashValue(n),sourceLabel+' · ماندهٔ اولیهٔ حساب '+faNumber(cash.size+1)+' با دقت یک ریال قابل ثبت نیست.');
+   cash.set(k,n);source.set(k,B.toRials(n));
   }
   const loans=index(s.loans??[],'وام‌ها');
   const issue=(msg,t)=>issues.push({msg,t:t&&describe(t)});
+  // Never report a partial balance or guess direction for an unreadable row.
+  const invalid=[];
+  let row=0,rialCount=0;
   for(const t of tx.values()){
-   need(['income','expense'].includes(t.tp)&&whole(t.a)&&t.a>=0,'جهت یا مبلغ تراکنش معتبر نیست.');
+   row++;
+   const why=[!['income','expense'].includes(t.tp)&&'نوع واریز یا برداشت مشخص نیست',amountError(t.a)].filter(Boolean);
+   if(why.length)invalid.push('ردیف '+faNumber(row)+' · '+why.join(' و '));
+   else if(!whole(t.a))rialCount++;
+  }
+  need(!invalid.length,sourceLabel+' · '+faNumber(invalid.length)+' تراکنش نیاز به بررسی دارد. '+invalid.slice(0,3).join('، ')+(invalid.length>3?' و موارد دیگر':'')+'. فایل اصلی را تغییر ندهید.');
+  for(const t of tx.values()){
    if(!when(t))issue('تاریخ تراکنش ناقص یا نامعتبر است.',t);
    if(!accounts.has(t.accId))issue('حساب تراکنش پیدا نشد.',t);
-   else source.set(t.accId,source.get(t.accId)+BigInt(t.tp==='income'?t.a:-t.a));
+   else source.set(t.accId,source.get(t.accId)+B.toRials(t.tp==='income'?t.a:-t.a));
    if(t.isTransfer){
     if(!id(t.transferId)){issue('انتقال بدون شناسه است.',t);continue}
     if(!pairs.has(t.transferId))pairs.set(t.transferId,[]);
@@ -80,18 +97,18 @@ const Reconcile=(()=>{
   const touched=new Set();
   for(const op of operations){
    for(const [k,v] of [[op.from,-op.amount],[op.to,op.amount]])if(cash.has(k)){
-    const n=cash.get(k)+v;need(whole(n),'مانده از محدودهٔ عددی خارج است.');cash.set(k,n);
+    cash.set(k,B.cashAdd(cash.get(k),v));
    }
    for(const key of op.ids){need(!touched.has(key));touched.add(key)}
   }
   const balances=[];
   for(const [k,n] of source){
-   need(whole(Number(n)));
+   const before=B.fromRials(n);
    const account=accounts.get(k);
-   balances.push({name:clean(account.name)||clean(account.bank)||clean(k),before:Number(n),after:cash.get(k)});
+   balances.push({name:clean(account.name)||clean(account.bank)||clean(k),before,after:cash.get(k)});
   }
   const covered=touched.size===tx.size&&[...tx.values()].every(t=>accounts.has(t.accId)&&when(t))&&balances.every(b=>b.before===b.after);
-  return {s,tx,describe,summary:{issues,transfers,balances,covered,count:tx.size,operations:operations.length,unpaired:tx.size-touched.size}};
+  return {s,tx,describe,summary:{issues,transfers,balances,rialCount,covered,count:tx.size,operations:operations.length,unpaired:tx.size-touched.size}};
  }
  function checkLinks(s,f,p){
   const issues=[],fx=new Map(),homes=new Map(),seen=new Set(),matched={fx:0,property:0};

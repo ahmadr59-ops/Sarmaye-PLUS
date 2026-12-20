@@ -15,7 +15,7 @@ function auditSample(mode){
 }
 function intakePage(){
  if(hidden)return show('بررسی فایل‌های قبلی','<p>برای مقایسهٔ مبالغ، ابتدا نمایش ارقام را روشن کنید.</p>'+link('close','بستن','secondary full mt'));
- show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">کپی پشتیبان سرمایه و در صورت نیاز پشتیبان صرافی و املاک را انتخاب کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
+ show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۱۵٫۱ · کپی پشتیبان سرمایه و در صورت نیاز پشتیبان صرافی و املاک را انتخاب کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
  '<input hidden type="file" id="auditPick" accept=".json,application/json" multiple>'+
  actionBtn('auditChoose','انتخاب فایل‌های پشتیبان','primary')+
  '<div id="auditFiles"></div><p class="neg" id="auditIssue" role="alert"></p>'+
@@ -126,6 +126,7 @@ function auditResult(node,data,titles,sample){
  }
  for(const [i,f] of r.finance.entries()){
   html+='<details '+(!d?'open':'')+'><summary>سرمایه'+(d?(i?' · دوم':' · اول'):'')+' · '+fa(f.count)+' تراکنش'+(f.issues.length?' · '+fa(f.issues.length)+' هشدار':'')+'</summary>'+
+   (f.rialCount?row('مبالغ با دقت ریال، بدون گرد کردن',fa(f.rialCount)+' ردیف'):'')+
    (f.covered?row('عملیات پس از تطبیق',fa(f.operations))+row('انتقال داخلی دوطرفه',fa(f.transfers)):'<p class="neg">تطبیق همهٔ حساب‌ها ممکن نشد. حساب‌ها و دو طرف انتقال را بررسی کنید.</p>')+
    pages(f.issues,problem)+'<details><summary>ماندهٔ حساب‌ها به تومان</summary><p class="rt">ماندهٔ مبدأ از ردیف‌های فایل و ماندهٔ بازسازی از عملیات تطبیق‌یافته محاسبه شده است.</p>'+
    pages(f.balances,b=>'<div class="trialDetail"><b>'+esc(b.name)+'</b>'+row('مبدأ',money(b.before))+row('بازسازی',money(b.after))+'</div>')+'</details></details>';

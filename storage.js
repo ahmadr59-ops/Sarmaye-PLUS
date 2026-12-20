@@ -22,7 +22,7 @@ function journalStore(storage,codec,ledger){
      }
      if(e.credit!=null&&typeof e.credit!=='boolean'||e.dueIndex!=null&&(!Number.isInteger(e.dueIndex)||e.dueIndex<0)||e.link!==undefined||e.inLink!==undefined||e.inReceipt!==undefined||e.coverNext!=null&&typeof e.coverNext!=='boolean')throw Error('ثبت ناشناخته');
      for(const f of ['note','name','tenant'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
-     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f]))throw Error('عدد نامعتبر');
+     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])))throw Error('عدد نامعتبر');
      if(e.receipt!=null&&(typeof e.receipt!=='string'||!/^[a-f0-9]{64}$/.test(e.receipt)))throw Error('شناسهٔ پیامک نامعتبر');
      if(e.start&&(!Number.isInteger(e.start.y)||!Number.isInteger(e.start.m)||!Number.isInteger(e.start.d)))throw Error('تاریخ نامعتبر');
    }

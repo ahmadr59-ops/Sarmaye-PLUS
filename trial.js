@@ -126,12 +126,12 @@ const Trial=(()=>{
        if(owner)s.partnerDue[e.property]+=amount-income;
      }else return normal(s,e);
      if(flow){
-       check(Object.hasOwn(s.accounts,account)&&s.cash[account]+flow>=0,'ماندهٔ حساب برای پرداخت کافی نیست.');
-       s.cash[account]+=flow;
+       check(Object.hasOwn(s.accounts,account)&&B.cashAdd(s.cash[account],flow)>=0,'ماندهٔ حساب برای پرداخت کافی نیست.');
+       s.cash[account]=B.cashAdd(s.cash[account],flow);
      }
-     s.income+=income;s.expense+=expense;
+     s.income=B.cashAdd(s.income,income);s.expense=B.cashAdd(s.expense,expense);
      const after=B.totals(s);
-     return {flow,income,expense,net:after.net-before.net,principal:after.principal-before.principal,opening:0,gain:0,property:0,fx:0,debt:after.debt-before.debt};
+     return {flow,income,expense,net:B.cashAdd(after.net,-before.net),principal:after.principal-before.principal,opening:0,gain:0,property:0,fx:0,debt:after.debt-before.debt};
    }
    return B.read(events,true,post);
  }
@@ -169,15 +169,16 @@ const Trial=(()=>{
    const first=Math.min(end,...s.tx.map(when));
    for(const [id,a] of accounts){
      if(id===mirror)continue;
-     check(a.kind==='bank'&&Number.isSafeInteger(a.initBalance??0)&&(a.initBalance??0)>=0,'نوع یا ماندهٔ اولیهٔ حساب نیاز به بررسی دارد.');
+     check(a.kind==='bank'&&B.cashValue(a.initBalance??0)&&(a.initBalance??0)>=0,'نوع یا ماندهٔ اولیهٔ حساب نیاز به بررسی دارد.');
      bank.set(id,a.initBalance??0);insert('a_'+id,first,'newAccount',bank.get(id),{name:a.name});
    }
    const ctx={check,index,ident,positive,insert,when,end,matched,dateOf};
    const loanReports=H.loans(ctx,s,bank,first),stages=[],plans=new Map();
    for(const t of tx.values()){
-     check(accounts.has(t.accId)&&positive(t.a)&&['income','expense'].includes(t.tp)&&when(t)<=end,'تراکنش بانکی نامعتبر یا خارج از بازه است.');
+     check(accounts.has(t.accId)&&B.cashValue(t.a)&&t.a>0&&['income','expense'].includes(t.tp)&&when(t)<=end,'تراکنش بانکی نامعتبر یا خارج از بازه است.');
+     if(!Number.isSafeInteger(t.a))check(!t.loanId&&!t.home&&!t.amlakSent&&!t.fxRef&&!t.sarafiSent,'مبلغ ریالی مرتبط با وام، املاک یا معاملهٔ ارز نیاز به بررسی دارد.');
      check(!t.sfSpend&&!t.isOpening&&!t.fxId&&!t.isAdjust&&!t.transferFeeFor,'تراکنش ویژهٔ مالی نیاز به بررسی جداگانه دارد.');
-     if(bank.has(t.accId))bank.set(t.accId,bank.get(t.accId)+(t.tp==='income'?t.a:-t.a));
+     if(bank.has(t.accId))bank.set(t.accId,B.cashAdd(bank.get(t.accId),t.tp==='income'?t.a:-t.a));
      if(mirror&&t.accId===mirror&&t.nature==='revaluation'){
        check(t.sarafi===1&&t.cat==='revaluation'&&!t.isTransfer&&!t.transferId&&!t.loanId&&!t.home&&!t.amlakSent&&!t.fxRef&&!t.sarafiSent&&!t.installmentId&&!t.balanceCorrection,'ثبت ارزش‌گذاری حساب واسط قابل تأیید نیست.');
        insert('fm_'+t.id,when(t),'fxMark',t.a,{direction:t.tp});
@@ -369,7 +370,7 @@ const Trial=(()=>{
      balance('گزارش قبلی املاک',a.value,propValue);
    }
    const extra=assess(st,loanReports,stages,plans,contracts,balance,end);
-   const net=[...bank.values()].reduce((n,v)=>n+v,0)+fxValue+propValue-deposit-extra.debt-[...partners.values()].reduce((a,b)=>a+b,0);
+   const net=B.cashAdd([...bank.values()].reduce(B.cashAdd,0),fxValue+propValue-deposit-extra.debt-[...partners.values()].reduce((a,b)=>a+b,0));
    balance('خالص دارایی',net,result.summary.net);
    const issues=checks.filter(c=>!c.ok).map(c=>c.label+' با ماندهٔ بازسازی‌شده یکسان نیست.');
    return {checks,matched,diff,issues,net,extra,...(issues.length?{}:{events})};
