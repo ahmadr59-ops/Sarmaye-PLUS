@@ -1,0 +1,152 @@
+'use strict';
+function auditSample(mode){
+ const {s,copy,fx,property}=Trial.files(mode==='three'?'complex':mode==='advanced'?'advanced':'clean');
+ for(const book of [s,copy]){
+  book.cats={income:[],expense:[]};book.schemaVersion=2;
+  if(mode==='gap')while(book.tx.length<797){
+   const i=book.tx.length;
+   book.tx.push({id:'ex'+i,tp:'expense',y:1405,m:8,day:1+i%6,accId:'bank',a:1000+i});
+  }
+ }
+ property.state.schemaVersion=1;
+ if(mode==='gap')copy.tx.push({id:'ex797',tp:'expense',y:1405,m:8,day:7,accId:'bank',a:250000,dsc:'خرید نمونه'});
+ const list=mode==='gap'?[s,copy]:[s,fx,property];
+ return list.map((o,i)=>new File([JSON.stringify(o)],['دفتر نمونه',mode==='gap'?'پشتیبان نمونه':'صرافی نمونه','املاک نمونه'][i]+'.json',{type:'application/json'}));
+}
+function intakePage(){
+ if(hidden)return show('بررسی فایل‌های قبلی','<p>برای مقایسهٔ مبالغ، ابتدا نمایش ارقام را روشن کنید.</p>'+link('close','بستن','secondary full mt'));
+ show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">کپی پشتیبان سرمایه و در صورت نیاز پشتیبان صرافی و املاک را انتخاب کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
+ '<input hidden type="file" id="auditPick" accept=".json,application/json" multiple>'+
+ actionBtn('auditChoose','انتخاب فایل‌های پشتیبان','primary')+
+ '<div id="auditFiles"></div><p class="neg" id="auditIssue" role="alert"></p>'+
+ '<div id="auditResult" aria-live="polite"></div>'+
+ '<div id="auditExamples"><h3 class="mt">امتحان با دادهٔ ساختگی</h3>'+actionBtn('auditGap','اختلاف ۷۹۷ و ۷۹۸ تراکنش')+actionBtn('auditThree','تطبیق هر سه بخش')+actionBtn('auditAdvanced','ملک شراکتی، دو محل ارز و اقساط متغیر')+'</div>'+
+ '<p class="rt mt">فقط خواندن روی همین دستگاه. این ابزار فایل و رمز را ارسال یا ذخیره نمی‌کند. با بستن پنجره گزارش پاک می‌شود.</p>'+
+ '<details><summary>کدام فایل‌ها را می‌توانم بررسی کنم؟</summary><p class="rt">حداکثر دو فایل سرمایه، یک فایل صرافی و یک فایل املاک با پسوند JSON، هر کدام تا ۸ مگابایت. فایل‌های رمزدار با رمز همان پشتیبان باز می‌شوند. نیازی به توکن GitHub نیست. «اول» و «دوم» ترتیب انتخاب‌اند و تازگی فایل را نشان نمی‌دهند.</p></details></div>');
+ const panel=$('#intake'),pick=$('#auditPick'),choose=$('#auditChoose'),list=$('#auditFiles'),err=$('#auditIssue'),result=$('#auditResult'),examples=$('#auditExamples');
+ let entries=[],busy=false,revision=0;
+ const ctrl=new AbortController();
+ const active=n=>n===revision&&panel.isConnected&&modal.open&&!studioLocked&&!ctrl.signal.aborted;
+ function clear(){
+  revision++;busy=false;entries=[];pick.value='';list.replaceChildren();result.replaceChildren();
+  choose.disabled=false;choose.hidden=false;examples.hidden=false;err.textContent='';
+ }
+ const done=()=>{ctrl.abort();clear()};
+ modal.addEventListener('close',done,{once:true,signal:ctrl.signal});
+ window.addEventListener('pagehide',done,{once:true,signal:ctrl.signal});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&(result.hasChildNodes()||busy)){clear()}else if(document.hidden){for(const x of list.querySelectorAll('input'))x.value=''}
+ },{signal:ctrl.signal});
+ function draw(){
+  err.textContent='';result.replaceChildren();examples.hidden=!!entries.length;choose.hidden=entries.length>=4;
+  choose.textContent=entries.length?'افزودن فایل دیگر':'انتخاب فایل‌های پشتیبان';
+  list.innerHTML=entries.map((x,i)=>'<div class="auditFile"><div class="between"><b>'+Intake.labels[x.kind]+'</b><button type="button" class="plain" data-remove="'+i+'">حذف از فهرست</button></div><bdi>'+esc(x.name)+'</bdi>'+
+  (x.locked?'<label>رمز فایل '+fa(i+1)+'<input type="password" dir="ltr" autocomplete="off" maxlength="512" id="auditKey'+i+'"></label>':'')+'</div>').join('')+
+  (entries.length?actionBtn('auditRun','بررسی بدون تغییر اطلاعات','primary'):'');
+  if(entries.length)$('#auditRun').onclick=()=>run(false);
+  for(const b of list.querySelectorAll('[data-remove]'))b.onclick=()=>{if(!busy){entries.splice(+b.dataset.remove,1);draw()}};
+ }
+ choose.onclick=()=>{if(!busy)pick.click()};
+ pick.onchange=()=>addFiles(Array.from(pick.files),false);
+ async function addFiles(files,sample){
+  if(!files.length||busy)return;
+  const n=++revision;pick.value='';busy=true;choose.disabled=true;
+  try{
+   Intake.need(files.length+entries.length<=4,'حداکثر چهار فایل قابل بررسی است.');
+   const incoming=[];
+   for(const file of files){
+    const value=await Intake.open(file);
+    if(!active(n))return;
+    incoming.push({...value,name:file.name});
+   }
+   const next=entries.concat(incoming);
+   for(const k of ['s','f','p'])Intake.need(next.filter(x=>x.kind===k).length<=(k==='s'?2:1),'تعداد فایل‌های '+Intake.labels[k]+' بیشتر از حد مجاز است.');
+   entries=next;draw();if(sample){busy=false;await run(true)}
+  }catch(e){if(active(n))err.textContent=Intake.safeMsg(e)}
+  finally{if(active(n)){busy=false;choose.disabled=false}}
+ };
+ async function run(sample){
+  if(busy)return;
+  busy=true;const n=++revision;choose.disabled=true;err.textContent='در حال بررسی…';
+  let current=0;
+  try{
+   const files=[],titles=[];
+   for(const [i,x] of entries.entries()){
+    current=i+1;
+    const input=list.querySelector('#auditKey'+i);
+    const decoded=await Intake.decode(x.value,input?.value);
+    if(!active(n))return;
+    files.push(decoded);if(x.kind==='s')titles.push(x.name);
+   }
+   current=0;
+   const data=Migration.inspect(files);
+   if(!active(n))return;
+   auditResult(result,data,titles,sample);
+   if(data.plan)$('#openIndependent').onclick=()=>{
+    if(!active(n))return;
+    try{enterMigration(data,sample)}catch{err.textContent='دفتر مستقل باز نشد. دفتر قبلی تغییری نکرد.'}
+   };
+   err.textContent='';choose.hidden=true;list.replaceChildren();entries=[];examples.hidden=true;
+   modal.scrollTop=0;
+   $('#auditReset').onclick=()=>{clear();draw();modal.scrollTop=0};
+  }catch(e){
+   if(active(n))err.textContent=(current?'فایل '+fa(current)+' · ':'')+Intake.safeMsg(e);
+  }finally{
+   for(const input of list.querySelectorAll('input'))input.value='';
+   if(active(n)){busy=false;choose.disabled=false}
+  }
+ }
+ for(const [key,mode] of [['#auditGap','gap'],['#auditThree','three'],['#auditAdvanced','advanced']])$(key).onclick=()=>{if(!busy)addFiles(auditSample(mode),true)};
+}
+function auditResult(node,data,titles,sample){
+ const r=data.report;
+ const d=r.comparison,errors=r.links.issues.length+r.finance.reduce((n,f)=>n+f.issues.length,0);
+ const issue=errors||d&&!d.match||!data.plan;
+ const sections=[];
+ const text=t=>'<div class="auditEntry">'+esc(t.kind)+' · '+money(t.amount)+' تومان'+
+  '<div class="rt">'+esc(t.account)+' · <bdi dir="ltr">'+esc(t.date||'تاریخ نامشخص')+'</bdi>'+(t.note?' · '+esc(t.note):'')+'</div><small>شناسهٔ ثبت <bdi>'+esc(t.id)+'</bdi></small></div>';
+ const problem=x=>'<div class="trialDetail">'+esc(x.msg)+(x.t?text(x.t):'')+(x.other?text(x.other):'')+'</div>';
+ function pages(items,render){
+  if(!items.length)return '';
+  const n=sections.push({items,render})-1;
+  return '<div class="auditList" data-page="'+n+'"></div>';
+ }
+ const status=d&&!d.match?(d.rows.length?fa(d.rows.length)+' تراکنش نیاز به بررسی دارد':'محتوای تراکنش‌ها برابر است. فایل‌ها تفاوت دارند'):errors?'موارد نیازمند بررسی':d?'دو نسخهٔ سرمایه برابرند':'بررسی اولیه انجام شد';
+ let html='<div class="trialResult '+(issue?'trialReview':'trialOk')+'"><b>'+I(issue?'search':'check',21)+status+'</b>'+(sample?'نمونهٔ ساختگی · ':'')+'هیچ اطلاعاتی وارد دفتر نشد.</div>';
+ if(!d||d.match)html+=migrationSummary(data);
+ if(d){
+  const count=n=>fa(d.rows.filter(x=>x.side===n).length);
+  html+='<div class="preview">'+titles.map((v,i)=>row('فایل '+(i?'دوم':'اول')+' · <bdi>'+esc(v)+'</bdi>',fa(r.finance[i].count)+' تراکنش')).join('')+
+   row('فقط در اول',count(1))+row('فقط در دوم',count(2))+row('با محتوای متفاوت',count(0))+'</div>'+
+   (d.other.length?'<p class="rt">تفاوت‌های دیگر در '+d.other.map(esc).join('، ')+'</p>':'')+
+   (d.reordered?'<p class="rt">ترتیب ثبت‌ها تفاوت دارد.</p>':'')+
+   pages(d.rows,x=>'<div class="trialDetail"><b>'+(x.side===1?'فقط در فایل اول':x.side===2?'فقط در فایل دوم':'تغییر در '+x.fields.map(esc).join('، '))+'</b>'+
+    (x.a?(x.side?'':'<p>اول</p>')+text(x.a):'')+(x.b?(x.side?'':'<p>دوم</p>')+text(x.b):'')+'</div>')+
+   (!d.match?'<p class="rt mt">هر دو فایل را نگه دارید. ردیف متفاوت را با رسید اصلی بررسی کنید. هیچ نسخه‌ای برای تطبیق با بخش‌های دیگر انتخاب نشد.</p>':'<p class="rt">زمان ذخیره و شمارهٔ بازبینی در مقایسه لحاظ نمی‌شوند.</p>');
+ }
+ for(const [i,f] of r.finance.entries()){
+  html+='<details '+(!d?'open':'')+'><summary>سرمایه'+(d?(i?' · دوم':' · اول'):'')+' · '+fa(f.count)+' تراکنش'+(f.issues.length?' · '+fa(f.issues.length)+' هشدار':'')+'</summary>'+
+   (f.covered?row('عملیات پس از تطبیق',fa(f.operations))+row('انتقال داخلی دوطرفه',fa(f.transfers)):'<p class="neg">تطبیق همهٔ حساب‌ها ممکن نشد. حساب‌ها و دو طرف انتقال را بررسی کنید.</p>')+
+   pages(f.issues,problem)+'<details><summary>ماندهٔ حساب‌ها به تومان</summary><p class="rt">ماندهٔ مبدأ از ردیف‌های فایل و ماندهٔ بازسازی از عملیات تطبیق‌یافته محاسبه شده است.</p>'+
+   pages(f.balances,b=>'<div class="trialDetail"><b>'+esc(b.name)+'</b>'+row('مبدأ',money(b.before))+row('بازسازی',money(b.after))+'</div>')+'</details></details>';
+ }
+ if(r.fx!=null||r.properties!=null){
+  html+='<h3 class="mt">رسیدهای مرتبط با بانک</h3>';
+  if(r.fx!=null)html+=row('معامله‌های صرافی',fa(r.fx))+(r.joined?row('پرداخت‌های تطبیق‌یافته',fa(r.links.matched.fx)):'');
+  if(r.properties!=null)html+=row('ملک‌ها',fa(r.properties))+row('دریافت‌های اجاره',fa(r.rents))+(r.joined?row('رسیدهای ملک تطبیق‌یافته',fa(r.links.matched.property)):'');
+  if(!r.joined&&r.finance.length&&(!d||d.match))html+='<p class="rt">تا بررسی ردیف‌های ناقص سرمایه، تطبیق رسیدها متوقف است.</p>';
+  if(!r.finance.length)html+='<p class="rt">برای تطبیق رسیدها، فایل سرمایه را هم انتخاب کنید.</p>';
+  html+=pages(r.links.issues,problem);
+ }
+ if(d&&!d.match)html+=migrationSummary(data);
+ html+=actionBtn('auditReset','پاک کردن گزارش و بررسی دوباره');
+ node.innerHTML=html;
+ for(const el of node.querySelectorAll('[data-page]')){
+  const {items,render}=sections[+el.dataset.page];let start=0;
+  function showPage(){
+   el.innerHTML=items.slice(start,start+12).map(render).join('')+(items.length>12?'<div class="between"><button type="button" class="plain" '+(!start?'disabled':'')+'>قبلی</button><small>'+fa(start+1)+' تا '+fa(Math.min(start+12,items.length))+' از '+fa(items.length)+'</small><button type="button" class="plain" '+(start+12>=items.length?'disabled':'')+'>بعدی</button></div>':'');
+   el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{start+=i?12:-12;showPage();el.scrollIntoView({block:'start'})});
+  }
+  showPage();
+ }
+}

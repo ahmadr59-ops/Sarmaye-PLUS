@@ -1,0 +1,380 @@
+/* A single ordered journal. Cash/marks in whole tomans, FX quantities in hundredths.
+   Reports are projections only. A confirmed reversal retains the original event. */
+const Book = (()=>{
+'use strict';
+const names={USD:'دلار آمریکا',EUR:'یورو',CNY:'یوان چین',AED:'درهم امارات',TRY:'لیر ترکیه',GBP:'پوند انگلیس',CAD:'دلار کانادا'};
+const rates={USD:100000,EUR:117000,CNY:14000,AED:27200,TRY:2400,GBP:136000,CAD:73000};
+const accounts={main:'حساب روزمره',save:'پس‌انداز',wallet:'کیف پول'};
+const places={flat:'آپارتمان بهار',shop:'واحد تجاری'};
+const propertyTypes={res:'مسکونی',villa:'ویلا',com:'تجاری',store:'انبار',factory:'صنعتی',parcel:'زمین',flat:'آپارتمان',house:'خانه',shop:'مغازه',office:'دفتر کار',garden:'باغ',orchard:'باغچه',land:'زمین مسکونی',farm:'زمین کشاورزی',other:'سایر'};
+const types={fxMark:'سابقهٔ ارزش‌گذاری صرافی',custody:'محل‌های نگهداری ارز',relocate:'جابه‌جایی ارز',renewal:'تمدید اجاره',order:'معاملهٔ مرحله‌ای',settle:'تسویهٔ ارز',deliver:'تحویل ارز',balanceCheck:'ماندهٔ اصل وام',loan:'وام جاری',payment:'پرداخت قسط',newAccount:'افزودن حساب',newPlace:'افزودن ملک',lease:'قرارداد اجاره',expense:'هزینه',income:'درآمد',transfer:'انتقال وجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'دریافت اجاره',repair:'هزینهٔ ملک',deposit:'دریافت ودیعه',refund:'استرداد ودیعه',mark:'ارزش‌گذاری ملک'};
+const fx=['buy','sell','rate'], estate=['rent','repair','deposit','refund','mark'];
+const sum=o=>Object.values(o).reduce((x,y)=>x+y,0);
+const valid=(x,msg='مبلغ خارج از محدوده است')=>{if(!x)throw Error(msg)};
+const natural=x=>Number.isSafeInteger(x)&&x>0;
+function mul(q,p){valid(natural(p)&&Number.isSafeInteger(q)&&q>=0);const n=Number((BigInt(q)*BigInt(p)+50n)/100n);valid(Number.isSafeInteger(n));return n}
+// Persian billing periods have one-based months. Dates are evaluated in Tehran.
+const calendar=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'});
+function localDay(at=Date.now()){
+ const parts=Object.fromEntries(calendar.formatToParts(at).map(x=>[x.type,Number(x.value)]));
+ return {y:parts.year,m:parts.month,d:parts.day};
+}
+const monthIndex=t=>t.y*12+t.m-1;
+const lengthCache=new Map();
+function days(y,m){
+ if(m<7)return 31;
+ if(m<12)return 30;
+ if(!lengthCache.has(y)){
+  const leap=[18,19,20,21,22].some(day=>{const end=localDay(Date.UTC(y+622,2,day,9));return end.y===y&&end.m===12&&end.d===30});
+  lengthCache.set(y,leap?30:29);
+ }
+ return lengthCache.get(y);
+}
+function dueAt(lease,i){
+ if(lease.schedule?.[i])return lease.schedule[i].date;
+ const idx=monthIndex(lease.start)+i,y=Math.floor(idx/12),m=idx%12+1;
+ return {y,m,d:Math.min(days(y,m),lease.start.d)};
+}
+function schedule(start,term,amount,offset=0){
+ return Array.from({length:term},(_,i)=>({date:dueAt({start},i+offset),amount,paid:0}));
+}
+function allocate(l,e){
+ const list=l.schedule;
+ const index=e.dueIndex??list.findIndex(d=>d.paid<d.amount);
+ valid(Number.isInteger(index)&&index>=0&&index<list.length&&list[index].paid<list[index].amount,'سررسید انتخابی تسویه شده یا موجود نیست.');
+ let rest=e.amount;
+ const parts=[];
+ for(let i=index;i<list.length&&rest;i++){
+   const item=list[i],a=Math.min(rest,item.amount-item.paid);
+   if(!a)continue;
+   item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+ }
+ valid(!rest,'مبلغ بیشتر از ماندهٔ سررسید انتخابی و ماه‌های بعد است.');
+ l.paid+=e.amount;
+ return parts;
+}
+function period(lease,now=localDay()){
+ if(lease.schedule){
+   const list=lease.schedule;
+   let due=0,full=0,arrears=0,advance=0,total=0;
+   for(const d of list){
+     total+=d.amount;
+     if(monthIndex(d.date)<monthIndex(now)||monthIndex(d.date)===monthIndex(now)&&d.date.d<=now.d){
+       due++;arrears+=d.amount-d.paid;
+     }else advance+=d.paid;
+     if(d.paid===d.amount)full++;
+   }
+   const index=list.findIndex(d=>d.amount>d.paid),next=list[index];
+   return {due,full,arrears,advance,total,index,left:total-lease.paid,next:next?.date||null,installment:next?next.amount-next.paid:0,end:lease.end||dueAt(lease,lease.term)};
+ }
+ const elapsed=monthIndex(now)-monthIndex(lease.start);
+ const due=Math.max(0,Math.min(lease.term,elapsed+Number(now.d>=dueAt(lease,elapsed).d)));
+ const full=Math.floor(lease.paid/lease.monthly);
+ const left=lease.term*lease.monthly-lease.paid;
+ const arrears=Math.max(0,due*lease.monthly-lease.paid);
+ return {due,left,arrears,full,next:full<lease.term?dueAt(lease,full):null,
+   installment:left?lease.monthly-lease.paid%lease.monthly:0,end:dueAt(lease,lease.term)};
+}
+const emptyFX=()=>Object.fromEntries(Object.keys(names).map(c=>[c,0]));
+function initial(blank=false){
+ if(blank)return {locations:{},stock:{},owners:{},partnerDue:{},orders:{},settlements:{},loans:{},accounts:{},places:{},propertyTypes:{},leases:{},basis:emptyFX(),realized:emptyFX(),cash:{},qty:emptyFX(),rates:{...rates},value:{},held:{},rent:{},repairs:{},income:0,expense:0};
+ return {locations:{},stock:{},owners:{},partnerDue:{},orders:{},settlements:{},loans:{},accounts:{...accounts},places:{...places},propertyTypes:{flat:'flat',shop:'shop'},leases:{},basis:{...emptyFX(),USD:235000000,EUR:99450000,CNY:70000000},realized:emptyFX(),cash:{main:284000000,save:320000000,wallet:14500000},qty:{USD:235000,EUR:85000,CNY:500000,AED:0,TRY:0,GBP:0,CAD:0},rates:{...rates},value:{flat:2450000000,shop:1290000000},held:{flat:180000000,shop:65000000},rent:{flat:0,shop:0},repairs:{flat:0,shop:0},income:0,expense:0};
+}
+function totals(s){
+ const loans=Object.values(s.loans),unknown=loans.filter(l=>l.principal===null).length;
+ const principal=loans.reduce((n,l)=>n+(l.principal||0),0),deposits=sum(s.held);
+ const exposures=Object.values(s.settlements||{});
+ const prepaid=sum(exposures.filter(x=>x>0)),unpaid=Math.abs(sum(exposures.filter(x=>x<0)));
+ const partners=sum(s.partnerDue),cash=sum(s.cash),property=sum(s.value),foreign=Object.keys(names).reduce((v,c)=>v+mul(s.qty[c],s.rates[c]),0),debt=partners+deposits+principal+unpaid,gross=property+foreign+cash+prepaid,net=gross-debt;
+ valid([s.income,s.expense,gross,debt,net,...Object.values(s.rent),...Object.values(s.repairs)].every(Number.isSafeInteger));return {partners,cash,property,foreign,debt,gross,net,principal,deposits,unknown,prepaid,unpaid}
+}
+function validateTitle(name,existing){
+ valid(typeof name==='string'&&name.trim().length>0&&name.length<=48,'نام را وارد کنید.');
+ const norm=x=>x.normalize('NFKC').replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\s\u200c]/g,'').toLowerCase();
+ valid(norm(name)&&!Object.values(existing).some(x=>norm(x)===norm(name)),'این نام قبلاً ثبت شده است.');
+}
+function addLease(s,e){
+ const {property:p,start,term,amount,tenant,deposit}=e;
+ valid(Object.hasOwn(s.places,p),'ملک قرارداد در دفتر نیست.');
+ const l=s.leases[p],renew=e.kind==='renewal';
+ valid(renew?l&&e.lease===l.id:!l,'قرارداد قبلی را بررسی کنید.');
+ valid(tenant&&typeof tenant==='string'&&tenant.trim()&&tenant.length<=48,'نام مستأجر را وارد کنید.');
+ valid(start&&natural(start.y)&&start.y>=1300&&start.y<1500&&natural(start.m)&&start.m<=12&&natural(start.d)&&start.d<=days(start.y,start.m),'تاریخ شمسی معتبر نیست.');
+ valid(natural(term)&&term<=120&&natural(term*amount),'مدت قرارداد باید بین ۱ و ۱۲۰ ماه باشد.');
+ valid(Number.isSafeInteger(deposit)&&deposit>=0&&(renew||deposit>=s.held[p]),'مبلغ ودیعه را در مقایسه با ماندهٔ ملک بررسی کنید.');
+ valid(e.inArrears==null||typeof e.inArrears==='boolean','زمان دریافت اجاره معتبر نیست.');
+ const payments=schedule(start,term,amount,e.inArrears?1:0),end=dueAt({start},term);
+ if(renew){
+   valid(l.tenant===tenant,'تمدید فقط برای همان مستأجر است.');
+   valid(monthIndex(start)>monthIndex(l.end)||monthIndex(start)===monthIndex(l.end)&&start.d>=l.end.d,'شروع تمدید با قرارداد قبلی هم‌پوشانی دارد.');
+   const prev=l.schedule.at(-1).date;
+   valid(monthIndex(payments[0].date)>monthIndex(prev)||monthIndex(payments[0].date)===monthIndex(prev)&&payments[0].date.d>prev.d,'سررسید تمدید با دورهٔ قبلی هم‌پوشانی دارد.');
+ }
+ const list=[...(l?.schedule||[]),...payments];
+ valid(list.length<=1200&&Number.isSafeInteger(list.reduce((n,x)=>n+x.amount,0)),'مجموع قراردادها از حد مجاز بیشتر است.');
+ const periods=[...(l?.periods||[]),{id:e.id,start,end,term,amount,deposit,inArrears:!!e.inArrears}];
+ s.leases[p]={id:e.id,monthly:amount,term:list.length,start:{...start},tenant,deposit,paid:l?.paid||0,schedule:list,periods,end};
+}
+function addLoan(s,e){
+ const {start:t,term,name,amount,principal=null}=e;
+ validateTitle(name,Object.fromEntries(Object.entries(s.loans).map(([k,l])=>[k,l.name])));
+ valid(t&&natural(t.y)&&t.y>=1300&&t.y<1500&&natural(t.m)&&t.m<=12&&natural(t.d)&&t.d<=days(t.y,t.m),'تاریخ سررسید معتبر نیست.');
+ valid(natural(term)&&term<=600,'تعداد اقساط باید بین ۱ و ۶۰۰ باشد.');
+ let list;
+ if(e.installments!==undefined){
+   valid(Array.isArray(e.installments)&&e.installments.length===term,'تعداد سررسیدها با برنامه برابر نیست.');
+   let last=0;
+   list=Array.from(e.installments,(d,i)=>{
+     const x=d?.date;
+     valid(x&&natural(x.y)&&x.y>=1300&&x.y<1500&&natural(x.m)&&x.m<=12&&natural(x.d)&&x.d<=days(x.y,x.m)&&natural(d.amount),'تاریخ یا مبلغ قسط معتبر نیست.');
+     const key=x.y*10000+x.m*100+x.d;
+     valid(key>last&&(i||key===t.y*10000+t.m*100+t.d&&d.amount===amount),'ترتیب یا اولین سررسید اقساط معتبر نیست.');
+     last=key;
+     return {date:{...x},amount:d.amount,paid:0};
+   });
+ }else list=schedule(t,term,amount);
+ const total=list.reduce((n,d)=>n+d.amount,0);
+ valid(natural(total),'جمع اقساط معتبر نیست.');
+ valid(principal===null||natural(principal)&&principal<=total,'اصل وام را از روی ماندهٔ بانک وارد کنید. مبلغ از جمع اقساط بیشتر است.');
+ s.loans[e.id]={name,term,monthly:amount,start:{...t},paid:0,principal,id:e.id,schedule:list,variable:!!e.installments};
+}
+function repeatedPayment(rows,event){
+ const t=localDay(event.at);
+ return rows.find(r=>{
+   if(r.kind!=='payment'||r.loan!==event.loan||r.amount!==event.amount||r.account!==event.account)return false;
+   const d=localDay(r.at);
+   return t.y===d.y&&t.m===d.m&&t.d===d.d;
+ });
+}
+function payLoan(s,e){
+ const l=s.loans[e.loan];
+ valid(Object.hasOwn(s.loans,e.loan),'این پرداخت به وامی در دفتر نیاز دارد.');
+ valid(e.paidBefore==null||e.paidBefore===l.paid,'پرداخت بعدی به این قسط وابسته است. ابتدا پرداخت‌های بعدی را بررسی کنید.');
+ const before=period(l),amount=e.amount;
+ valid(amount<=before.left,'مبلغ از مجموع اقساط باقی‌مانده بیشتر است.');
+ const chosen=l.schedule[e.dueIndex??before.index];
+ valid(chosen&&Number.isSafeInteger(chosen.amount),'قسط معتبر نیست.');
+ valid(amount<=chosen.amount-chosen.paid||e.coverNext===true,'برای تخصیص مازاد به قسط بعدی، تأیید لازم است.');
+ const remaining=before.left-amount;
+ let principal=e.part??null;
+ if(l.principal!==null){
+  if(remaining===0){valid(principal===null||principal===l.principal,'اصل قسط آخر با ماندهٔ اصل هم‌خوان نیست.');principal=l.principal;}
+  else if(before.left===l.principal){valid(principal===null||principal===amount,'اصل ثبت‌شده با برنامه هم‌خوان نیست.');principal=amount;}
+  valid(principal!==null,'سهم اصل را طبق اعلام بانک وارد کنید.');
+  valid(Number.isSafeInteger(principal)&&principal>=0&&principal<=amount&&principal<=l.principal&&l.principal-principal<=remaining,'سهم اصل با ماندهٔ وام و مبلغ پرداخت سازگار نیست.');
+  l.principal-=principal;
+ }else{
+  valid(principal===null,'برای این وام ماندهٔ اصل ثبت نشده است.');
+  if(!remaining)l.principal=0;
+ }
+ const parts=allocate(l,e);
+ return {part:principal,interest:principal===null?null:amount-principal,first:parts[0].index+1,last:parts.at(-1).index+1,parts};
+}
+function available(s,c,loc){
+ const units=loc===undefined?s.qty[c]:s.stock[loc][c];
+ return units-Object.values(s.orders).filter(o=>o.currency===c&&o.side==='sell'&&!o.delivered&&(loc===undefined||loc===o.loc)).reduce((n,o)=>n+o.quantity,0);
+}
+function apply(s,e,deferred=false){
+ const {kind:k,currency:c,property:p,account:a,amount:m,quantity:q,fee=0}=e;
+ valid(Object.hasOwn(types,k)&&(natural(m)||k==='newAccount'&&m===0),'مبلغ را درست وارد کنید.');
+ if(!deferred&&!['fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
+ if(estate.includes(k))valid(Object.hasOwn(s.places,p),'ملک را انتخاب کنید.');
+ if(fx.includes(k))valid(Object.hasOwn(names,c),'ارز را انتخاب کنید.');
+ valid(Number.isSafeInteger(fee)&&fee>=0);
+ if(['order','buy','sell'].includes(k))valid(Object.keys(s.locations).length?Object.hasOwn(s.locations,e.loc)&&typeof e.loc==='string':e.loc===undefined,'محل نگهداری ارز را بررسی کنید.');
+ const prev=totals(s);let flow=0,expense=0,income=0,gain=0,allocation=null,rentParts=null;
+ switch(k){
+ case 'fxMark':
+   valid(['income','expense'].includes(e.direction)&&!e.account&&!e.currency&&!e.property,'مشخصات ارزش‌گذاری قبلی نامعتبر است.');
+   break;
+ case 'custody':
+   valid(!Object.keys(s.locations).length&&!Object.keys(s.orders).length&&!sum(s.qty)&&Array.isArray(e.locations)&&e.locations.length===m&&m>=2,'فهرست محل‌های نگهداری معتبر نیست.');
+   for(const loc of e.locations){
+     valid(typeof loc.id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(loc.id)&&!Object.hasOwn(Object.prototype,loc.id)&&!Object.hasOwn(s.locations,loc.id),'شناسهٔ محل نگهداری تکراری یا نامعتبر است.');
+     validateTitle(loc.name,s.locations);
+     s.locations[loc.id]=loc.name;s.stock[loc.id]=emptyFX();
+   }
+   break;
+ case 'relocate':
+   valid(Object.hasOwn(names,c)&&[e.from,e.to].every(id=>typeof id==='string'&&Object.hasOwn(s.locations,id))&&e.from!==e.to,'مبدأ و مقصد ارز را بررسی کنید.');
+   valid(m<=available(s,c,e.from),'موجودی آزاد محل مبدأ کافی نیست.');
+   s.stock[e.from][c]-=m;s.stock[e.to][c]+=m;
+   break;
+ case 'newAccount':
+   validateTitle(e.name,s.accounts);
+   valid(!Object.hasOwn(s.accounts,e.id),'حساب تکراری است.');
+   s.accounts[e.id]=e.name;s.cash[e.id]=m;break;
+ case 'newPlace':
+   validateTitle(e.name,s.places);
+   valid(!Object.hasOwn(s.places,e.id)&&Object.hasOwn(propertyTypes,e.type),'اطلاعات ملک معتبر نیست.');
+   s.places[e.id]=e.name;s.propertyTypes[e.id]=e.type;
+   if(e.owner!==undefined){
+     const owner=e.owner;
+     valid(owner&&Number.isFinite(owner.share)&&owner.share>0&&owner.share<100&&natural(owner.total)&&Math.round(owner.total*owner.share/100)===m&&typeof owner.partner==='string'&&owner.partner.trim()&&owner.partner.length<=48,'ارزش سهم ملک یا شریک معتبر نیست.');
+     s.owners[e.id]={...owner};s.partnerDue[e.id]=0;
+   }
+   if(e.purchase){
+     const q=e.purchase;
+     valid(natural(q.at)&&q.at<=8640000000000000&&natural(q.value)&&Number.isSafeInteger(q.fees)&&q.fees>=0,'اطلاعات خرید ملک معتبر نیست.');
+   }
+   s.value[e.id]=m;s.held[e.id]=s.rent[e.id]=s.repairs[e.id]=0;break;
+ case 'lease':case 'renewal':addLease(s,e);break;
+ case 'loan':{
+   addLoan(s,e);
+   if(e.credit===true){
+    valid(Object.hasOwn(s.accounts,a)&&natural(e.principal),'برای واریز وام، حساب و اصل وام را مشخص کنید.');
+    flow=e.principal;
+   }
+   break;
+ }
+ case 'balanceCheck':{
+   const l=s.loans[e.loan];
+   valid(Object.hasOwn(s.loans,e.loan)&&l.principal===null,'وام بدون ماندهٔ اصل را انتخاب کنید.');
+   valid(l.paid===e.paidAtCheck,'پرداخت‌های قبلی تغییر کرده‌اند. ابتدا ثبت ماندهٔ اصل این وام را بررسی کنید.');
+   valid(m<=period(l).left,'ماندهٔ اصل از جمع اقساط پرداخت‌نشده بیشتر است.');
+   l.principal=m;break;
+ }
+ case 'payment':
+   allocation=payLoan(s,e);flow=-m;expense=allocation.interest??0;break;
+ case 'income':flow=income=m;break;
+ case 'expense':flow=-m;expense=m;break;
+ case 'transfer':valid(Object.hasOwn(s.accounts,e.to)&&e.to!==a,'دو حساب متفاوت انتخاب کنید.');s.cash[e.to]+=m;flow=-m;break;
+ case 'rent':{
+   const lease=s.leases[p];
+   if(e.lease||lease){
+    valid(lease&&e.lease===lease.id,'این پرداخت به قرارداد وابسته است.');
+    rentParts=allocate(lease,e);
+   }
+   s.rent[p]+=m;flow=m;income=s.owners[p]?Math.round(m*s.owners[p].share/100):m;
+   if(s.owners[p])s.partnerDue[p]+=m-income;
+   break;
+ }
+ case 'repair':s.repairs[p]+=m;flow=-m;expense=m;break;
+ case 'deposit':
+   valid(!s.leases[p]||s.held[p]+m<=s.leases[p].deposit,'مجموع دریافتی بیشتر از ودیعهٔ قرارداد است.');
+   s.held[p]+=m;flow=m;break;
+ case 'refund':valid(m<=s.held[p],'مبلغ از ودیعهٔ باقی‌مانده بیشتر است.');s.held[p]-=m;flow=-m;break;
+ case 'mark':
+   if(s.owners[p]){
+     s.owners[p].total=m;s.value[p]=Math.round(m*s.owners[p].share/100);
+     valid(natural(s.value[p]),'ارزش سهم ملک معتبر نیست.');
+   }else s.value[p]=m;
+   break;
+ case 'rate':s.rates[c]=m;break;
+ case 'order':{
+   valid(Object.hasOwn(names,c)&&natural(q)&&['buy','sell'].includes(e.side),'نوع معامله یا مقدار ارز معتبر نیست.');
+   const cost=mul(q,m),total=cost+(e.side==='buy'?fee:-fee);
+   valid(cost>0&&natural(total),'مبلغ معامله یا کارمزد معتبر نیست.');
+   if(e.side==='sell')valid(q<=available(s,c,e.loc),'موجودی آزاد ارز کافی نیست.');
+   s.orders[e.id]={id:e.id,loc:e.loc,side:e.side,currency:c,quantity:q,rate:m,fee,total,paid:0,delivered:false};
+   break;
+ }
+ case 'settle':case 'deliver':{
+   valid(Object.hasOwn(s.orders,e.order),'ابتدا خود معامله را بررسی کنید.');
+   const o=s.orders[e.order];
+   valid(c===o.currency,'ارز تسویه با معامله متفاوت است.');
+   if(k==='settle'){
+     valid(m<=o.total-o.paid,'مبلغ از ماندهٔ تسویه بیشتر است.');
+     valid(e.paidBefore===o.paid,'ابتدا پرداخت‌های بعدی این معامله را بررسی کنید.');
+     o.paid+=m;flow=o.side==='buy'?-m:m;
+     s.settlements[o.id]=(s.settlements[o.id]||0)-flow;
+   }else{
+     valid(!o.delivered&&o.total===m,'تحویل قبلاً انجام شده یا مبلغ معتبر نیست.');
+     o.delivered=true;
+     return apply(s,{id:o.id,kind:o.side,loc:o.loc,currency:c,quantity:o.quantity,amount:o.rate,fee:o.fee},true);
+   }
+   break;
+ }
+ case 'buy':case 'sell':{
+   valid(natural(q),'مقدار ارز را وارد کنید.');const cost=mul(q,m);
+   valid(cost>0&&Number.isSafeInteger(cost+fee)&&!(k==='sell'&&fee>=cost),'مقدار یا کارمزد نامعتبر است.');
+   const sign=k==='buy'?1:-1;
+   flow=-sign*cost-fee;
+   if(sign===1)s.basis[c]+=cost+fee;
+   else {
+     valid(q<=available(s,c,e.loc),'موجودی آزاد این ارز کافی نیست.');
+     const base=BigInt(s.basis[c]),total=BigInt(s.qty[c]);
+     const used=Number((base*BigInt(q)+total/2n)/total);
+     s.basis[c]-=used;gain=flow-used;s.realized[c]+=gain;
+   }
+   s.qty[c]+=sign*q;
+   if(e.loc!==undefined)s.stock[e.loc][c]+=sign*q;
+   valid([s.qty[c],s.basis[c],s.realized[c]].every(Number.isSafeInteger));break;
+ }}
+ if(deferred){
+   valid(k==='buy'||k==='sell');
+   s.settlements[e.id]=(s.settlements[e.id]||0)+flow;flow=0;
+ }
+ if(flow){s.cash[a]+=flow;valid(s.cash[a]>=0,'موجودی حساب کافی نیست.');}
+ s.expense+=expense;s.income+=income;
+ const next=totals(s);
+ return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'||k==='newPlace'?m:0,net:next.net-prev.net,debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
+}
+function read(events,blank=false,history=null){
+ const state=initial(blank),rows=[],receipts=new Map(),activeRows=new Map(),byId=new Map(),voided=new Set();
+ let latest=-Infinity;
+ for(const e of events){
+   valid(Number.isSafeInteger(e.at)&&e.at>=latest&&typeof e.id==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(e.id)&&!Object.hasOwn(Object.prototype,e.id)&&!byId.has(e.id),'ترتیب یا شناسهٔ ثبت معتبر نیست.');
+   latest=e.at;byId.set(e.id,e);
+   if(e.kind==='reverse'){
+     const original=byId.get(e.target);
+     valid(original&&original.kind!=='reverse'&&!voided.has(e.target),'برگشت ثبت ممکن نیست.');voided.add(e.target);
+   }
+ }
+ for(const e of events){
+   if(e.kind==='reverse'||voided.has(e.id))continue;
+   if(e.kind==='smsLink'){
+    const previous=activeRows.get(e.target);
+    const incoming=previous?.kind==='transfer'&&previous.to===e.account;
+    valid(previous&&e.receipt&&e.flow&&(incoming?!previous.inReceipt&&-previous.diff.flow===e.flow:!previous.receipt&&previous.account===e.account&&previous.diff.flow===e.flow),'پیامک باید به یک ثبت معتبر و هم‌مبلغ وصل شود.');
+    valid(!receipts.has(e.receipt)&&/^[a-f0-9]{64}$/.test(e.receipt),'این پیامک قبلاً بررسی شده است.');
+    if(incoming){previous.inReceipt=e.receipt;previous.inLink=e.id}
+    else {previous.receipt=e.receipt;previous.link=e.id}
+    receipts.set(e.receipt,e.target);
+    continue;
+   }
+   const diff=history?history(state,e,apply):apply(state,e);
+   if(e.receipt){
+    valid(diff.flow&&/^[a-f0-9]{64}$/.test(e.receipt)&&!receipts.has(e.receipt),'این پیامک قبلاً بررسی شده است.');
+    receipts.set(e.receipt,e.id);
+   }
+   const balance=totals(state);const row={...e,diff,net:balance.net,unknown:balance.unknown};
+   rows.push(row);activeRows.set(e.id,row);
+ }
+ return {state,rows,summary:totals(state),voided,receipts};
+}
+// Only actual flows and valuation changes count as changes during a period.
+// Opening a pre-existing holding adds to the balance but not to performance.
+function performance(rows,now,period){
+ const start=now-period*86400000;
+ const buckets=Array(period+1).fill(0);
+ let income=0,expense=0,openings=0;
+ for(const row of rows){
+   if(row.at<=start||row.at>now)continue;
+   const i=Math.ceil((row.at-start)/86400000),d=row.diff;
+   buckets[i]+=d.net-d.opening;
+   income+=d.income;expense+=d.expense;openings+=d.opening;
+ }
+ for(let i=1;i<buckets.length;i++)buckets[i]+=buckets[i-1];
+ return {series:buckets,change:buckets.at(-1),income,expense,openings};
+}
+function demo(now){
+ const events=[],day=86400000;
+ function at(d,kind,amount,params={}){events.push({at:now-d*day,id:'seed'+events.length,kind,account:'main',amount,...params})}
+ for(let d=88;d>=4;d-=3){
+   if(d%30===28)at(d,'income',48500000,{note:'حقوق ماهانه'});
+   else if(d%30===19)at(d,'rent',15500000,{property:'shop'});
+   else if(d%30===13)at(d,'rent',21000000,{property:'flat'});
+   else if(d%30===10)at(d,'repair',4100000,{property:'flat'});
+   else if(d%30===4)at(d,'rate',d>40?102000:104000,{currency:'USD'});
+   else at(d,'expense',(15+(d*37)%80)*100000,{note:['خرید خانه','رفت‌وآمد','خرید روزانه','خدمات'][d%4]});
+ }
+ at(3,'transfer',5000000,{to:'wallet'});
+ at(2,'rent',15500000,{property:'shop'});
+ at(1,'buy',104000,{quantity:20000,currency:'USD'});
+ at(0,'expense',1250000,{note:'خرید روزانه',account:'wallet'});
+ return events;
+}
+return {available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
+})();
+if(typeof module!=='undefined')module.exports=Book;

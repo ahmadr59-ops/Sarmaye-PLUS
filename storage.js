@@ -1,0 +1,152 @@
+'use strict';
+function journalStore(storage,codec,ledger){
+ const vaultKey='studio.protected.4',keys=['studio.sandbox.1','studio.practice.2'];
+ // These slots exist only inside the protected envelope. Never read or
+ // write a plaintext fallback, even when a session expires during a save.
+ const plusKeys=['studio.plus.import.1','studio.plus.example.1'];
+ const plusKey=sample=>plusKeys[Number(sample)];
+ const isPlus=k=>plusKeys.includes(k);
+ let session=null,books=null,base=null,revision=0;
+ const get=k=>storage.getItem(k);
+ const secured=()=>get(vaultKey)!==null;
+ const synced=()=>get(vaultKey)===base;
+ const current=k=>session?books[k]??null:isPlus(k)||secured()?null:get(k);
+ const stale=()=>{throw Error('دفتر تغییر کرده است. صفحه را دوباره باز کنید.')};
+ const locked=fn=>globalThis.navigator?.locks?navigator.locks.request(vaultKey,async()=>fn()):fn();
+ function validate(events,practice){
+   if(!Array.isArray(events)||events.length>15000)throw Error('تعداد ثبت‌ها نامعتبر است.');
+   for(const e of events){
+     if(!e||typeof e.kind!=='string'||!Object.hasOwn(ledger.types,e.kind)&&!['reverse','smsLink'].includes(e.kind)||!(e.at>0&&e.at<=8640000000000000))throw Error('ثبت نامعتبر است.');
+     for(const field of ['order','account','property','to','loan','lease','target','currency','type','link','inLink']){
+       if(field in e&&(typeof e[field]!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(e[field])||Object.hasOwn(Object.prototype,e[field])))throw Error('شناسهٔ نامعتبر');
+     }
+     if(e.credit!=null&&typeof e.credit!=='boolean'||e.dueIndex!=null&&(!Number.isInteger(e.dueIndex)||e.dueIndex<0)||e.link!==undefined||e.inLink!==undefined||e.inReceipt!==undefined||e.coverNext!=null&&typeof e.coverNext!=='boolean')throw Error('ثبت ناشناخته');
+     for(const f of ['note','name','tenant'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
+     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f]))throw Error('عدد نامعتبر');
+     if(e.receipt!=null&&(typeof e.receipt!=='string'||!/^[a-f0-9]{64}$/.test(e.receipt)))throw Error('شناسهٔ پیامک نامعتبر');
+     if(e.start&&(!Number.isInteger(e.start.y)||!Number.isInteger(e.start.m)||!Number.isInteger(e.start.d)))throw Error('تاریخ نامعتبر');
+   }
+   return ledger.read(events,practice);
+ }
+ function verifyPlus(r,k){
+   const t=r.transfer;
+   const bad=()=>{throw Error('مشخصات دفتر یا سوابق انتقال معتبر نیست.')};
+   if(!t||t.version!==1||typeof t.sample!=='boolean'||plusKey(t.sample)!==k||
+      typeof t.id!=='string'||!/^[a-f0-9-]{36}$/.test(t.id)||!Number.isSafeInteger(t.at)||!Number.isFinite(new Date(t.at).getTime())||
+      !Number.isInteger(t.count)||t.count<1||t.count>r.events.length||!Array.isArray(t.origins)||
+      !Number.isInteger(t.covered)||!Array.isArray(t.omitted)||t.omitted.some(x=>typeof x!=='string'))bad();
+   const base=r.events.slice(0,t.count),idSet=new Set(base.map(e=>e.id)),seen=new Set();
+   if(ledger.read(base,true).summary.net!==t.net)bad();
+   for(const pair of t.origins){
+     if(!Array.isArray(pair)||pair.length!==2||!idSet.delete(pair[0])||!Array.isArray(pair[1])||!pair[1].length)bad();
+     for(const id of pair[1]){
+       if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(id)||seen.has(id))bad();
+       seen.add(id);
+     }
+   }
+   if(seen.size!==t.covered)bad();
+   for(const snap of [r.previous,r.beforeRestore])if(snap&&!compareEvents(base,snap.events.slice(0,t.count)).identical)bad();
+ }
+ function sameTransfer(r,next){
+   return canonicalRecord(r.transfer)===canonicalRecord(next.transfer)&&
+     compareEvents(r.events.slice(0,r.transfer.count),next.events.slice(0,r.transfer.count)).identical;
+ }
+ function parse(raw,k){
+   const r=JSON.parse(raw);
+   if(!keys.includes(k)&&!isPlus(k))throw Error('دفتر ناشناخته');
+   validate(r.events,k!==keys[0]);
+   for(const h of [r.previous,r.beforeRestore])if(h){
+     if(!Number.isSafeInteger(h.at)||!Number.isFinite(new Date(h.at).getTime()))throw Error();
+     validate(h.events,k!==keys[0]);
+   }
+   if(isPlus(k))verifyPlus(r,k);
+   else if(r.transfer)throw Error('دفتر منتقل‌شده باید جداگانه ذخیره شود.');
+   return r;
+ }
+ function write(k,text){
+   try{storage.setItem(k,text)}catch{throw Error('ذخیره انجام نشد. فضای مرورگر را بررسی کنید.')}
+ }
+ function drop(){revision++;session=books=base=null}
+ function check(v){if(v!==revision||!synced())stale()}
+ async function enter(pw,signal){
+   const v=++revision,text=get(vaultKey);
+   const r=await codec.unlock(pw,text,signal);
+   for(const k of keys)parse(r.books[k],k);
+   for(const k of plusKeys)if(Object.hasOwn(r.books,k))parse(r.books[k],k);
+   if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
+   session=r.session;books=r.books;base=text;
+ }
+ async function enable(pw,k,raw,record,signal,plus){
+   if(!keys.includes(k))stale();
+   const v=revision,prev=keys.map(get);
+   if(secured()||get(k)!==raw)stale();
+   const both=Object.fromEntries(keys.map((name,i)=>[name,prev[i]??JSON.stringify(name===k?record:{events:i?[]:ledger.demo(Date.now())})]));
+   if(plus){
+     const dest=plusKey(plus.transfer.sample),text=JSON.stringify(plus);
+     parse(text,dest);both[dest]=text;
+   }
+   for(const name of keys)parse(both[name],name);
+   const {text}=await codec.create(pw,both),r=await codec.unlock(pw,text);
+   if(JSON.stringify(both)!==JSON.stringify(r.books))throw Error();
+   await locked(()=>{
+     check(v);if(signal?.aborted||keys.some((name,i)=>get(name)!==prev[i]))stale();
+     write(vaultKey,text);
+     base=text;session=r.session;books=r.books;
+     for(const name of keys)storage.removeItem(name);
+   });
+ }
+ async function change(kind,pw,value,signal){
+   const v=revision;
+   const next=await codec.change(session,kind,pw,value,signal);
+   check(v);
+   const text=await codec.pack(next,books);
+   await locked(()=>{
+     check(v);if(signal?.aborted)stale();
+     write(vaultKey,text);base=text;session=next;revision++;
+   });
+ }
+ async function commit(k,raw,next,signal){
+   const v=revision,text=JSON.stringify(next);
+   const parsed=parse(text,k);check(v);
+   if(isPlus(k)){
+     if(!session||!secured())throw Error('برای نگهداری این دفتر ابتدا قفل را فعال کنید.');
+     if(raw!==null&&!sameTransfer(JSON.parse(raw),parsed))throw Error('این نسخه به انتقال دیگری تعلق دارد.');
+   }
+   const both=session?{...books,[k]:text}:null;
+   const packed=session?await codec.pack(session,both):null;
+   await locked(()=>{
+     check(v);if(signal?.aborted||current(k)!==raw)stale();
+     if(packed){write(vaultKey,packed);base=packed;books=both}
+     else write(k,text);
+     revision++;
+   });
+   return text;
+ }
+ function paired(){try{return !!codec.envelope(get(vaultKey)).bio}catch{return false}}
+ return {vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
+}
+function canonicalRecord(value){
+ if(value===null||typeof value!=='object')return JSON.stringify(value);
+ if(Array.isArray(value))return '['+value.map(canonicalRecord).join(',')+']';
+ return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonicalRecord(value[k])).join(',')+'}';
+}
+function eventDifferences(a,b){
+ const l=new Map(a.map(e=>[e.id,e])),r=new Map(b.map(e=>[e.id,e])),rows=[];
+ for(const [id,before] of l){
+   const after=r.get(id);
+   if(!after)rows.push({type:'onlyHere',before});
+   else if(canonicalRecord(before)!==canonicalRecord(after)){
+     const fields=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>canonicalRecord(before[k])!==canonicalRecord(after[k]));
+     rows.push({type:'changed',before,after,fields});
+   }
+ }
+ for(const [id,after] of r)if(!l.has(id))rows.push({type:'onlyFile',after});
+ return rows;
+}
+function compareEvents(a,b){
+ const rows=eventDifferences(a,b);
+ const diff={onlyHere:0,onlyFile:0,changed:0,identical:!rows.length&&a.every((e,i)=>e.id===b[i].id)};
+ for(const r of rows)diff[r.type]++;
+ return diff;
+}
+if(typeof module!=='undefined')module.exports={journalStore,compareEvents,eventDifferences};
