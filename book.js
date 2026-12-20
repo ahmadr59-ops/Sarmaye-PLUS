@@ -18,6 +18,16 @@ function cashValue(x){
  if(Number.isSafeInteger(x))return true;
  return Number.isFinite(x)&&Math.abs(x)<2**49&&Number.isSafeInteger(x*10)&&x*10/10===x;
 }
+// Build the proposal from decimal digits. Binary multiplication can push a
+// value just below a half-rial tie over the boundary. Never drop a tiny row.
+function rialProposal(x){
+ if(!Number.isFinite(x)||x<0.05||x>=2**49||cashValue(x))return null;
+ const [whole,tail='']=String(x).split('.');
+ if(!/^\d+$/.test(whole)||!/^\d{2,}$/.test(tail))return null;
+ const n=BigInt(whole)*10n+BigInt(tail[0])+(tail[1]>='5'?1n:0n);
+ const next=Number(n)/10;
+ return cashValue(next)&&toRials(next)===n?next:null;
+}
 function toRials(x){
  valid(cashValue(x),'مبلغ باید با دقت یک ریال قابل نمایش باشد.');
  return Number.isInteger(x)?BigInt(x)*10n:BigInt(x*10);
@@ -397,6 +407,6 @@ function demo(now){
  at(0,'expense',1250000,{note:'خرید روزانه',account:'wallet'});
  return events;
 }
-return {cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
+return {rialProposal,cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
 })();
 if(typeof module!=='undefined')module.exports=Book;

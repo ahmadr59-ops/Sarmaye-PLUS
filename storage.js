@@ -45,6 +45,20 @@ function journalStore(storage,codec,ledger){
      }
    }
    if(seen.size!==t.covered)bad();
+   if(t.adjustments!==undefined){
+     if(!Array.isArray(t.adjustments)||!t.adjustments.length||t.adjustments.length>seen.size)bad();
+     const original=new Set(),entries=new Map(base.map(e=>[e.id,e]));
+     const bySource=new Map();
+     for(const [key,ids] of t.origins)for(const id of ids)bySource.set(id,entries.get(key));
+     let prev=0;
+     for(const x of t.adjustments){
+       if(!x||!Number.isInteger(x.row)||x.row<=prev||x.row>t.covered||original.has(x.id)||!seen.has(x.id)||
+          !(x.after>0)||ledger.rialProposal(x.before)!==x.after)bad();
+       const e=bySource.get(x.id);
+       if(['income','expense','newAccount','transfer','fxMark','deposit','rent','refund'].includes(e.kind)&&e.amount!==x.after)bad();
+       prev=x.row;original.add(x.id);
+     }
+   }
    for(const snap of [r.previous,r.beforeRestore])if(snap&&!compareEvents(base,snap.events.slice(0,t.count)).identical)bad();
  }
  function sameTransfer(r,next){

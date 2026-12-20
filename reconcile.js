@@ -48,6 +48,7 @@ const Reconcile=(()=>{
   function amountError(x){
    if(typeof x!=='number'||!Number.isFinite(x))return 'مبلغ عددی نیست';
    if(x<0)return 'مبلغ منفی است';
+   if(x>0&&x<0.05)return 'مبلغ کمتر از نیم ریال است و با گرد کردن صفر می‌شود';
    if(!B.cashValue(x))return x>=2**49?'مبلغ از محدودهٔ دقیق خارج است':'مبلغ با دقت یک ریال قابل ثبت نیست';
    return '';
   }

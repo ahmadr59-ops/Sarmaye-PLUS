@@ -189,6 +189,29 @@ const Migration=(()=>{
   }catch(e){issues.push(e.name==='Error'?e.message:'ساختار یکی از سوابق پشتیبانی نمی‌شود.')}
   return output;
  }
- return {inspect};
+ // Only project a single snapshot. Never conceal differences between two
+ // backups, change their objects, or remove a transaction to obtain a match.
+ function review(files,now=Date.now()){
+  const sources=files.filter(x=>x.kind==='s');
+  if(sources.length!==1)return inspect(files,now);
+  const source=sources[0],adjustments=[];
+  const tx=source.state.tx.map((t,i)=>{
+   const after=B.rialProposal(t.a);
+   if(after===null||!['income','expense'].includes(t.tp))return t;
+   adjustments.push({row:i+1,id:t.id,before:t.a,after});
+   return {...t,a:after};
+  });
+  if(!adjustments.length)return inspect(files,now);
+  const working=files.map(x=>x===source?{...x,state:{...x.state,tx}}:x);
+  const data=inspect(working,now);
+  data.adjustments=adjustments;
+  data.reviewLabels=adjustments.map(({row})=>{
+    const t=source.state.tx[row-1];
+    const date=[t.y,t.m,t.day].every(Number.isInteger)?[t.y,t.m+1,t.day].join('/'):'';
+    return [t.tp==='income'?'واریز':'برداشت',date].filter(Boolean).join(' · ');
+  });
+  return data;
+ }
+ return {inspect,review};
 })();
 if(typeof module!=='undefined')module.exports=Migration;

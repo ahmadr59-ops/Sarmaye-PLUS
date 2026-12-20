@@ -1,6 +1,17 @@
 'use strict';
 // Temporary previews never write data. Only an explicit promotion creates a protected book.
 let migrationSession=null;
+function precisionSummary(changes,accepted,labels=[]){
+ if(!changes?.length)return '';
+ const exact=x=>hidden?'••••••':'<bdi dir="ltr">'+String(x).replace('.', '٫').replace(/[0-9]/g,n=>'۰۱۲۳۴۵۶۷۸۹'[+n])+'</bdi>';
+ const line=(x,i)=>'<div class="trialDetail"><b>ردیف '+fa(x.row)+' سرمایه</b>'+
+   (labels[i]?'<div><bdi>'+esc(labels[i].replace(/[0-9]/g,n=>'۰۱۲۳۴۵۶۷۸۹'[+n]))+'</bdi></div>':'')+
+   row('مبلغ فایل',exact(x.before))+row(accepted?'مبلغ تأییدشده':'مبلغ پیشنهادی',exact(x.after))+'</div>';
+ return '<section class="migrationStop"><strong>کسری ریال · مبالغ به تومان</strong>'+
+   (accepted?'': '<p>بررسی روی کپی موقت با نزدیک‌ترین ریال انجام شده است. فایل اصلی تغییری نکرده است.</p>')+
+   line(changes[0],0)+(changes.length>1?'<details><summary>'+fa(changes.length-1)+' ردیف دیگر</summary>'+changes.slice(1).map((x,i)=>line(x,i+1)).join('')+'</details>':'')+
+   (accepted?'':'<small>اختلاف هر ردیف حداکثر نیم ریال است. مبلغ پیشنهادی را با رسید تطبیق دهید.</small>')+'</section>';
+}
 function migrationSummary(data,live=false){
  const {plan,issues,counts,omitted}=data;
  if(!plan)return '<section class="migrationStop"><b>انتقال انجام نشد</b>'+issues.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p>دفتر فعلی تغییری نکرد.</p></section>';
@@ -8,7 +19,7 @@ function migrationSummary(data,live=false){
  const shared=plan.events.filter(e=>e.owner).length,variable=plan.events.filter(e=>e.installments).length;
  const locations=plan.events.find(e=>e.kind==='custody')?.locations;
  const detail=plan.checks.map(x=>row(esc(x.label),money(x.after)+(x.unit==='واحد'?' واحد':''))).join('');
- return '<section class="migrationInfo"><h3>'+(live?'نتیجهٔ انتقال آزمایشی':'آمادهٔ انتقال آزمایشی')+'</h3>'+
+ return (live?precisionSummary(data.adjustments,true):'')+'<section class="migrationInfo"><h3>'+(live?'نتیجهٔ انتقال آزمایشی':'آمادهٔ انتقال آزمایشی')+'</h3>'+
  row('ردیف بانکی تطبیق‌یافته',fa(plan.covered)+' از '+fa(counts.tx))+
  row('ثبت‌های دفتر مستقل',fa(plan.events.length))+
  row('خالص دارایی در لحظهٔ انتقال',money(plan.net)+' تومان')+
@@ -20,13 +31,14 @@ function migrationSummary(data,live=false){
  row('وام‌ها',fa(n('loan')))+row('پرداخت قسط',fa(n('payment')))+row('معامله‌های ارزی',fa(n('buy')+n('sell')+n('order')))+
  row('املاک',fa(n('newPlace')))+row('قراردادها',fa(n('lease')))+row('تمدیدها',fa(n('renewal')))+row('دریافت اجاره',fa(n('rent')))+
  '<p class="rt">دو طرف انتقال یک عملیات‌اند. پرداخت قسط می‌تواند شامل چند ردیف بانکی باشد. افتتاح حساب، قرارداد و نرخ ارز هم در شمار ثبت‌های دفتر می‌آیند.</p>'+
- '<h3 class="mt">مانده‌های برابر در مبدأ و مقصد</h3><p class="rt">مبالغ به تومان</p>'+detail+'</details>'+
+ '<h3 class="mt">'+(data.adjustments?'تطبیق با کپی موقت':'مانده‌های برابر در مبدأ و مقصد')+'</h3><p class="rt">مبالغ به تومان</p>'+detail+'</details>'+
  '<details><summary>چه چیزهایی وارد دفتر نمی‌شوند؟</summary>'+omitted.map(x=>'<p class="rt">'+esc(x)+'</p>').join('')+'</details>'+
  (live?row('ثبت‌های بعد از انتقال',fa(record.events.length-plan.events.length)):'')+
  '<p class="rt mt">پیش‌نمایش موقت است. برای ادامه در روزهای بعد، پیش از خروج یا رفتن به پس‌زمینه «ذخیرهٔ رمزدار» را بزنید.</p>'+
- (live?'':actionBtn('openIndependent','باز کردن دفتر مستقل','primary'))+'</section>';
+ (live?'':actionBtn('openIndependent',data.adjustments?(data.adjustments.length===1?'تأیید مبلغ و باز کردن پیش‌نمایش':'تأیید '+fa(data.adjustments.length)+' مبلغ و باز کردن پیش‌نمایش'):'باز کردن دفتر مستقل','primary'))+'</section>';
 }
-function enterMigration(data,sample){
+function enterMigration(data,sample,approved=false){
+ if(data.adjustments&&approved!==true)return;
  if(migrationSession||studioLocked||writing||!data.plan||data.issues.length)return;
  const draft={events:structuredClone(data.plan.events)};
  const check=vault.validate(draft.events,true);
@@ -100,7 +112,7 @@ function plusMenu(){
 function plusReport(){
  const t=record.transfer;
  if(!t)return;
- show('گزارش انتقال','<div class="preview">'+row('تاریخ ذخیره',fd(t.at,{dateStyle:'short'}))+
+ show('گزارش انتقال',precisionSummary(t.adjustments,true)+'<div class="preview">'+row('تاریخ ذخیره',fd(t.at,{dateStyle:'short'}))+
  row('ردیف بانکی تطبیق‌یافته',fa(t.covered))+row('ثبت‌های منتقل‌شده',fa(t.count))+
  row('ثبت‌های بعد از انتقال',fa(record.events.length-t.count))+
  row('خالص هنگام انتقال',money(t.net))+row('خالص فعلی',money(all.summary.net))+'</div>'+
@@ -141,7 +153,8 @@ function keepPlus(){
    return;
  }
  const transfer={version:1,id:crypto.randomUUID(),sample,at:Date.now(),net:plan.net,count:plan.events.length,
-   origins:[...plan.origins],covered:plan.covered,omitted:data.omitted};
+   origins:[...plan.origins],covered:plan.covered,omitted:data.omitted,
+   ...(data.adjustments?{adjustments:data.adjustments}:{})};
  const next={events:record.events,transfer};
  if(!compareEvents(plan.events,next.events.slice(0,transfer.count)).identical)return toast('سوابق مبدأ تغییر کرده‌اند.');
  preparePlus(next,previous);

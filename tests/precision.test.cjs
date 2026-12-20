@@ -54,3 +54,45 @@ test('exact arithmetic for balances, history, reversals, overdraft and out-of-ra
  a.throws(()=>B.cashAdd(Number.MAX_SAFE_INTEGER,1));
  a.throws(()=>B.read([{kind:'rate',amount:1.1,currency:'USD',at:1,id:'fx'}],true));
 });
+
+test('row 33 of 798: preview based on the nearest rial preserves the source and all references',()=>{
+ const f=fixture(),s=f[2].state;
+ while(s.tx.length<798){
+  const i=s.tx.length+1;
+  s.tx.push({id:'item'+i,tp:'expense',accId:'bank',a:100+i,day:1,y:1405,m:8,nature:'operating'});
+ }
+ const net=load(f).plan.net;
+ s.tx[32].a=133.00000000000003;
+ const raw=JSON.stringify(f);
+ a.throws(()=>load(f),/ردیف ۳۳/);
+ const d=M.review([f[0],f[2],f[1]],when);
+ a.deepEqual(d.issues,[]);a.deepEqual(d.adjustments,[{row:33,id:'item33',before:s.tx[32].a,after:133}]);
+ a.equal(d.plan.net,net);a.equal(d.plan.covered,798);a.equal(JSON.stringify(f),raw);
+ a.ok(d.plan.checks.every(x=>x.ok));
+ a.deepEqual([...d.plan.origins.values()].flat().sort(),s.tx.map(t=>t.id).sort());
+});
+test('decimal boundary and invalid input are not confused with numeric noise',()=>{
+ for(const [v,expected] of [[1.0499999999999998,1],[1.05,1.1],[1.0500000000000003,1.1],[0.1+0.2,.3],[10000000.01,10000000],[.05,.1],[1.99,2]])a.equal(B.rialProposal(v),expected);
+ for(const v of [.049,.000001,-1.23,NaN,Infinity,2**49+.25,null,'1.09']){
+  const f=fixture();f[2].state.tx[0].a=v;a.equal(B.rialProposal(v),null);a.throws(()=>M.review(f,when));
+ }
+ const f=fixture();f[2].state.tx[0].a=10.2;a.equal(M.review(f,when).adjustments,undefined);
+ f[2].state.tx[0].a=1.22;f[2].state.tx[0].tp='x';a.throws(()=>M.review(f,when));
+});
+test('a proposal cannot silence conflicting snapshots, a missing transfer leg or an FX mismatch',()=>{
+ const f=fixture(),t=f[2].state.tx;
+ t[0].a+=.01;const copy=structuredClone(f[2]);copy.state.tx[0].a+=.01;
+ a.throws(()=>M.review([...f,copy],when),/ردیف/);
+ t[3].a+=1;a.equal(M.review(f,when).plan,undefined);t[3].a-=1;
+ t[4].a+=2;t[5].a+=2;a.equal(M.review(f,when).plan,undefined);
+});
+test('original and reviewed amounts survive protected backup and restore; wrong references fail',async()=>{
+ const f=fixture();f[2].state.tx[0].a=10000000.12;
+ const {plan,omitted,adjustments}=M.review(f,when);
+ const transfer={version:1,id:crypto.randomUUID(),sample:false,at:when,net:plan.net,count:plan.events.length,covered:plan.covered,origins:[...plan.origins],omitted,adjustments};
+ const file=await P.exportFile('test only pass',plan.events,true,transfer);
+ const {events,transfer:back}=await P.importFile('test only pass',file);
+ const vault=journalStore({},P,B),parse=t=>vault.parse(JSON.stringify({events,transfer:t}),vault.plusKey(false));
+ a.deepEqual(parse(back).transfer.adjustments,adjustments);
+ for(const bad of [{id:'missing'},{row:0},{before:100.01},{after:1},{before:null}])a.throws(()=>parse({...back,adjustments:[{...adjustments[0],...bad}]}));
+});
