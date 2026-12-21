@@ -485,3 +485,10 @@ summary:focus-visible{outline-offset:0}
  .cards>.panel:not(:first-child) h3{font-size:.76rem}
  .cards>.panel:not(:first-child) .balance{font-size:.92rem}
 }
+
+#smsBanner:empty,.smsQueue:empty{display:none}
+.smsQueue{max-height:39dvh;overflow:auto;overscroll-behavior:contain;margin-block:10px}
+.smsQueue .choice{width:100%;display:flex;justify-content:space-between;text-align:start;line-height:1.8;margin-block:5px}
+.smsQueue small{font-size:.82em;color:inherit}
+#smsState{line-height:1.9}
+#messageForm textarea{display:block;width:100%;min-height:5em;resize:vertical}

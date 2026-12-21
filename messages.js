@@ -1,4 +1,4 @@
-/* Parse one pasted synthetic message locally. The text never goes in the journal. */
+/* Local recognition. Keep only the fields needed for review, never the original text. */
 const Messages=(()=>{
  'use strict';
  const plain=s=>s.normalize('NFKC').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))
@@ -6,18 +6,20 @@ const Messages=(()=>{
   .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[\u200c\u00a0\t]/g,' ').trim();
  function extract(text){
   const raw=plain(text);
-  if(!raw||raw.length>1500)throw Error('یک پیامک آزمایشی کوتاه وارد کنید.');
-  if(/رمز|یکبار مصرف|کد تأیید|کد تایید|ناموفق|لغو|برگشت|انجام نشد|مسدود|otp|password/i.test(raw))throw Error('پیام رمز، لغو یا عملیات ناموفق قابل ثبت نیست.');
+  if(!raw||raw.length>1500)throw Error('یک پیامک کوتاه وارد کنید.');
+  if(/رمز|یک\s*بار\s*مصرف|کد تأیید|کد تایید|کد فعال|کد ورود|کد امنیت|پویا|تاییدیه|تأییدیه|نا موفق|عدم موفقیت|انجام نشده|نشد|ناموفق|لغو|برگشت|انجام نشد|مسدود|otp|password/i.test(raw.replaceAll('کارمزد','')))throw Error('پیام رمز، لغو یا عملیات ناموفق قابل ثبت نیست.');
   const rows=raw.split(/\r?\n/).map(l=>l.split(/مانده|موجودی|کارمزد/)[0]).filter(Boolean);
-  const body=rows.join('\n');
-  const debits=body.match(/برداشت|خرید|پرداخت|کسر|بدهکار/g)||[],credits=body.match(/واریز|بستانکار/g)||[];
+  const body=rows.join('\n').replace(/(^|[\s:])(\d[\d,]*)([+-])(?=\s|$)/gm,'$1$3$2');
+  // A purchase description and its debit sentence can refer to the same amount.
+  const operation=body.replace(/واریز\s*کننده/g,'').replace(/خرید(?: اینترنتی)? از [^\d\n]+\n(?=[\d,]+\s*(?:ریال|تومان) از حساب شما (?:کسر|برداشت) شد)/g,'');
+  const debits=operation.match(/برداشت|خرید|پرداخت|کسر|بدهکار/g)||[],credits=operation.match(/واریز|بستانکار|دریافت وجه/g)||[];
   const marked=[...body.matchAll(/(?:^|[\s:])([+-])\s*(?=\d)/gm)];
   if(debits.length&&credits.length||marked.length>1||debits.length+credits.length>1)throw Error('جهت یا تعداد تراکنش‌ها مبهم است. فقط یک پیامک وارد کنید.');
-  const sign=marked[0]?.[1];
+  const sign=marked[0]?.[1]||body.match(/(?:برداشت|واریز|خرید|پرداخت|مبلغ)([+-])(?=\d)/)?.[1];
   if(sign==='+'&&debits.length||sign==='-'&&credits.length)throw Error('علامت و متن پیام با هم سازگار نیستند.');
   const direction=debits.length||sign==='-'?-1:credits.length||sign==='+'?1:0;
   if(!direction)throw Error('واریز یا برداشت مشخص نیست.');
-  const labelled=[...body.matchAll(/(?:برداشت|خرید|پرداخت|کسر|واریز|بستانکار|بدهکار|مبلغ(?: تراکنش)?)(?:\s*(?:پول|وجه|قسط))?\s*[:=]?\s*[+-]?\s*([0-9,]+)(?![0-9,./:])\s*(ریال|تومان)?/g)];
+  const labelled=[...body.matchAll(/(?:برداشت|خرید|پرداخت|کسر|واریز|دریافت وجه|بستانکار|بدهکار|مبلغ(?: تراکنش)?)(?:\s*(?:پول|وجه|قسط))?\s*[:=]?\s*[+-]?\s*([0-9,]+)(?![0-9,./:])\s*(ریال|تومان)?/g)];
   const withUnit=[...body.matchAll(/(?<![\d.,/])([0-9,]+)\s*(ریال|تومان)/g)];
   const signed=body.match(/(?:^|[\s:])[+-]\s*([0-9,]+)(?![0-9,./:])\s*(ریال|تومان)?/m);
   const hit=labelled[0]||withUnit[0]||signed;
@@ -25,9 +27,11 @@ const Messages=(()=>{
   if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(hit[1]))throw Error('جداکننده‌های مبلغ را بررسی کنید.');
   const value=Number(hit[1].replaceAll(',',''));
   if(!Number.isSafeInteger(value)||value<1)throw Error('مبلغ پیامک معتبر نیست.');
+  if(/\d[٫.]\d+\s*(?:ریال|تومان)|\d[ \t]+\d{3}\s*(?:ریال|تومان)/.test(body))throw Error('جداکننده‌های مبلغ را بررسی کنید.');
   const unit=hit[2]||withUnit[0]?.[2]||'';
+  if(unit&&/ریال/.test(body)&&/تومان/.test(body))throw Error('واحدهای متناقض در پیامک.');
   const date=raw.match(/(?:^|\D)(1[34]\d{2}|\d{2})[/-](\d{1,2})[/-](\d{1,2})(?!\d)/);
-  return {direction,value,unit,day:date?{y:date[1].length===2?1400+Number(date[1]):Number(date[1]),m:Number(date[2]),d:Number(date[3])}:null};
+  return {direction,value,unit,day:date?{y:date[1].length===2?(Number(date[1])>=80?1300:1400)+Number(date[1]):Number(date[1]),m:Number(date[2]),d:Number(date[3])}:null};
  }
  function convert(info,unit){
   if(!['ریال','تومان'].includes(unit))throw Error('واحد مبلغ را مشخص کنید.');
@@ -42,6 +46,50 @@ const Messages=(()=>{
  function candidates(rows,account,flow){
   return rows.filter(r=>(r.account===account&&r.diff.flow===flow)||(r.kind==='transfer'&&r.to===account&&r.amount===flow)).reverse();
  }
- return {extract,convert,fingerprint,candidates};
+ function split(text){
+  const source=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
+  if(!source)return [];
+  const chunks=source.split(/^[ \t]*###SMS[ \t]*$/m);
+  if(chunks.length===1){
+   const blocks=source.split(/\n(?:[ \t]*\n|[ \t]*[-—=_ـ]{3,}[ \t]*\n)+|\n(?=\*\s*بانک\s+[^*\n]+\*)/).map(s=>s.trim()).filter(Boolean);
+   const separate=blocks.every(t=>/برداشت|واریز|کسر|خرید|پرداخت|بدهکار|بستانکار|(?:^|[\s:])[+-]\s*\d/m.test(plain(t)));
+   return (separate?blocks:[source]).map(body=>({body}));
+  }
+  const result=chunks[0].trim()?[{body:chunks[0].trim()}]:[];
+  for(const block of chunks.slice(1)){
+   const lines=block.replace(/^\n/,'').split('\n');
+   const first=plain(lines[0]||'');
+   let received;
+   if(/^(?:19|20)\d{2}-\d\d-\d\d(?:T|\s|$)/.test(first)){
+    lines.shift();
+    received=Date.parse(first);
+    if(!Number.isFinite(received)){result.push({body:''});continue}
+   }
+   const sender=lines.shift()||'';
+   result.push({sender,received,body:lines.join('\n').trim()});
+  }
+  return result;
+ }
+ async function analyze(item,localDay){
+  const parsed=extract(item.body),raw=plain(item.body);
+  const receipt=await fingerprint(item.body);
+  if(!parsed.day){
+   const md=raw.match(/(?:^|\s|:)(\d\d)\/(\d\d)(?=\s|_|$)/);
+   if(md){
+    const ref=localDay(item.received),m=+md[1],d=+md[2];
+    parsed.day={y:ref.y-Number(m>ref.m||m===ref.m&&d>ref.d),m,d};parsed.inferred=true;
+   }else if(item.received){parsed.day=localDay(item.received);parsed.received=true}
+  }
+  parsed.fee=/کارمزد/.test(raw);
+  const ids=[...raw.matchAll(/(?:^|\n|(?:برداشت|کسر|خرید) از |واریز به )\s*(?:شماره *)?(?:حساب|سپرده|کارت)[ \t]*[:#]?[ \t]*([\d*xX.-]*\d{4})(?!\d)/g)];
+  const hint=ids.length===1?ids[0][1].slice(-4):'';
+  const bank=plain(item.body).split('\n',1)[0].trim();
+  const label=/^(?:\*?بانک [آ-ی ]{2,25}\*?|بلوبانک|ویپاد)$/.test(bank)?bank:'';
+  const sender=plain(item.sender||'').toLowerCase();
+  const rule=hint&&sender&&sender!=='دستی'&&sender.length<=64?await fingerprint(sender+'|'+ids[0][1]):'';
+  const clock=raw.match(/(?:^|\D)((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)/)?.[1]||'';
+  return {parsed,receipt,hint,rule,label,clock,installment:/قسط|اقساط/.test(raw)};
+ }
+ return {extract,convert,fingerprint,candidates,split,analyze};
 })();
 if(typeof module!=='undefined')module.exports=Messages;

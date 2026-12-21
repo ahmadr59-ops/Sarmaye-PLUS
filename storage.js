@@ -22,7 +22,7 @@ function journalStore(storage,codec,ledger){
      }
      if(e.credit!=null&&typeof e.credit!=='boolean'||e.dueIndex!=null&&(!Number.isInteger(e.dueIndex)||e.dueIndex<0)||e.link!==undefined||e.inLink!==undefined||e.inReceipt!==undefined||e.coverNext!=null&&typeof e.coverNext!=='boolean')throw Error('ثبت ناشناخته');
      for(const f of ['note','name','tenant','category'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
-     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])))throw Error('عدد نامعتبر');
+     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])||f==='flow'&&e.kind==='smsLink'&&ledger.cashValue(Math.abs(e.flow))&&typeof e.flow==='number'))throw Error('عدد نامعتبر');
      if(e.receipt!=null&&(typeof e.receipt!=='string'||!/^[a-f0-9]{64}$/.test(e.receipt)))throw Error('شناسهٔ پیامک نامعتبر');
      if(e.start&&(!Number.isInteger(e.start.y)||!Number.isInteger(e.start.m)||!Number.isInteger(e.start.d)))throw Error('تاریخ نامعتبر');
    }
@@ -179,7 +179,15 @@ function journalStore(storage,codec,ledger){
    return text;
  }
  function paired(){try{return !!codec.envelope(get(vaultKey)).bio}catch{return false}}
- return {vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
+ // Device-only sidecar. Never include an inbox or its credential in a journal or backup.
+ async function inbox(k,value,seal){
+   if(!session||!synced()||!isPlus(k)&&k!==keys[1])stale();
+   const active=session;
+   const result=await (seal?codec.sealInbox:codec.openInbox)(active,k,value);
+   if(session!==active||!synced())stale();
+   return result;
+ }
+ return {inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);
