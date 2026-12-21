@@ -334,7 +334,7 @@ function apply(s,e,deferred=false){
    }
    if(e.cheque){
     const ch=s.cheques?.[e.cheque];
-    valid(ch&&ch.property===p&&ch.lease===e.lease&&ch.purpose==='rent'&&['pending','bounced'].includes(ch.status)&&ch.amount===m,'وصول چک تکراری یا نامعتبر است.');
+    valid(ch&&ch.property===p&&lease?.periods.some(period=>period.id===ch.lease)&&ch.purpose==='rent'&&['pending','bounced'].includes(ch.status)&&ch.amount===m,'وصول چک تکراری یا نامعتبر است.');
     ch.status='cleared';ch.payment=e.id;
    }
    s.rent[p]+=m;flow=k==='rent'?m:0;income=s.owners[p]?Math.round(m*s.owners[p].share/100):m;
@@ -342,6 +342,7 @@ function apply(s,e,deferred=false){
    break;
  }
  case 'payPartner':
+   if(e.settlementYear!==undefined)valid(e.external===true&&Number.isInteger(e.settlementYear)&&e.settlementYear>=1301&&e.settlementYear<=localDay(e.at).y,'سال تسویه معتبر نیست.');
    valid(s.owners[p]&&m<=s.partnerDue[p],'مبلغ از بدهی به شریک بیشتر است.');
    s.partnerDue[p]-=m;flow=-m;break;
  case 'closeLease':{
@@ -437,7 +438,7 @@ function apply(s,e,deferred=false){
  }
  if(e.external!==undefined){
     valid(e.external===true);
-    valid(['buy','sell','rent','deposit','refund'].includes(k)&&!deferred&&!a);flow=0;
+    valid(['buy','sell','rent','deposit','refund','payPartner'].includes(k)&&!deferred&&!a);flow=0;
  }
  if(flow){s.cash[a]=cashAdd(s.cash[a],flow);valid(k==='bankRecord'||s.cash[a]>=0,'موجودی حساب کافی نیست.');}
  s.expense=cashAdd(s.expense,expense);s.income=cashAdd(s.income,income);

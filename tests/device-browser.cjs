@@ -1,9 +1,11 @@
 'use strict';
-// Run separately with Playwright and Chromium. Creates an isolated in-memory context.
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+// Run separately with Playwright in an isolated browser context.
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{
- const b=await chromium.launch({executablePath:process.env.CHROME||undefined});
+ const b=process.env.BROWSER==='webkit'
+  ?await webkit.launch({executablePath:webkit.executablePath()})
+  :await chromium.launch({executablePath:process.env.CHROME||undefined});
  try{
   const c=await b.newContext();
   await c.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8">'}));
@@ -36,6 +38,20 @@ const fs=require('node:fs'),path=require('node:path');
     const folder=await Protection.unlock(pw,writes[1].text);
     if(folder.books[key]!==v.current(key))throw Error('folder mismatch');
     db.stop();
+    // Exercise the real browser file writer, without requesting access to a user's files.
+    const nativeFiles=!!navigator.storage?.getDirectory;
+    if(nativeFiles){
+      const dir=await navigator.storage.getDirectory();
+      window.showDirectoryPicker=async()=>dir;
+      await db.choose();
+      const entries=[];
+      for await(const handle of dir.values())entries.push(handle);
+      if(entries.length!==1||!db.status().includes('بررسی شد'))throw Error('folder verification: '+db.status());
+      const file=await entries[0].getFile();
+      const recovered=await Protection.unlock(pw,await file.text());
+      if(recovered.books[key]!==v.current(key))throw Error('OPFS restore mismatch');
+      db.stop();
+    }
     const previous=v.current(key);
     for(let i=2;i<30000;i++)events.push({kind:'expense',account:'bank',id:crypto.randomUUID(),amount:i,at:base+i,note:'خرید تست'});
     const t=performance.now();
@@ -46,8 +62,11 @@ const fs=require('node:fs'),path=require('node:path');
     const reload=journalStore(await deviceStore(localStorage),Protection,Book);
     await reload.enter(pw);
     if(reload.current(key)!==v.current(key))throw Error('round trip');
-    return [JSON.parse(reload.current(key)).events.length,Math.round(saved),db.getItem(v.vaultKey).length];
+    return [JSON.parse(reload.current(key)).events.length,Math.round(saved),db.getItem(v.vaultKey).length,nativeFiles];
   });
-  assert.equal(result[0],30000);console.log('PASS legacy upgrade, conflict, folder simulation, previous point, 30k reload. Rows/ms/bytes',result);
+  assert.equal(result[0],30000);
+  if(b.browserType()===chromium)assert.ok(result[3]);
+  console.log('PASS legacy upgrade, conflict, folder simulation, previous point and 30k reload. Rows/ms/bytes',result.slice(0,3));
+  console.log(result[3]?'PASS OPFS restore':'OPFS unavailable, manual export tested in browser.cjs');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

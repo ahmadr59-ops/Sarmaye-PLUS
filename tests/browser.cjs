@@ -1,16 +1,20 @@
 'use strict';
-// Run separately with Playwright and an installed Chromium. All data is synthetic.
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+// Run separately with Playwright and an installed Chromium. Set BROWSER=webkit for WebKit. All data is synthetic.
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),types={html:'text/html',css:'text/css',js:'text/javascript',woff2:'font/woff2',png:'image/png',webmanifest:'application/manifest+json'};
+// Optionally exercise a real prior build from an extracted release tree.
+let release=process.env.PREVIOUS_RELEASE||root;
 const server=http.createServer((req,res)=>{
  let name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
  const type=types[name.split('.').pop()];
- if(!/^[a-zA-Z0-9.-]+$/.test(name)||!type||!fs.existsSync(path.join(root,name))){res.writeHead(404);res.end();return}
- res.setHeader('content-type',type);res.end(fs.readFileSync(path.join(root,name)));
+ if(!/^[a-zA-Z0-9.-]+$/.test(name)||!type||!fs.existsSync(path.join(release,name))){res.writeHead(404);res.end();return}
+ res.setHeader('content-type',type);res.setHeader('Cache-Control','no-store');res.end(fs.readFileSync(path.join(release,name)));
 });
 (async()=>{
- const b=await chromium.launch({executablePath:process.env.CHROME||undefined});
+ const b=process.env.BROWSER==='webkit'
+  ?await webkit.launch({executablePath:webkit.executablePath()})
+  :await chromium.launch({executablePath:process.env.CHROME||undefined});
  const errors=[],pw=crypto.randomUUID();
  let p;
  try{
@@ -32,6 +36,38 @@ const server=http.createServer((req,res)=>{
   }
   const snapshot=()=>p.evaluate(()=>JSON.stringify([record.events,all.summary,all.state]));
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
+  if(release!==root){
+   p=await fresh();const ctx=p.context();
+   assert.match(await p.title(),/۱۶٫۰/);
+   await action('security');await secure();
+   await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
+   await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
+   const previous=await snapshot();
+   await action('page:more');await action('offline');await p.click('#prepareOffline');
+   await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+   release=root;
+   // Localhost installs a waiting update, activated when the old page closes.
+   const worker=b.browserType()===chromium?ctx.waitForEvent('serviceworker',{timeout:10000}):null;
+   await p.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update()});
+   await p.waitForFunction(async()=>!!(await navigator.serviceWorker.ready).waiting);
+   await p.close();
+   if(worker)await (await worker).evaluate(async()=>{
+    const r=self.registration;
+    const sw=r.waiting||r.active;
+    if(sw.state!=='activated')await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(Error('worker failed to activate')),10000);
+     sw.addEventListener('statechange',()=>{if(sw.state==='activated'){clearTimeout(timer);resolve()}});
+    });
+   });
+   p=await ctx.newPage();
+   await p.goto(url+'?v=16.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.waitForSelector('#view:visible');
+   assert.match(await p.title(),/۱۶٫۱/);assert.equal(p.url(),url);
+   assert.equal(await snapshot(),previous);
+   await action('page:more');await action('offline');
+   await p.waitForSelector('#offlineState.ready',{timeout:12000});
+   await ctx.close();console.log('PASS 16.0 to 16.1 service worker and encrypted journal upgrade');
+  }
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -51,7 +87,10 @@ const server=http.createServer((req,res)=>{
   const place=()=>p.locator('#view [data-do^="place:"]').first().click();
   await place();await sub('form:payPartner');await submit();await closed();await place();await sub('closeLease:');await p.click('#yes');await closed();
   assert.deepEqual(await p.evaluate(()=>[all.summary.partners,all.state.income,Object.keys(all.state.leases).length]),[0,6000000,0]);
-  await place();await sub('form:lease');await fill({tenant:'دوم',amount:2500000,term:3});await submit();
+  await place();
+  const archive=p.locator('dialog details').filter({hasText:'قراردادهای پایان‌یافته'});
+  await archive.locator('summary').click();assert.ok((await archive.innerText()).includes('اول'));
+  await sub('form:lease');await fill({tenant:'دوم',amount:2500000,term:3});await submit();
   await p.locator('dialog details').filter({hasText:'چک‌ها'}).locator('summary').click();
   await sub('newCheque:');await fill({amount:2500000,note:'۱۱'});await submit();
   await p.locator('dialog details').filter({hasText:'چک‌ها'}).locator('summary').click();
@@ -60,8 +99,20 @@ const server=http.createServer((req,res)=>{
   await action('page:finance');await action('budget');await fill({amount:1000000,category:'خرید'});await submit();
   await p.waitForFunction(()=>Object.keys(all.state.budgets||{}).length===1);await sub('close');
   await action('page:exchange');await action('market');
+  await p.click('#readPrices');
+  await p.waitForFunction(()=>document.querySelector('#marketResult').textContent.includes('هر دو منبع'));
   const feed=await p.evaluate(()=>{const t=Math.floor(Date.now()/1000)*1000,d=Book.localDay(t);return {v:2,updatedMs:t,updatedAt:new Date(t).toISOString(),jalali:{...d,m:d.m-1},rates:{USD:{source:'TGJU',stale:false,proxy:false,fetchedMs:t,toman:170000}}}});
-  await p.route('https://raw.githubusercontent.com/ahmadr59-ops/Sarafi-APP/rates/rates.json',route=>route.fulfill({json:feed,headers:{'Access-Control-Allow-Origin':'*'}}));
+  const primary='https://raw.githubusercontent.com/ahmadr59-ops/Sarafi-APP/rates/rates.json';
+  const reply=json=>route=>route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
+  const older=await p.evaluate(f=>{
+   const t=f.updatedMs-86400000,d=Book.localDay(t);
+   f.updatedMs=f.rates.USD.fetchedMs=t;f.updatedAt=new Date(t).toISOString();f.jalali={...d,m:d.m-1};
+   return f;
+  },feed);
+  await p.route(primary,reply(older),{times:1});await p.click('#readPrices');
+  await p.waitForFunction(()=>document.querySelector('#marketResult').textContent.includes('آخرین نرخ معتبر'));
+  assert.equal(await p.locator('#applyPrices').count(),0);
+  await p.route(primary,reply(feed));
   await p.click('#readPrices');await p.click('#applyPrices');await closed();
   assert.equal(await p.evaluate(()=>all.state.rates.USD),170000);
   console.log('Passed budget, cheque clearance, protected price import');
@@ -78,8 +129,15 @@ const server=http.createServer((req,res)=>{
   await action('offline');await p.click('#prepareOffline');await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);await sub('close');
   const before=await snapshot();
   assert.ok(await p.evaluate(()=>localStorage.getItem(vault.vaultKey).startsWith('plus-idb-1:')));
-  await p.context().setOffline(true);await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#view:visible');
-  assert.equal(await snapshot(),before);await p.context().setOffline(false);
+  // WebKit's offline emulation can abort navigations before dispatching to a worker.
+  // Stop the HTTP origin for both engines so no asset can come from the server.
+  const port=server.address().port;
+  await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
+  if(b.browserType()===chromium)await p.context().setOffline(true);
+  await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#view:visible');
+  assert.equal(await snapshot(),before);
+  await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));
+  if(b.browserType()===chromium)await p.context().setOffline(false);
   await action('page:more');await action('backups');await p.click('#previousDevice');await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0');await sub('close');
   console.log('Passed responsive pages, report, search, encrypted local snapshot and offline relaunch');
   p=await fresh();

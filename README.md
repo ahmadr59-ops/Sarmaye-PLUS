@@ -1,6 +1,6 @@
 # Sarmaye PLUS
 
-نسخهٔ آزمایشی ۱۶٫۰ برای مدیریت یکپارچهٔ مالی، صرافی و املاک با رابط فارسی.
+نسخهٔ آزمایشی ۱۶٫۱ برای مدیریت یکپارچهٔ مالی، صرافی و املاک با رابط فارسی.
 
 ## شروع
 
@@ -36,9 +36,15 @@
 
 ۴. پیش‌نمایش موقت است. ذخیرهٔ دفتر مستقل به انتخاب شما و با رمز انجام می‌شود. نسخهٔ آزمایشی جایگزین پشتیبان‌های اصلی نیست.
 
+## انتقال قرارداد و تسویه در نسخهٔ ۱۶٫۱
+
+برای هر ملک، قراردادها به ترتیب شروع بررسی می‌شوند. اگر اجاره و ودیعه تسویه شده باشند و چک بازی باقی نمانده باشد، سوابق قبلی در «قراردادهای پایان‌یافته» دیده می‌شوند. تاریخ بستن در دفتر از آخرین سررسید یا گردش مرتبط به دست می‌آید و تاریخ حقوقی فسخ محسوب نمی‌شود. در روز تغییر مستأجر، ابتدا گردش مستأجر قبلی بررسی می‌شود. در صورت هم‌پوشانی یا عدم تطابق، انتقال متوقف می‌شود.
+
+اگر فقط املاک را بدون فایل بانکی وارد می‌کنید، پرداخت به شریک تنها در صورت مشخص بودن یک ملک برای شریک و سال اجاره، تا سقف بدهی همان سال در تاریخ پرداخت پذیرفته می‌شود. این ثبت ماندهٔ بانک نمی‌سازد. دریافت از شریک، تغییر مالکیت و تسویه‌های بدون شناسهٔ بانکی هنگام ورود هم‌زمان سرمایه نیازمند بررسی جداگانه‌اند.
+
 ## محدودهٔ آزمایش
 
-بررسی سازگاری با خروجی سرمایه 24.80.0، صرافی 4.1.0 و املاک 1.19.0 روی داده‌های ساختگی انجام شده است. برخی سوابق به بررسی دستی نیاز دارند. بودجه‌های قدیمی، دسته‌های استفاده‌نشده، تنظیمات، پیامک‌ها، مشخصات بانکی، اطلاعات تماس و تاریخچهٔ ارزش‌گذاری ملک منتقل نمی‌شوند. برخی سوابق شامل چند قرارداد روی یک ملک یا تسویه‌های شریک، انتقال را متوقف می‌کنند. برای محاسبهٔ دوبارهٔ معاملات هم‌روز، از فایل‌های مبدأ پیش‌نمایش تازه بگیرید. ترتیب رویدادهای دفترهای انتقالی قبلی خودکار بازنویسی نمی‌شود.
+بررسی سازگاری با خروجی سرمایه 24.80.0، صرافی 4.1.0 و املاک 1.19.0 روی داده‌های ساختگی انجام شده است. برخی سوابق به بررسی دستی نیاز دارند. بودجه‌های قدیمی، دسته‌های استفاده‌نشده، تنظیمات، پیامک‌ها، مشخصات بانکی، اطلاعات تماس و تاریخچهٔ ارزش‌گذاری ملک منتقل نمی‌شوند. برای محاسبهٔ دوبارهٔ معاملات هم‌روز، از فایل‌های مبدأ پیش‌نمایش تازه بگیرید. ترتیب رویدادهای دفترهای انتقالی قبلی خودکار بازنویسی نمی‌شود.
 
 فایل‌های انتخابی در مرورگر پردازش می‌شوند. برای آزمایش به توکن GitHub نیازی نیست. هرگز دادهٔ شخصی، رمز یا فایل پشتیبان را به مخزن عمومی اضافه نکنید. ذخیره‌سازی مرورگر، نسخهٔ نصب‌شده و نشانی‌های متفاوت را مستقل در نظر بگیرید.
 
@@ -46,6 +52,6 @@
 
 Serve the release directory as-is over HTTPS. The manifest and service worker use relative paths. The offline worker embeds a matching copy of the runtime files. Rebuild it before publishing any changes to those files.
 
-Rebuild with `node build-offline.cjs`. Verify with `node build-offline.cjs --check` and `node --test tests/*.test.cjs`. For the two browser suites, make Playwright and Chromium available and run `node tests/browser.cjs` and `node tests/device-browser.cjs`. Set `CHROME` to an alternate Chromium executable if needed. The suites use synthetic records and simulate folder access and public quotes.
+Rebuild with `node build-offline.cjs`. Verify with `node build-offline.cjs --check` and `node --test tests/*.test.cjs`. For the two browser suites, make Playwright and Chromium available and run `node tests/browser.cjs` and `node tests/device-browser.cjs`. Set `CHROME` to an alternate Chromium executable if needed. Set `BROWSER=webkit` to run the same suites with Playwright WebKit. Set `PREVIOUS_RELEASE` to the directory of an extracted 16.0 build to exercise an upgrade before the regular browser suite. The suites use synthetic records, simulate the directory picker and public quotes, and check encrypted file recovery using OPFS when available. They do not exercise an iPhone's native file picker.
 
 Vazirmatn is distributed under the SIL Open Font License 1.1. See [OFL.txt](OFL.txt).
