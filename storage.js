@@ -26,6 +26,24 @@ function journalStore(storage,codec,ledger){
      if(e.receipt!=null&&(typeof e.receipt!=='string'||!/^[a-f0-9]{64}$/.test(e.receipt)))throw Error('شناسهٔ پیامک نامعتبر');
      if(e.start&&(!Number.isInteger(e.start.y)||!Number.isInteger(e.start.m)||!Number.isInteger(e.start.d)))throw Error('تاریخ نامعتبر');
    }
+   // Every split must be complete, in the original order, and in the same direction.
+   let split=null;
+   for(const e of events){
+     if(!split&&e.split===undefined)continue;
+     const x=e.split;
+     if(!x||e.kind!=='payPartner'||e.external||!e.account||!Number.isSafeInteger(x.count)||x.count<2||
+       !Number.isSafeInteger(x.total)||x.total<1||!e.settlementYear||typeof x.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(x.id))throw Error('تسویهٔ چندردیفی معتبر نیست.');
+     if(!split)split={...x,next:1,left:x.total,at:e.at,year:e.settlementYear,dir:e.direction};
+     if(split.id!==x.id||split.next!==x.index||split.count!==x.count||split.total!==x.total||
+       split.at!==e.at||split.year!==e.settlementYear||split.dir!==e.direction||
+       e.id!==(x.index===1?'partner_':'pl_'+x.index+'_')+x.id)throw Error('ترتیب ردیف‌های تسویه صحیح نیست.');
+     split.left-=e.amount;
+     if(++split.next>split.count){
+       if(split.left!==0)throw Error('جمع ردیف‌های تسویه برابر نیست.');
+       split=null;
+     }
+   }
+   if(split)throw Error('تسویهٔ چندردیفی ناقص است.');
    return ledger.read(events,practice);
  }
  function verifyPlus(r,k){

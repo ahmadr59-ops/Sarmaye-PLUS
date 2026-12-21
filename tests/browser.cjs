@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/۱۶٫[۰۱]/);
+   assert.match(await p.title(),/۱۶٫[۰۱۲]/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,13 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=16.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=16.2');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۶٫۲/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۶٫۳/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 16.2 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 16.3 service worker and encrypted journal upgrade');
   }
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
@@ -159,7 +159,24 @@ const server=http.createServer((req,res)=>{
   await p.selectOption(prompt,'1');await submit();await p.click('#openIndependent');await closed();
   assert.deepEqual(await p.evaluate(()=>[sourceIds('partner_p1'),all.summary.partners,all.rows.find(t=>t.id==='b_shop').diff.expense]),[['pay'],4100000,1500000]);
   await action('leaveMigration');await action('page:more');await action('intake');
+  await p.click('#auditIncoming');
+  const legs=p.locator('#matchPartner input[name=leg]');
+  await legs.first().check();await submit();
+  assert.match(await p.innerText('#matchIssue'),/جمع ردیف/);
+  await legs.last().check();await submit();await p.click('#openIndependent');await closed();
+  assert.deepEqual(await p.evaluate(()=>[all.summary.receivables,all.summary.partners,all.summary.cash,sourceIds('pl_2_p1')]),[6900000,0,187100000,['second']]);
+  await action('page:property');await action('place:p_apt');await sub('form:payPartner');
+  const beforeReceipt=await p.evaluate(()=>[all.state.income,all.summary.net]);
+  await fill({amount:'900000'});await submit();await closed();
+  assert.deepEqual(await p.evaluate(()=>[all.state.income,all.summary.net,all.summary.receivables]),[...beforeReceipt,6000000]);
+  console.log('PASS two bank credits, partial settlement and unchanged net');
+  await action('leaveMigration');await action('page:more');await action('intake');
   const originals=require('./partner-fixture.cjs')(true);
+  originals[0].cats.expense.push({id:'food',n:'خوراک'});
+  originals[0].budgetMonths={'1405_0':{food:500000},'1405_8':{food:1000000}};
+  const date={y:1405,m:6,d:1};
+  originals[1].state.counts=[{id:'one',cur:'USD',loc:'safe',amt:0,expected:1.55,date}];
+  originals[2].state.properties[0].prices=[{date,value:1100000000}];
   const input=originals.map((o,i)=>({name:'source-'+i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(o))}));
   await p.setInputFiles('#auditPick',input);await p.click('#auditRun');
   await p.waitForSelector('#matchPartner');
@@ -182,10 +199,29 @@ const server=http.createServer((req,res)=>{
    assert.ok((await item.innerText()).includes(await p.evaluate(n=>money(n),amount)));
    await item.click();assert.equal(await p.locator('dialog [data-do="reverse:partner_p1"]').count(),0);await sub('close');
   }
+  await action('place:p_apt');assert.match(await p.locator('dialog[open]').innerText(),/سوابق ارزش کل ملک/);await sub('close');
+  await action('page:finance');await action('budget');await p.selectOption('[name=budgetMonth]',String(1405*12));
+  assert.ok((await p.locator('dialog[open]').innerText()).includes(await p.evaluate(()=>money(500000))));await sub('close');
+  await action('page:exchange');await action('currency:USD');await sub('detail:count_one');
+  assert.match(await p.locator('dialog[open]').innerText(),/موجودی دفتر هنگام شمارش/);await sub('close');
   await action('keepPlus');await secure();
   assert.deepEqual(await p.evaluate(()=>sourceIds('partner_p1')),['pay']);
   assert.deepEqual(errors,[]);
   console.log('PASS explicit bank match, amount validation, back, two property ledgers and protected save');
+  p=await fresh(320);await action('security');await secure();
+  await action('form:newPlace');await fill({name:'ملک مشترک',amount:100000000});
+  await p.locator('#setup summary').first().click();await fill({share:60,partner:'آزمایشی'});
+  await p.selectOption('#setup [name=collector]','partner');await submit();
+  await sub('form:rent');await fill({amount:1000000});
+  assert.equal(await p.locator('#entry [name=account]').isVisible(),false);
+  await submit();await closed();
+  assert.deepEqual(await p.evaluate(()=>[all.state.income,all.summary.receivables,all.summary.cash]),[600000,600000,0]);
+  await action('page:exchange');await action('form:buy');
+  await sub('form:newAccount');await fill({name:'بانک',amount:5000000});await submit();await sub('close');
+  await action('page:exchange');await add('buy',{quantity:10,amount:100000});await action('currency:USD');
+  await sub('form:fxCount');await fill({units:'۹٫۵'});await submit();await p.waitForSelector('dialog [data-do^="detail:"]');
+  assert.deepEqual(await p.evaluate(()=>[all.state.qty.USD,all.rows.at(-1).amount,all.rows.at(-1).expected,all.rows.at(-1).diff.net]),[1000,950,1000,0]);
+  assert.deepEqual(errors,[]);console.log('PASS native partner collections without bank account and FX physical count');
  }catch(e){if(p)console.error((await p.locator('body').innerText()).slice(-450));throw e}
  finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
