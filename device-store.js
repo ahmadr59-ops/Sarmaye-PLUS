@@ -25,6 +25,10 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    local.setItem(key,entry.marker);marker=entry.marker;
  }
  if(!entry&&marker?.startsWith(prefix))throw unavailable();
+ // Keep three prior active days plus the previous write. No timer or cloud is required.
+ const day=ms=>Math.floor((ms+3.5*60*60*1000)/86400000); // Tehran, UTC+03:30
+ const security=text=>{const {pass,bio}=JSON.parse(text);return JSON.stringify([pass,bio])};
+ let lastSecurity=entry?security(entry.text):null;
  let directory=null,folderStatus='',queue=Promise.resolve();
  function copy(record){
    const dest=directory;
@@ -45,27 +49,43 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
      if(dest===directory)folderStatus='نسخهٔ رمزدار در پوشه ذخیره و بررسی شد.';
    }).catch(()=>{if(dest===directory)folderStatus='ذخیرهٔ پوشه ناموفق بود. از پشتیبان دستی استفاده کنید.'});
  }
- async function publish(text){
+ async function publish(text,rotate=true){
   if(local.getItem(key)!==marker)throw unavailable();
   const next={text,marker:prefix+crypto.randomUUID(),parent:entry?.marker??null,time:Date.now()};
-  const previous=entry;
+  const previous=entry,auth=security(text),same=lastSecurity===auth;
+  const newDay=previous&&day(previous.time)<day(next.time);
   if(!entry&&marker)next.legacy=await fingerprint(marker);
-  await new Promise((resolve,reject)=>{
+  try{await new Promise((resolve,reject)=>{
     const tx=db.transaction('vault','readwrite'),os=tx.objectStore('vault');
     const req=os.get('active');
     let conflict=false;
     req.onsuccess=()=>{
      if(req.result?.marker!==previous?.marker||local.getItem(key)!==marker){conflict=true;tx.abort();return}
      if(previous){
-      if(JSON.stringify(JSON.parse(previous.text).pass)===JSON.stringify(JSON.parse(text).pass))os.put(previous,'previous');
+      if(same)os.put(previous,'previous');
       else os.delete('previous');
+      if(!same||newDay&&rotate){
+       const index=os.get('days');
+       index.onsuccess=()=>{
+        const old=index.result||[];
+        const kept=same?[{time:previous.time,marker:previous.marker},...old.filter(i=>day(i.time)!==day(previous.time))].slice(0,3):[];
+        for(const i of old)if(!kept.some(k=>k.marker===i.marker))os.delete('day:'+i.marker);
+        if(same)os.put(previous,'day:'+previous.marker);
+        os.put(kept,'days');
+       };
+      }
      }
      os.put(next,'active');
     };
     tx.oncomplete=resolve;
-    tx.onabort=()=>reject(Error(conflict?'دفتر در پنجرهٔ دیگری تغییر کرد. صفحه را دوباره باز کنید.':'ذخیره نشد. فضای آزاد دستگاه را بررسی کنید.'));
-  });
-  entry=next;marker=next.marker;
+    tx.onabort=()=>reject(tx.error?.name==='QuotaExceededError'?tx.error:Error(conflict?'دفتر در پنجرهٔ دیگری تغییر کرد. صفحه را دوباره باز کنید.':'ذخیره نشد. فضای آزاد دستگاه را بررسی کنید.'));
+  })}catch(e){
+   if(e.name!=='QuotaExceededError')throw e;
+   // Never trade a successful journal save for an optional daily copy.
+   if(rotate&&same&&newDay)return publish(text,false);
+   throw Error('ذخیره نشد. فضای دستگاه را بررسی کنید. داده‌های مرورگر را پاک نکنید.');
+  }
+  lastSecurity=auth;entry=next;marker=next.marker;
   local.setItem(key,marker);copy(next);
  }
  return {
@@ -77,6 +97,16 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
   async setItem(k,text){if(k===key)await publish(text);else local.setItem(k,text)},
   removeItem:k=>local.removeItem(k),
   previous:()=>read('previous'),
+  async points(){
+   const days=await read('days')||[];
+   return {time:entry?.time,days};
+  },
+  async point(marker){
+   if(!(await read('days')||[]).some(d=>d.marker===marker))throw unavailable();
+   const point=await read('day:'+marker);
+   if(!point||point.marker!==marker||security(point.text)!==lastSecurity)throw unavailable();
+   return point;
+  },
   async upgrade(){if(!entry&&marker)await publish(marker)},
   async choose(){
    const handle=await window.showDirectoryPicker({mode:'readwrite'});

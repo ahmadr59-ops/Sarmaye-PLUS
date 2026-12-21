@@ -52,8 +52,30 @@ const fs=require('node:fs'),path=require('node:path');
       if(recovered.books[key]!==v.current(key))throw Error('OPFS restore mismatch');
       db.stop();
     }
+    // Roll across five Tehran dates using real IndexedDB and authenticated envelopes.
+    const snapshots=[],clock=Date.now,start=Date.UTC(2026,4,10,12);
+    try{
+     for(let i=1;i<=5;i++){
+      Date.now=()=>Math.max(clock(),start)+i*86400000;
+      for(let j=0;j<2;j++){
+       const old=v.current(key);
+       events.push({id:'d'+i+'_'+j,at:base+1,kind:'expense',amount:1,account:'bank'});
+       await v.commit(key,old,{events});
+      }
+      snapshots.push(v.current(key));
+     }
+     const {days}=await db.points();
+     if(days.length!==3)throw Error('retention');
+     for(const [i,d] of days.entries()){
+      const snapshot=await db.point(d.marker),data=await Protection.unlock(pw,snapshot.text);
+      if(data.books[key]!==snapshots[3-i])throw Error('day mismatch');
+     }
+     await v.change('password',pw,pw+'new');
+     if((await db.points()).days.length||await db.previous())throw Error('old password retained');
+     await v.change('password',pw+'new',pw);
+    }finally{Date.now=clock}
     const previous=v.current(key);
-    for(let i=2;i<30000;i++)events.push({kind:'expense',account:'bank',id:crypto.randomUUID(),amount:i,at:base+i,note:'خرید تست'});
+    for(let i=events.length;i<30000;i++)events.push({kind:'expense',account:'bank',id:crypto.randomUUID(),amount:i,at:base+i,note:'خرید تست'});
     const t=performance.now();
     await v.commit(key,previous,{events,previous:{events:events.slice(0,-1),at:Date.now()}});
     const saved=performance.now()-t;
@@ -66,7 +88,7 @@ const fs=require('node:fs'),path=require('node:path');
   });
   assert.equal(result[0],30000);
   if(b.browserType()===chromium)assert.ok(result[3]);
-  console.log('PASS legacy upgrade, conflict, folder simulation, previous point and 30k reload. Rows/ms/bytes',result.slice(0,3));
+  console.log('PASS three daily copies, password rotation, legacy upgrade, conflict, folder simulation, previous point and 30k reload. Rows/ms/bytes',result.slice(0,3));
   console.log(result[3]?'PASS OPFS restore':'OPFS unavailable, manual export tested in browser.cjs');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

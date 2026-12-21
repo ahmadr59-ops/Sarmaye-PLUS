@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۵)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,13 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=17.5');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=17.5.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۷٫۵٫۱/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۷٫۶/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 17.5.1 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 17.6 service worker and encrypted journal upgrade');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -131,7 +131,10 @@ const server=http.createServer((req,res)=>{
    const inbox=p.locator('#smsList button');
    await p.setInputFiles('#smsFiles',file);await inbox.nth(1).waitFor();
    assert.equal(await inbox.count(),2);assert.equal(await snapshot(),before);
-   await inbox.filter({hasText:'واریز'}).click();assert.equal(await p.inputValue('[name=account]'),'');
+   assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
+   assert.match(await inbox.first().innerText(),/۱٬۲۳۴٫۵ تومان/);
+   await inbox.filter({hasText:'واریز'}).click();
+   assert.match(await p.innerText('#messageForm'),/۱۲٬۳۴۵ ریال/);assert.equal(await p.inputValue('[name=account]'),'');
    await p.selectOption('[name=account]',dst);assert.match(await p.innerText('#smsEffect'),/معکوس/);
    await p.selectOption('[name=purpose]','transfer');await p.selectOption('[name=other]',src);
    await p.click('#smsSave');await sub('sms');await inbox.first().click();
@@ -155,7 +158,7 @@ const server=http.createServer((req,res)=>{
      data?{sha,content:data.toString('base64'),encoding:'base64',size:data.length}:{};
     await route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
    });
-   await p.click('#smsSetup');await p.fill('#smsRepo',repo);await p.fill('#smsToken',token);await submit();
+   await p.click('#smsSetup');await p.fill('#smsRepo','https://github.com/'+repo+'/');await p.fill('#smsToken',token);await submit();
    await p.waitForSelector('#smsConfig button:enabled');assert.match(await p.innerText('#smsProblem'),/خصوصی/);assert.equal(requests.length,1);
    isPrivate=true;await p.fill('#smsToken',token);await submit();await inbox.first().waitFor();
    assert.equal(await inbox.count(),1);await inbox.first().click();
@@ -170,23 +173,32 @@ const server=http.createServer((req,res)=>{
    await p.waitForFunction(()=>document.querySelector('#smsBanner')?.textContent.includes('۲ پیامک'));
    assert.equal(await snapshot(),snap);assert.equal(requests.slice(count).filter(r=>r[1].includes('blobs')).length,1);
    assert.ok(requests.every(r=>r[0]==='GET'&&r[2]));
-   await action('sms');await p.click('#smsSetup');await p.click('#smsOff');await p.waitForSelector('#smsList');
+   await action('sms');await p.click('#smsSetup');assert.equal(await p.isVisible('#smsToken'),false);await p.click('#smsOff');await p.waitForSelector('#smsList');
    const stopped=requests.length;
    await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await action('sms');await inbox.nth(1).waitFor();
    assert.equal(requests.length,stopped);assert.equal(await snapshot(),snap);
    await sub('close');await action('page:finance');await action('form:loan');
    await fill({name:'وام آزمایش',amount:15000,term:3});await submit();await sub('close');
-   await action('sms');await p.fill('#pasteText','پرداخت قسط ۱۵۰۰۰ تومان\n'+now);
+   await action('sms');await p.locator('dialog summary').first().click();await p.fill('#pasteText','پرداخت قسط ۱۵۰۰۰ تومان\n'+now);
    await p.click('#messageForm button.primary');await p.selectOption('[name=account]',src);
-   await p.selectOption('[name=purpose]','payment');await p.click('#smsSave');await p.waitForSelector('#pay');await submit();
+   await p.selectOption('[name=purpose]','payment');assert.ok(await p.inputValue('[name=loan]'));await p.click('#smsSave');await p.waitForSelector('#pay');await submit();
    await p.waitForSelector('.leaseCard');
    assert.deepEqual(await p.evaluate(()=>[all.rows.at(-1).kind,all.receipts.size,all.state.expense,all.summary.cash]),['payment',3,0,985000]);
+   await sub('close');await action('sms');
+   const paired=['واریز ۳۲۱ ریال\nحساب **۸۸۸۸\n'+now+' 11:11','برداشت ۳۲۱ ریال\nحساب **۹۹۹۹\n'+now+' 11:10'];
+   await p.setInputFiles('#smsFiles',{...file,buffer:Buffer.from(paired.map(t=>header+t).join('\n'))});
+   await inbox.filter({hasText:'11:11'}).click();
+   await p.selectOption('[name=account]',dst);await p.selectOption('[name=purpose]','transfer');
+   assert.equal(await p.inputValue('[name=other]'),src);assert.equal(await p.isChecked('[name=pair]'),false);
+   await p.check('[name=pair]');await p.click('#smsSave');await sub('sms');
+   assert.equal(await inbox.count(),2);
+   assert.deepEqual(await p.evaluate(()=>[all.receipts.size,all.rows.filter(e=>e.kind==='transfer').length,all.state.expense,all.summary.cash]),[5,2,0,985000]);
    await p.context().close();
    console.log('PASS iPhone TXT, transfer pairing in rials, deduplication, protected relay, unlock, disconnect');
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۷٫۵٫۱/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۱۷٫۶/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -225,7 +237,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 17.5.1 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 17.6 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -285,7 +297,9 @@ const server=http.createServer((req,res)=>{
   }
   await action('report');await p.click('#last30');await p.waitForSelector('#reportBody .line');await sub('close');
   await action('list:home');await p.fill('#query','خرید');await p.waitForTimeout(200);assert.ok(await p.locator('#results button').count());await sub('close');
-  await action('offline');await p.click('#prepareOffline');await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);await sub('close');
+  await action('offline');await p.click('#prepareOffline');await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+  // Wait for all three package probes before intentionally killing the origin.
+  await p.waitForSelector('#offlineState.ready',{timeout:12000});await sub('close');
   const before=await snapshot();
   assert.ok(await p.evaluate(()=>localStorage.getItem(vault.vaultKey).startsWith('plus-idb-1:')));
   // WebKit's offline emulation can abort navigations before dispatching to a worker.
@@ -309,6 +323,23 @@ const server=http.createServer((req,res)=>{
   await p.fill('#currentPass',pw);await submit();await secure();
   assert.equal(await snapshot(),old);assert.deepEqual(errors,[]);
   console.log('Passed 3-source migration and verified restore in fresh context');
+  {
+   const books=()=>p.evaluate(()=>Object.fromEntries(['studio.sandbox.1','studio.practice.2',vault.plusKey(true),vault.plusKey(false)].map(k=>[k,vault.current(k)])));
+   const original=await books();
+   await action('backups');await p.click('#makeAll');await p.fill('#currentPass',pw);await submit();
+   const [saved]=await Promise.all([p.waitForEvent('download'),p.click('a[download]',{timeout:12000})]);
+   const archive={name:'all.json',mimeType:'application/json',buffer:fs.readFileSync(await saved.path())};
+   const inspectArchive=async()=>{
+    await action('backups');await p.click('#readFile');await p.setInputFiles('#fileInput',archive);
+    await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0');
+   };
+   await sub('close');await inspectArchive();assert.equal(await p.locator('#restoreAll').count(),0);
+   await p.context().close();p=await fresh(320);await inspectArchive();await p.click('#restoreAll');await secure();
+   assert.deepEqual(await books(),original);
+   await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#view:visible');
+   assert.deepEqual(await books(),original);
+   console.log('PASS all books verified before export, protected destinations preserved, round trip on a blank device');
+  }
   p=await fresh(320);
   await action('page:more');await action('intake');
   await p.click('#auditPartner');

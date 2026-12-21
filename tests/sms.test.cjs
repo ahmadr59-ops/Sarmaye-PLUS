@@ -70,3 +70,23 @@ test('bounded read-only batches, unsafe paths ignored, gaps visible and revocati
  truncated=true;await a.rejects(read());const n=requests.length;
  stop.abort();await a.rejects(read());a.equal(requests.length,n);
 });
+test('units stay explicit and account suggestions require unambiguous evidence',async()=>{
+ a.equal(M.tomans(M.extract('واریز ۲٬۱۵۰٬۰۰۰٬۰۰۱ ریال')),215000000.1);
+ a.equal(M.tomans(M.extract('برداشت ۱۲۳۴۵ ریال')),1234.5);
+ a.equal(M.tomans(M.extract('واریز ۱۰۰۱ تومان')),1001);
+ a.equal(M.tomans(M.extract('برداشت ۱۲۳۴۵')),null);
+ const item={hint:'4321',label:'*بانک تجارت*',rule:'saved'};
+ const ac={a:'تجارت ۴۳۲۱',b:'بانک تجارت ۱۲۳۴'};
+ a.equal(M.accountFor(item,ac,{}),'a');
+ a.equal(M.accountFor(item,{...ac,c:'تجارت ۴۳۲۱'},{}),'');
+ a.equal(M.accountFor(item,{a:'ملی ۴۳۲۱',b:'تجارت ۱۱۱۱'},{}),'');
+ a.equal(M.accountFor(item,{a:'تجارت ۱۱۱۱'},{}),'');
+ a.equal(M.accountFor(item,ac,{saved:'b'}),'b');
+});
+test('pair only unique opposite amounts in a narrow window, without fees or installment flags',async()=>{
+ const src=await parse('برداشت ۱۰۱ ریال\nحساب **۱۲۳۴\n۱۴۰۵/۲/۳ ۱۰:۰۵');
+ const dest=await parse('واریز ۱۰۱ ریال\nحساب **۴۳۲۱\n۱۴۰۵/۲/۳ ۱۰:۰۸');
+ const pair=(x,extra=[])=>M.transferPeer(src,[src,x,...extra],{a:'یک ۱۲۳۴',b:'دو ۴۳۲۱'},{},'a',10.1,src.parsed.day);
+ a.equal(pair(dest).other,'b');a.equal(pair(dest,[dest]).other,undefined);
+ for(const candidate of [{clock:'10:19'},{installment:true},{hint:'1234'},{parsed:{...dest.parsed,fee:true}},{parsed:{...dest.parsed,value:100}},{parsed:{...dest.parsed,direction:-1}}])a.equal(pair({...dest,...candidate}),null);
+});

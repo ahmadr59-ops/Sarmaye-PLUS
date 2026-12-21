@@ -90,6 +90,40 @@ const Messages=(()=>{
   const clock=raw.match(/(?:^|\D)((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)/)?.[1]||'';
   return {parsed,receipt,hint,rule,label,clock,installment:/قسط|اقساط/.test(raw)};
  }
- return {extract,convert,fingerprint,candidates,split,analyze};
+ function tomans(parsed){
+  try{return convert(parsed,parsed.unit)}catch{return null}
+ }
+ function bankName(text){
+  return plain(text||'').replace(/[ *]/g,'').replace(/^بانک/,'');
+ }
+ function accountFor(item,accounts,rules){
+  const ids=Object.keys(accounts),learned=item.rule&&rules[item.rule];
+  if(learned&&ids.includes(learned))return learned;
+  const bank=bankName(item.label),suffix=item.hint;
+  const number=name=>plain(name).match(/(\d{4})\D*$/)?.[1];
+  const byNumber=suffix?ids.filter(k=>number(accounts[k])===suffix):[];
+  const byBank=bank.length>=3?ids.filter(k=>bankName(accounts[k]).includes(bank)):[];
+  if(byNumber.length&&byBank.length){
+   const both=byNumber.filter(k=>byBank.includes(k));
+   return both.length===1?both[0]:'';
+  }
+  if(byNumber.length)return byNumber.length===1?byNumber[0]:'';
+  if(byBank.length!==1)return '';
+  return suffix&&number(accounts[byBank[0]])?'':byBank[0];
+ }
+ function sameDay(d,t){return !!d&&!!t&&d.y===t.y&&d.m===t.m&&d.d===t.d}
+ function transferPeer(item,queue,accounts,rules,account,amount,day){
+  if(!sameDay(item.parsed.day,day)||item.installment||item.parsed.fee||tomans(item.parsed)!==amount)return null;
+  const minutes=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+  const eligible=queue.filter(x=>!x.installment&&!x.parsed.fee&&sameDay(x.parsed.day,day)&&tomans(x.parsed)===amount);
+  const opposite=eligible.filter(x=>x.parsed.direction!==item.parsed.direction&&
+   !(x.hint&&x.hint===item.hint)&&(!item.clock||!x.clock||Math.abs(minutes(item.clock)-minutes(x.clock))<=10));
+  if(!opposite.length)return null;
+  const peer=opposite[0],other=accountFor(peer,accounts,rules);
+  if(other===account&&opposite.length===1)return null;
+  if(eligible.length!==2||!other||!peer.clock||!item.clock)return {possible:true};
+  return {possible:true,other,peer};
+ }
+ return {extract,convert,fingerprint,candidates,split,analyze,tomans,accountFor,transferPeer,bankName};
 })();
 if(typeof module!=='undefined')module.exports=Messages;
