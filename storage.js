@@ -36,7 +36,12 @@ function journalStore(storage,codec,ledger){
       !Number.isInteger(t.count)||t.count<1||t.count>r.events.length||!Array.isArray(t.origins)||
       !Number.isInteger(t.covered)||!Array.isArray(t.omitted)||t.omitted.some(x=>typeof x!=='string'))bad();
    const base=r.events.slice(0,t.count),idSet=new Set(base.map(e=>e.id)),seen=new Set();
-   if(ledger.read(base,true).summary.net!==t.net)bad();
+   const first=ledger.read(base,true);
+   if(first.summary.net!==t.net)bad();
+   if(t.historical===true){
+     if(Object.values(first.state.cash).some(x=>x<0))bad();
+     for(const book of [r,r.previous,r.beforeRestore])if(book&&book.events.some(e=>e.kind==='reverse'&&idSet.has(e.target)))bad();
+   }
    for(const pair of t.origins){
      if(!Array.isArray(pair)||pair.length!==2||!idSet.delete(pair[0])||!Array.isArray(pair[1])||!pair[1].length)bad();
      for(const id of pair[1]){
@@ -55,7 +60,7 @@ function journalStore(storage,codec,ledger){
        if(!x||!Number.isInteger(x.row)||x.row<=prev||x.row>t.covered||original.has(x.id)||!seen.has(x.id)||
           !(x.after>0)||ledger.rialProposal(x.before)!==x.after)bad();
        const e=bySource.get(x.id);
-       if(['income','expense','newAccount','transfer','fxMark','deposit','rent','refund'].includes(e.kind)&&e.amount!==x.after)bad();
+       if(['income','expense','newAccount','transfer','fxMark','bankRecord','deposit','rent','refund'].includes(e.kind)&&e.amount!==x.after)bad();
        prev=x.row;original.add(x.id);
      }
    }
@@ -68,6 +73,9 @@ function journalStore(storage,codec,ledger){
  function parse(raw,k){
    const r=JSON.parse(raw);
    if(!keys.includes(k)&&!isPlus(k))throw Error('دفتر ناشناخته');
+   for(const book of [r,r.previous,r.beforeRestore])if(book&&book.events.some((e,i)=>
+     ledger.historyKinds.includes(e.kind)&&(!isPlus(k)||r.transfer?.historical!==true||i>=r.transfer.count)))
+       throw Error('سابقه فقط در بخش ثابت دفتر منتقل‌شده مجاز است.');
    validate(r.events,k!==keys[0]);
    for(const h of [r.previous,r.beforeRestore])if(h){
      if(!Number.isSafeInteger(h.at)||!Number.isFinite(new Date(h.at).getTime()))throw Error();

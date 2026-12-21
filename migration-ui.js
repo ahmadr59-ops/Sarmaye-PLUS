@@ -113,9 +113,10 @@ function plusReport(){
  const t=record.transfer;
  if(!t)return;
  show('گزارش انتقال',precisionSummary(t.adjustments,true)+'<div class="preview">'+row('تاریخ ذخیره',fd(t.at,{dateStyle:'short'}))+
- row('ردیف بانکی تطبیق‌یافته',fa(t.covered))+row('ثبت‌های منتقل‌شده',fa(t.count))+
+ row(t.historical?'ردیف‌های مالی مبدأ':'ردیف بانکی تطبیق‌یافته',fa(t.covered))+row('ثبت‌های منتقل‌شده',fa(t.count))+
  row('ثبت‌های بعد از انتقال',fa(record.events.length-t.count))+
  row('خالص هنگام انتقال',money(t.net))+row('خالص فعلی',money(all.summary.net))+'</div>'+
+ (t.historical&&Array.isArray(t.review)?'<details><summary>تطبیق مانده‌ها</summary>'+t.review.map(x=>'<p class="rt">'+(hidden?'••••':esc(String(x)))+'</p>').join('')+'</details>':'')+
  '<details><summary>موارد خارج از انتقال</summary>'+t.omitted.map(x=>'<p class="rt">'+esc(x)+'</p>').join('')+'</details>'+
  link('list:home','مشاهدهٔ ثبت‌ها','secondary full mt'));
 }
@@ -165,7 +166,7 @@ function preparePlus(next,previous,fromFile=false){
  const target=vault.validate(next.events,true);
  const tip=secured?'قفل فعلی برنامه از این دفتر هم محافظت می‌کند.':'یک رمز برای قفل برنامه بسازید. دفترهای قبلی هم رمزگذاری می‌شوند. رمز فراموش‌شده قابل بازیابی نیست.';
  accessForm(fromFile?'بازیابی دفتر PLUS':'ذخیرهٔ رمزدار',
- '<div class="preview">'+row(plusLabel(sample),fa(next.events.length)+' ثبت')+row('خالص دارایی به تومان',money(target.summary.net))+'</div>'+
+ '<div class="preview">'+row(plusLabel(sample),fa(next.events.length)+' ثبت')+row(target.summary.unknown?'خالص با بدهی‌های مشخص به تومان':'خالص دارایی به تومان',money(target.summary.net))+'</div>'+
  '<p class="rt hint">'+tip+'</p><p class="rt">فقط روی این مرورگر ذخیره می‌شود. برای بازیابی در دستگاه دیگر فایل پشتیبان بگیرید.</p>'+
  (secured?'':freshPass('رمز برنامه · حداقل ۱۰ نویسه')),fromFile?'بازیابی در دفتر جداگانه':'ذخیره روی این دستگاه',
  async({pw,active,signal})=>{
