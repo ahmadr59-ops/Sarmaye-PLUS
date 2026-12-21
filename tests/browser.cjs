@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۵)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,60 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=17.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=17.5');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۷٫۵/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۷٫۵٫۱/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 17.5 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 17.5.1 service worker and encrypted journal upgrade');
+  }
+  {
+   // Simulate the page visibility events delivered on an app switch. Advance just
+   // the wall clock to cover a suspended browser where no timer has fired.
+   p=await fresh(360);await action('security');await secure();
+   await action('form:newAccount');await fill({name:'بازگشت سریع',amount:200000});await submit();await sub('close');
+   const before=await snapshot();
+   const visibility=(hide,elapsed=0)=>p.evaluate(([value,ms])=>{
+    const now=Date.now;
+    try{
+     Date.now=()=>now()+ms;
+     Object.defineProperty(document,'hidden',{configurable:true,value});
+     document.dispatchEvent(new Event('visibilitychange'));
+    }finally{Date.now=now}
+   },[hide,elapsed]);
+   const login=async()=>{
+    await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#view:visible');
+   };
+   await visibility(true);await visibility(false);
+   assert.equal(await p.inputValue('#lockDelay'),'0');
+   await p.selectOption('#lockDelay','5');await p.fill('#loginPass',pw+'-wrong');await p.click('#login button.primary');
+   await p.waitForFunction(()=>document.querySelector('#accessIssue')?.textContent.includes('نادرست'));
+   assert.equal(await p.evaluate(()=>lockMinutes()),0);
+   await login();
+   await action('page:finance');await action('form:expense');await fill({amount:3100,category:'رفت و آمد'});
+   const draft=await p.inputValue('#entry [name=amount]');
+   await visibility(true);
+   assert.equal(await p.isVisible('#view'),false);assert.equal(await p.isVisible('#entry'),false);
+   await visibility(false,290000);
+   assert.equal(await p.inputValue('#entry [name=amount]'),draft);
+   assert.equal(await p.inputValue('#entry [name=category]'),'رفت و آمد');
+   assert.equal(await snapshot(),before);
+   await visibility(true);await visibility(true,240000);await visibility(false,300001);
+   await p.waitForSelector('#loginPass');
+   assert.equal(await p.evaluate(()=>studioLocked&&record===null&&all===null&&!modal.open),true);
+   assert.equal(await p.inputValue('#lockDelay'),'5');await login();
+   assert.equal(await snapshot(),before);
+   await action('page:more');await action('security');await p.selectOption('#lockDelay','1');
+   await p.click('#now');await p.waitForSelector('#loginPass');
+   assert.equal(await p.inputValue('#lockDelay'),'1');await login();
+   await visibility(true);await visibility(false,-5000);await p.waitForSelector('#loginPass');await login();
+   await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+   await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+   await p.waitForSelector('#loginPass');await login();await p.reload();await p.waitForSelector('#loginPass');
+   assert.equal(await p.inputValue('#lockDelay'),'1');await login();assert.equal(await snapshot(),before);
+   await p.context().close();
+   console.log('PASS instant default, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock and restart');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -139,7 +186,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۷٫۵/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۱۷٫۵٫۱/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -178,7 +225,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 17.5 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 17.5.1 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
