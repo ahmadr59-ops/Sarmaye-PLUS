@@ -254,3 +254,7 @@ textarea{width:100%;font:inherit;color:inherit;resize:vertical;border:1px solid 
 #reportBody .line,.legend{flex-wrap:wrap;overflow-wrap:anywhere}
 #results .item{content-visibility:auto;contain-intrinsic-size:auto 68px}
 #repeat[hidden]{display:none}
+#matchPartner{overflow-wrap:anywhere}
+#matchPartner select{min-width:0;max-width:100%;text-overflow:ellipsis}
+#chosenBank{margin-bottom:10px}
+#matchPartner input{font-size:16px}

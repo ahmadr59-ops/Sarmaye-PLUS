@@ -28,7 +28,7 @@ test('a damaged bundle cannot replace the running worker',async()=>{
 });
 test('public launch with stale network cache gets one consistent release',async()=>{
  const w=worker();
- for(const n of ['',tag,'index.html','index.html'+tag,'?v=16.0','index.html?v=16.0'])assert.equal(await (await w.get(n,'navigate')).text(),html);
+ for(const n of ['',tag,'index.html','index.html'+tag,'?v=16.0','index.html?v=16.0','?v=16.1','index.html?v=16.1'])assert.equal(await (await w.get(n,'navigate')).text(),html);
  for(const n of files.filter(n=>/\.(js|css)/.test(n))){
    assert.ok(n.endsWith(tag));
    assert.deepEqual(Buffer.from(await (await w.get(n)).arrayBuffer()),read(n.split('?')[0]));

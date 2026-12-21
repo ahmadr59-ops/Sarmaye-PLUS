@@ -214,6 +214,7 @@ function apply(s,e,deferred=false){
  const {kind:k,currency:c,property:p,account:a,amount:m,quantity:q,fee=0}=e;
  valid(Object.hasOwn(types,k)&&(natural(m)||bankAmount(k,m)&&(m>0||k==='newAccount'&&m===0)),'مبلغ را درست وارد کنید.');
  if(!deferred&&!e.external&&!['cheque','chequeState','budget','closeLease','fxStart','fxSpend','fxSwap','priorFx','priorRent','priorDeposit','fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
+ if(e.partnerParts!==undefined)valid(k==='payPartner'&&Array.isArray(e.partnerParts));
  if(estate.includes(k)||k==='payPartner'||k==='closeLease')valid(Object.hasOwn(s.places,p),'ملک را انتخاب کنید.');
  if(fx.includes(k))valid(Object.hasOwn(names,c),'ارز را انتخاب کنید.');
  valid(Number.isSafeInteger(fee)&&fee>=0);
@@ -341,10 +342,21 @@ function apply(s,e,deferred=false){
    if(s.owners[p])s.partnerDue[p]+=m-income;
    break;
  }
- case 'payPartner':
-   if(e.settlementYear!==undefined)valid(e.external===true&&Number.isInteger(e.settlementYear)&&e.settlementYear>=1301&&e.settlementYear<=localDay(e.at).y,'سال تسویه معتبر نیست.');
-   valid(s.owners[p]&&m<=s.partnerDue[p],'مبلغ از بدهی به شریک بیشتر است.');
-   s.partnerDue[p]-=m;flow=-m;break;
+ case 'payPartner':{
+   if(e.settlementYear!==undefined)valid(Number.isInteger(e.settlementYear)&&e.settlementYear>=1301&&e.settlementYear<=localDay(e.at).y,'سال تسویه معتبر نیست.');
+   const parts=e.partnerParts??[{property:p,amount:m}];
+   valid(Array.isArray(parts)&&parts.length&&parts[0]?.property===p&&(!e.partnerParts||e.settlementYear));
+   const used=new Set();let total=0;
+   for(const part of parts){
+     const key=part?.property;
+     valid(typeof key==='string'&&Object.hasOwn(s.owners,key)&&!used.has(key)&&natural(part.amount)&&
+      s.owners[key].partner.trim()===s.owners[p].partner.trim(),'سهم ملک یا نام شریک در تسویه معتبر نیست.');
+     valid(part.amount<=s.partnerDue[key],'مبلغ از بدهی به شریک بیشتر است.');
+     total=cashAdd(total,part.amount);used.add(key);s.partnerDue[key]-=part.amount;
+   }
+   valid(total===m,'جمع سهم ملک‌ها با مبلغ پرداخت برابر نیست.');
+   flow=-m;break;
+ }
  case 'closeLease':{
    const lease=s.leases[p];
    valid(lease&&lease.id===e.lease&&m===1,'قرارداد فعال را بررسی کنید.');

@@ -16,6 +16,7 @@ function migrationSummary(data,live=false){
  const {plan,issues,counts,omitted}=data;
  if(!plan)return '<section class="migrationStop"><b>انتقال انجام نشد</b>'+issues.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p>دفتر فعلی تغییری نکرد.</p></section>';
  const n=k=>plan.events.filter(e=>e.kind===k).length;
+ const payouts=plan.events.filter(e=>e.kind==='payPartner'&&!e.external);
  const shared=plan.events.filter(e=>e.owner).length,variable=plan.events.filter(e=>e.installments).length;
  const locations=plan.events.find(e=>e.kind==='custody')?.locations;
  const detail=plan.checks.map(x=>row(esc(x.label),money(x.after)+(x.unit==='واحد'?' واحد':''))).join('');
@@ -24,12 +25,16 @@ function migrationSummary(data,live=false){
  row('ثبت‌های دفتر مستقل',fa(plan.events.length))+
  row('خالص دارایی در لحظهٔ انتقال',money(plan.net)+' تومان')+
  (shared?row('ملک شراکتی',fa(shared)+' · سهم شریک از اجاره در بدهی‌هاست'):'')+
+ (payouts.length?'<details><summary>تسویه با برداشت بانکی · '+fa(payouts.length)+'</summary>'+payouts.map(e=>
+   '<div class="preview">'+row(fd(e.at,{dateStyle:'short'}),money(e.amount)+' تومان')+
+   row('شناسهٔ برداشت',hidden?'••••':esc(plan.origins.get(e.id)[0]))+
+   row('شناسهٔ املاک',hidden?'••••':esc(e.id.slice(8)))+'</div>').join('')+'</details>':'')+
  (locations?row('محل‌های نگهداری ارز',fa(locations.length)+' محل · '+fa(n('relocate'))+' جابه‌جایی'):'')+
  (variable?row('برنامهٔ اقساط متغیر',fa(variable)+' وام'):'')+
  '<details><summary>جزئیات انتقال و مانده‌ها</summary>'+
  row('حساب‌های مستقل',fa(n('newAccount')))+row('انتقال بین حساب‌ها',fa(n('transfer')))+
  row('وام‌ها',fa(n('loan')))+row('پرداخت قسط',fa(n('payment')))+row('معامله‌های ارزی',fa(n('buy')+n('sell')+n('order')))+
- row('املاک',fa(n('newPlace')))+row('قراردادها',fa(n('lease')))+row('تمدیدها',fa(n('renewal')))+row('قراردادهای پایان‌یافته',fa(n('closeLease')))+row('تسویهٔ شریک خارج از بانک',fa(n('payPartner')))+row('دریافت اجاره',fa(n('rent')))+
+ row('املاک',fa(n('newPlace')))+row('قراردادها',fa(n('lease')))+row('تمدیدها',fa(n('renewal')))+row('قراردادهای پایان‌یافته',fa(n('closeLease')))+row('تسویهٔ شریک خارج از بانک',fa(n('payPartner')-payouts.length))+row('دریافت اجاره',fa(n('rent')))+
  '<p class="rt">دو طرف انتقال یک عملیات‌اند. پرداخت قسط می‌تواند شامل چند ردیف بانکی باشد. افتتاح حساب، قرارداد و نرخ ارز هم در شمار ثبت‌های دفتر می‌آیند.</p>'+
  '<h3 class="mt">'+(data.adjustments?'تطبیق با کپی موقت':'مانده‌های برابر در مبدأ و مقصد')+'</h3><p class="rt">مبالغ به تومان</p>'+detail+'</details>'+
  '<details><summary>چه چیزهایی وارد دفتر نمی‌شوند؟</summary>'+omitted.map(x=>'<p class="rt">'+esc(x)+'</p>').join('')+'</details>'+
@@ -153,7 +158,7 @@ function keepPlus(){
    show('دفتر قبلاً ذخیره شده است','<p>برای جلوگیری از جایگزینی، این پیش‌نمایش جدا باقی می‌ماند. برای دیدن دفتر ذخیره‌شده، به دفتر قبلی برگردید و «بیشتر» را باز کنید.</p>'+link('close','ادامهٔ پیش‌نمایش','secondary full mt'));
    return;
  }
- const transfer={version:1,pricingVersion:2,id:crypto.randomUUID(),sample,at:Date.now(),net:plan.net,count:plan.events.length,
+ const transfer={version:1,pricingVersion:2,reviewVersion:1,id:crypto.randomUUID(),sample,at:Date.now(),net:plan.net,count:plan.events.length,
    origins:[...plan.origins],covered:plan.covered,omitted:data.omitted,
    ...(data.adjustments?{adjustments:data.adjustments}:{})};
  const next={events:record.events,transfer};
