@@ -246,3 +246,11 @@ textarea{width:100%;font:inherit;color:inherit;resize:vertical;border:1px solid 
  main{padding-top:calc(16px + env(safe-area-inset-top))}
 }
 @media(max-width:730px){input,select,textarea{font-size:1rem}#title{overflow-wrap:anywhere;line-height:1.5}.title{min-width:0}#tools{flex-shrink:0}}
+@media(max-width:375px){
+ #tools{gap:4px}#tools .icon,#tools .primary{width:39px}
+ header{gap:6px}#title{font-size:1.04rem}#date{font-size:.77rem}
+}
+#reportBody{margin-top:16px}
+#reportBody .line,.legend{flex-wrap:wrap;overflow-wrap:anywhere}
+#results .item{content-visibility:auto;contain-intrinsic-size:auto 68px}
+#repeat[hidden]{display:none}

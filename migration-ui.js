@@ -66,7 +66,7 @@ function migrationBar(){
 }
 function migrationMenu(){
  return panel('دفتر مستقل',link('migrationReport','گزارش انتقال','block full')+
- link('list:home','تاریخچه و جست‌وجو','block full')+link('report','گزارش ۳۰ روزه','block full')+
+ link('list:home','تاریخچه و جست‌وجو','block full')+link('report','گزارش مالی','block full')+
  link('undoList','سوابق برگشت','block full')+
  link('leaveMigration','بازگشت به دفتر قبلی','secondary full mt')+
  '<p class="rt mt">بدون ذخیره، پیش‌نمایش با خروج یا رفتن به پس‌زمینه پاک می‌شود.</p>');
@@ -106,7 +106,7 @@ function plusBar(){
  link('backups','پشتیبان و بازیابی','secondary')+'</div>';
 }
 function plusMenu(){
- return panel('Sarmaye PLUS',[['plusReport','گزارش انتقال'],['list:home','تاریخچه و جست‌وجو'],['report','گزارش ۳۰ روزه'],['undoList','سوابق برگشت'],['offline','نصب و کار آفلاین'],['security','قفل و ورود سریع'],['leavePlus','بازگشت به دفتر قبلی']].map(([a,t])=>link(a,t,'block full')).join('')+
+ return panel('Sarmaye PLUS',[['plusReport','گزارش انتقال'],['list:home','تاریخچه و جست‌وجو'],['report','گزارش مالی'],['undoList','سوابق برگشت'],['offline','نصب و کار آفلاین'],['security','قفل و ورود سریع'],['leavePlus','بازگشت به دفتر قبلی']].map(([a,t])=>link(a,t,'block full')).join('')+
  '<p class="rt mt">با بازگشت، این دفتر حفظ می‌شود. از «بیشتر» دوباره آن را باز کنید. برای بازیابی پس از پاک شدن داده‌های مرورگر، فایل پشتیبان را جداگانه ذخیره کنید.</p>');
 }
 function plusReport(){
@@ -126,7 +126,7 @@ function resumePlus(){
    if(!vault.secured()||vault.current(slot)===null)throw Error('دفتر محفوظ در دسترس نیست.');
    blank=true;key=slot;
  }
- else{blank=localStorage.getItem(preference)==='blank';key=currentKey()}
+ else{blank=usePersonal();key=currentKey()}
 }
 function openPlus(sample){
  if(studioLocked||writing||migrationSession||!vault.secured())return;
@@ -141,7 +141,7 @@ function leavePlus(){
  if(!record.transfer)return;
  try{
    localStorage.removeItem(plusResume);
-   blank=localStorage.getItem(preference)==='blank';key=currentKey();load();
+   blank=usePersonal();key=currentKey();load();
    page='more';render();window.scrollTo(0,0);
  }catch{failClosed()}
 }
@@ -153,7 +153,7 @@ function keepPlus(){
    show('دفتر قبلاً ذخیره شده است','<p>برای جلوگیری از جایگزینی، این پیش‌نمایش جدا باقی می‌ماند. برای دیدن دفتر ذخیره‌شده، به دفتر قبلی برگردید و «بیشتر» را باز کنید.</p>'+link('close','ادامهٔ پیش‌نمایش','secondary full mt'));
    return;
  }
- const transfer={version:1,id:crypto.randomUUID(),sample,at:Date.now(),net:plan.net,count:plan.events.length,
+ const transfer={version:1,pricingVersion:2,id:crypto.randomUUID(),sample,at:Date.now(),net:plan.net,count:plan.events.length,
    origins:[...plan.origins],covered:plan.covered,omitted:data.omitted,
    ...(data.adjustments?{adjustments:data.adjustments}:{})};
  const next={events:record.events,transfer};

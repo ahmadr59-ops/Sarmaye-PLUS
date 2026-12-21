@@ -31,7 +31,7 @@ const Messages=(()=>{
  }
  function convert(info,unit){
   if(!['ریال','تومان'].includes(unit))throw Error('واحد مبلغ را مشخص کنید.');
-  if(unit==='ریال'&&info.value%10)throw Error('این مبلغ به تومان کامل تبدیل نمی‌شود. از ثبت دستی استفاده کنید.');
+  if(unit==='ریال'&&(!Number.isSafeInteger(info.value)||info.value/10*10!==info.value))throw Error('مبلغ خارج از محدوده است.');
   return info.value/(unit==='ریال'?10:1);
  }
  async function fingerprint(text){
@@ -40,7 +40,7 @@ const Messages=(()=>{
   return [...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
  }
  function candidates(rows,account,flow){
-  return rows.filter(r=>(r.account===account&&r.diff.flow===flow)||(r.kind==='transfer'&&r.to===account&&-r.diff.flow===flow)).reverse();
+  return rows.filter(r=>(r.account===account&&r.diff.flow===flow)||(r.kind==='transfer'&&r.to===account&&r.amount===flow)).reverse();
  }
  return {extract,convert,fingerprint,candidates};
 })();

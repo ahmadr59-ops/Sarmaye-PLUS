@@ -14,14 +14,14 @@ function journalStore(storage,codec,ledger){
  const stale=()=>{throw Error('دفتر تغییر کرده است. صفحه را دوباره باز کنید.')};
  const locked=fn=>globalThis.navigator?.locks?navigator.locks.request(vaultKey,async()=>fn()):fn();
  function validate(events,practice){
-   if(!Array.isArray(events)||events.length>15000)throw Error('تعداد ثبت‌ها نامعتبر است.');
+   if(!Array.isArray(events)||events.length>60000)throw Error('تعداد ثبت‌ها نامعتبر است.');
    for(const e of events){
      if(!e||typeof e.kind!=='string'||!Object.hasOwn(ledger.types,e.kind)&&!['reverse','smsLink'].includes(e.kind)||!(e.at>0&&e.at<=8640000000000000))throw Error('ثبت نامعتبر است.');
-     for(const field of ['order','account','property','to','loan','lease','target','currency','type','link','inLink']){
+     for(const field of ['cheque','replaces','dest','destLoc','order','account','property','to','loan','lease','target','currency','type','link','inLink']){
        if(field in e&&(typeof e[field]!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(e[field])||Object.hasOwn(Object.prototype,e[field])))throw Error('شناسهٔ نامعتبر');
      }
      if(e.credit!=null&&typeof e.credit!=='boolean'||e.dueIndex!=null&&(!Number.isInteger(e.dueIndex)||e.dueIndex<0)||e.link!==undefined||e.inLink!==undefined||e.inReceipt!==undefined||e.coverNext!=null&&typeof e.coverNext!=='boolean')throw Error('ثبت ناشناخته');
-     for(const f of ['note','name','tenant'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
+     for(const f of ['note','name','tenant','category'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
      for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])))throw Error('عدد نامعتبر');
      if(e.receipt!=null&&(typeof e.receipt!=='string'||!/^[a-f0-9]{64}$/.test(e.receipt)))throw Error('شناسهٔ پیامک نامعتبر');
      if(e.start&&(!Number.isInteger(e.start.y)||!Number.isInteger(e.start.m)||!Number.isInteger(e.start.d)))throw Error('تاریخ نامعتبر');
@@ -37,7 +37,12 @@ function journalStore(storage,codec,ledger){
       !Number.isInteger(t.covered)||!Array.isArray(t.omitted)||t.omitted.some(x=>typeof x!=='string'))bad();
    const base=r.events.slice(0,t.count),idSet=new Set(base.map(e=>e.id)),seen=new Set();
    const first=ledger.read(base,true);
-   if(first.summary.net!==t.net)bad();
+   if(first.summary.net!==t.net){
+     // A pre-16 archive could include unpriced currencies valued at demo rates.
+     // Verify that original snapshot, but always show the corrected ledger.
+     if(!t.historical||t.pricingVersion||ledger.totals({...first.state,rates:Object.fromEntries(
+       Object.keys(ledger.names).map(c=>[c,first.state.rates[c]||ledger.rates[c]]))}).net!==t.net)bad();
+   }
    if(t.historical===true){
      if(Object.values(first.state.cash).some(x=>x<0))bad();
      for(const book of [r,r.previous,r.beforeRestore])if(book&&book.events.some(e=>e.kind==='reverse'&&idSet.has(e.target)))bad();
@@ -85,8 +90,8 @@ function journalStore(storage,codec,ledger){
    else if(r.transfer)throw Error('دفتر منتقل‌شده باید جداگانه ذخیره شود.');
    return r;
  }
- function write(k,text){
-   try{storage.setItem(k,text)}catch{throw Error('ذخیره انجام نشد. فضای مرورگر را بررسی کنید.')}
+ async function write(k,text){
+   try{await storage.setItem(k,text)}catch(e){if(e.name==='Error')throw e;throw Error('ذخیره انجام نشد. فضای مرورگر را بررسی کنید.')}
  }
  function drop(){revision++;session=books=base=null}
  function check(v){if(v!==revision||!synced())stale()}
@@ -95,6 +100,11 @@ function journalStore(storage,codec,ledger){
    const r=await codec.unlock(pw,text,signal);
    for(const k of keys)parse(r.books[k],k);
    for(const k of plusKeys)if(Object.hasOwn(r.books,k))parse(r.books[k],k);
+   if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
+   await locked(async()=>{
+     if(v!==revision||get(vaultKey)!==text)stale();
+     await storage.upgrade?.();
+   });
    if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
    session=r.session;books=r.books;base=text;
  }
@@ -110,11 +120,12 @@ function journalStore(storage,codec,ledger){
    for(const name of keys)parse(both[name],name);
    const {text}=await codec.create(pw,both),r=await codec.unlock(pw,text);
    if(JSON.stringify(both)!==JSON.stringify(r.books))throw Error();
-   await locked(()=>{
+   await locked(async()=>{
      check(v);if(signal?.aborted||keys.some((name,i)=>get(name)!==prev[i]))stale();
-     write(vaultKey,text);
-     base=text;session=r.session;books=r.books;
+     await write(vaultKey,text);
      for(const name of keys)storage.removeItem(name);
+     if(v!==revision||signal?.aborted)stale();
+     base=text;session=r.session;books=r.books;
    });
  }
  async function change(kind,pw,value,signal){
@@ -122,9 +133,9 @@ function journalStore(storage,codec,ledger){
    const next=await codec.change(session,kind,pw,value,signal);
    check(v);
    const text=await codec.pack(next,books);
-   await locked(()=>{
+   await locked(async()=>{
      check(v);if(signal?.aborted)stale();
-     write(vaultKey,text);base=text;session=next;revision++;
+     await write(vaultKey,text);if(v!==revision)stale();base=text;session=next;revision++;
    });
  }
  async function commit(k,raw,next,signal){
@@ -136,10 +147,10 @@ function journalStore(storage,codec,ledger){
    }
    const both=session?{...books,[k]:text}:null;
    const packed=session?await codec.pack(session,both):null;
-   await locked(()=>{
+   await locked(async()=>{
      check(v);if(signal?.aborted||current(k)!==raw)stale();
-     if(packed){write(vaultKey,packed);base=packed;books=both}
-     else write(k,text);
+     if(packed){await write(vaultKey,packed);if(v!==revision)stale();base=packed;books=both}
+     else await write(k,text);
      revision++;
    });
    return text;
