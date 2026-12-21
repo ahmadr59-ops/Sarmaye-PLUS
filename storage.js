@@ -45,16 +45,20 @@ function journalStore(storage,codec,ledger){
    }
    if(t.historical===true){
      if(Object.values(first.state.cash).some(x=>x<0))bad();
+   }
+   const payouts=new Set(base.filter(e=>e.kind==='payPartner'&&e.settlementYear&&!e.external).map(e=>e.id));
+   if(t.historical===true||t.reviewVersion===1||payouts.size){
      for(const book of [r,r.previous,r.beforeRestore])if(book&&book.events.some(e=>e.kind==='reverse'&&idSet.has(e.target)))bad();
    }
    for(const pair of t.origins){
      if(!Array.isArray(pair)||pair.length!==2||!idSet.delete(pair[0])||!Array.isArray(pair[1])||!pair[1].length)bad();
+     if(payouts.has(pair[0])&&pair[1].length!==1)bad();
      for(const id of pair[1]){
        if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(id)||seen.has(id))bad();
        seen.add(id);
      }
    }
-   if(seen.size!==t.covered)bad();
+   if(seen.size!==t.covered||[...payouts].some(id=>idSet.has(id)))bad();
    if(t.adjustments!==undefined){
      if(!Array.isArray(t.adjustments)||!t.adjustments.length||t.adjustments.length>seen.size)bad();
      const original=new Set(),entries=new Map(base.map(e=>[e.id,e]));
@@ -65,6 +69,7 @@ function journalStore(storage,codec,ledger){
        if(!x||!Number.isInteger(x.row)||x.row<=prev||x.row>t.covered||original.has(x.id)||!seen.has(x.id)||
           !(x.after>0)||ledger.rialProposal(x.before)!==x.after)bad();
        const e=bySource.get(x.id);
+       if(payouts.has(e.id))bad();
        if(['income','expense','newAccount','transfer','fxMark','bankRecord','deposit','rent','refund'].includes(e.kind)&&e.amount!==x.after)bad();
        prev=x.row;original.add(x.id);
      }

@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/۱۶٫۰/);
+   assert.match(await p.title(),/۱۶٫[۰۱]/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,13 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=16.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=16.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۶٫۱/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۶٫۲/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS 16.0 to 16.1 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 16.2 service worker and encrypted journal upgrade');
   }
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
@@ -150,6 +150,42 @@ const server=http.createServer((req,res)=>{
   await p.fill('#currentPass',pw);await submit();await secure();
   assert.equal(await snapshot(),old);assert.deepEqual(errors,[]);
   console.log('Passed 3-source migration and verified restore in fresh context');
+  p=await fresh(320);
+  await action('page:more');await action('intake');
+  await p.click('#auditPartner');
+  const prompt='#matchPartner select[name=bank]';
+  assert.equal(await p.inputValue(prompt),'');
+  assert.equal(await p.locator(prompt+' option').count(),3);
+  await p.selectOption(prompt,'1');await submit();await p.click('#openIndependent');await closed();
+  assert.deepEqual(await p.evaluate(()=>[sourceIds('partner_p1'),all.summary.partners,all.rows.find(t=>t.id==='b_shop').diff.expense]),[['pay'],4100000,1500000]);
+  await action('leaveMigration');await action('page:more');await action('intake');
+  const originals=require('./partner-fixture.cjs')(true);
+  const input=originals.map((o,i)=>({name:'source-'+i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(o))}));
+  await p.setInputFiles('#auditPick',input);await p.click('#auditRun');
+  await p.waitForSelector('#matchPartner');
+  const bank='#matchPartner select[name=bank]';
+  assert.equal(await p.inputValue(bank),'');
+  assert.equal(await p.locator('#openIndependent').count(),0);
+  assert.ok(await p.evaluate(()=>document.querySelector('#matchPartner').scrollWidth<=document.querySelector('#matchPartner').clientWidth));
+  await p.selectOption(bank,'0');
+  await fill({part0:'۱۰۰۰۰۰۰',part1:'۴۰۰۰۰۰'});await submit();
+  assert.ok((await p.innerText('#matchIssue')).includes('جمع سهم'));
+  await fill({part1:'۵۰۰۰۰۰'});await submit();
+  await p.click('#undoMatch');assert.equal(await p.inputValue(bank),'');
+  await p.selectOption(bank,'0');await fill({part0:'1000000',part1:'500000'});await submit();
+  await p.click('#openIndependent');await closed();
+  assert.deepEqual(await p.evaluate(()=>[all.state.partnerDue.p_apt,all.state.partnerDue.p_shop,all.summary.cash]),[4600000,1500000,203100000]);
+  await action('page:property');
+  for(const [id,amount] of [['p_apt',1000000],['p_shop',500000]]){
+   await action('place:'+id);
+   const item=p.locator('dialog [data-do="detail:partner_p1"]');
+   assert.ok((await item.innerText()).includes(await p.evaluate(n=>money(n),amount)));
+   await item.click();assert.equal(await p.locator('dialog [data-do="reverse:partner_p1"]').count(),0);await sub('close');
+  }
+  await action('keepPlus');await secure();
+  assert.deepEqual(await p.evaluate(()=>sourceIds('partner_p1')),['pay']);
+  assert.deepEqual(errors,[]);
+  console.log('PASS explicit bank match, amount validation, back, two property ledgers and protected save');
  }catch(e){if(p)console.error((await p.locator('body').innerText()).slice(-450));throw e}
  finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,6 +1,6 @@
 'use strict';
 function auditSample(mode){
- const {s,copy,fx,property}=Trial.files(mode==='three'?'complex':mode==='advanced'?'advanced':'clean');
+ const {s,copy,fx,property}=Trial.files(mode==='three'?'complex':['advanced','partner'].includes(mode)?'advanced':'clean');
  for(const book of [s,copy]){
   book.cats={income:[],expense:[]};book.schemaVersion=2;
   if(mode==='gap')while(book.tx.length<797){
@@ -9,18 +9,25 @@ function auditSample(mode){
   }
  }
  property.state.schemaVersion=1;
+ if(mode==='partner'){
+   const receipt=property.state.payments[0],partner=receipt.ownership.partner;
+   const {y,m,d}=receipt.date,amount=1500000;
+   property.state.settlements=[{id:'p1',amount,dir:'out',partner,year:y,date:receipt.date}];
+   const debit={tp:'expense',accId:'bank',day:d,y,m,a:amount};
+   s.tx.push({...debit,id:'shop',dsc:'خرید روزانه'},{...debit,id:'pay',dsc:'تسویه با شریک'});
+ }
  if(mode==='gap')copy.tx.push({id:'ex797',tp:'expense',y:1405,m:8,day:7,accId:'bank',a:250000,dsc:'خرید نمونه'});
  const list=mode==='gap'?[s,copy]:[s,fx,property];
  return list.map((o,i)=>new File([JSON.stringify(o)],['دفتر نمونه',mode==='gap'?'پشتیبان نمونه':'صرافی نمونه','املاک نمونه'][i]+'.json',{type:'application/json'}));
 }
 function intakePage(){
  if(hidden)return show('بررسی فایل‌های قبلی','<p>برای مقایسهٔ مبالغ، ابتدا نمایش ارقام را روشن کنید.</p>'+link('close','بستن','secondary full mt'));
- show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۱۶٫۱ · پشتیبان یک یا چند برنامه را انتخاب کنید. اگر رسیدها به بانک وصل‌اند، فایل سرمایه را هم اضافه کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
+ show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۱۶٫۲ · پشتیبان یک یا چند برنامه را انتخاب کنید. اگر رسیدها به بانک وصل‌اند، فایل سرمایه را هم اضافه کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
  '<input hidden type="file" id="auditPick" accept=".json,application/json" multiple>'+
  actionBtn('auditChoose','انتخاب فایل‌های پشتیبان','primary')+
  '<div id="auditFiles"></div><p class="neg" id="auditIssue" role="alert"></p>'+
  '<div id="auditResult" aria-live="polite"></div>'+
- '<div id="auditExamples"><h3 class="mt">امتحان با دادهٔ ساختگی</h3>'+actionBtn('auditGap','اختلاف ۷۹۷ و ۷۹۸ تراکنش')+actionBtn('auditThree','تطبیق هر سه بخش')+actionBtn('auditAdvanced','ملک شراکتی، دو محل ارز و اقساط متغیر')+'</div>'+
+ '<div id="auditExamples"><h3 class="mt">امتحان با دادهٔ ساختگی</h3>'+actionBtn('auditPartner','تسویهٔ شریک با بانک')+actionBtn('auditGap','اختلاف ۷۹۷ و ۷۹۸ تراکنش')+actionBtn('auditThree','تطبیق هر سه بخش')+actionBtn('auditAdvanced','ملک شراکتی، دو محل ارز و اقساط متغیر')+'</div>'+
  '<p class="rt mt">فقط خواندن روی همین دستگاه. این ابزار فایل و رمز را ارسال یا ذخیره نمی‌کند. با بستن پنجره گزارش پاک می‌شود.</p>'+
  '<details><summary>کدام فایل‌ها را می‌توانم بررسی کنم؟</summary><p class="rt">حداکثر دو فایل سرمایه، یک فایل صرافی و یک فایل املاک با پسوند JSON، هر کدام تا ۸ مگابایت. فایل‌های رمزدار با رمز همان پشتیبان باز می‌شوند. نیازی به توکن GitHub نیست. «اول» و «دوم» ترتیب انتخاب‌اند و تازگی فایل را نشان نمی‌دهند.</p></details></div>');
  const panel=$('#intake'),pick=$('#auditPick'),choose=$('#auditChoose'),list=$('#auditFiles'),err=$('#auditIssue'),result=$('#auditResult'),examples=$('#auditExamples');
@@ -79,16 +86,32 @@ function intakePage(){
     files.push(decoded);if(x.kind==='s')titles.push(x.name);
    }
    current=0;
-   const data=Migration.review(files);
-   if(!active(n))return;
-   auditResult(result,data,titles,sample);
-   if(data.plan)$('#openIndependent').onclick=()=>{
+   const choices=new Map(),now=sample?Trial.dateOf({y:1405,m:8,d:29}):Date.now();
+   function renderReview(){
     if(!active(n))return;
-    try{enterMigration(data,sample,!!data.adjustments)}catch{err.textContent='دفتر مستقل باز نشد. دفتر قبلی تغییری نکرد.'}
-   };
+    const data=Migration.review(files,now,choices);
+    auditResult(result,data,titles,sample);
+    if(data.pending)partnerPrompt(result,data.pending,sample,choice=>{
+      if(!active(n))return;
+      choices.set(data.pending.id,choice);renderReview();
+    });
+    if(choices.size){
+      const back=document.createElement('button');
+      back.type='button';back.id='undoMatch';back.className='plain full mt';
+      back.textContent='بازبینی تطبیق قبلی';
+      back.onclick=()=>{choices.delete([...choices.keys()].at(-1));renderReview()};
+      result.querySelector('#auditReset').before(back);
+    }
+    if(data.plan)$('#openIndependent').onclick=()=>{
+     if(!active(n))return;
+     try{enterMigration(data,sample,!!data.adjustments)}catch{err.textContent='دفتر مستقل باز نشد. دفتر قبلی تغییری نکرد.'}
+    };
+    $('#auditReset').onclick=()=>{clear();draw();modal.scrollTop=0};
+    result.scrollIntoView({block:'start'});
+   }
+   renderReview();
    err.textContent='';choose.hidden=true;list.replaceChildren();entries=[];examples.hidden=true;
    modal.scrollTop=0;
-   $('#auditReset').onclick=()=>{clear();draw();modal.scrollTop=0};
   }catch(e){
    if(active(n))err.textContent=(current?'فایل '+fa(current)+' · ':'')+Intake.safeMsg(e);
   }finally{
@@ -96,7 +119,55 @@ function intakePage(){
    if(active(n)){busy=false;choose.disabled=false}
   }
  }
- for(const [key,mode] of [['#auditGap','gap'],['#auditThree','three'],['#auditAdvanced','advanced']])$(key).onclick=()=>{if(!busy)addFiles(auditSample(mode),true)};
+ for(const [key,mode] of [['#auditPartner','partner'],['#auditGap','gap'],['#auditThree','three'],['#auditAdvanced','advanced']])$(key).onclick=()=>{if(!busy)addFiles(auditSample(mode),true)};
+}
+function partnerPrompt(node,x,sample,accept){
+ const form=document.createElement('form');
+ form.id='matchPartner';form.className='migrationInfo';
+ const multi=x.places.length>1;
+ form.innerHTML=(sample?'<small>تمرین با دادهٔ ساختگی</small>':'')+'<h3>تطبیق تسویه با '+esc(x.partner)+'</h3>'+
+  row('تاریخ پرداخت',fd(x.at,{dateStyle:'short'}))+row('سال اجاره',fa(x.year).replace(/٬/g,''))+
+  row('مبلغ تسویه',money(x.amount)+' تومان')+'<small>شناسهٔ املاک <bdi>'+esc(x.id)+'</bdi></small>'+
+  (x.options.length?'<p class="rt">فقط برداشت‌های همان روز و مبلغ را می‌بینید. با رسید مقایسه کنید. ردیف انتخابی یک بار از بانک کم می‌شود و هزینه محسوب نمی‌شود.</p>'+
+    '<label>برداشت بانکی<select name="bank" required><option value="">انتخاب از روی رسید</option>'+
+    x.options.map((t,i)=>'<option value="'+i+'">'+esc([t.account,t.note,t.category,t.id].filter(Boolean).join(' · '))+'</option>').join('')+'</select></label>'+
+    '<div id="chosenBank" class="rt"></div>':'<p class="rt">این تسویه گردش بانکی ایجاد نمی‌کند.</p>')+
+  (multi?'<p>سهم پرداخت هر ملک را به تومان وارد کنید. برای ملک بدون سهم، کادر را خالی بگذارید.</p>'+
+   x.places.map((p,i)=>number('part'+i,esc(p.name)+' · بدهی '+money(p.due))).join('')+'<div id="remainingParts" role="status"></div>':
+   row('ملک',esc(x.places[0].name))+row('بدهی سال تا این روز',money(x.places[0].due)))+
+  '<p id="matchIssue" class="neg" role="alert"></p><button class="primary full mt">تأیید تطبیق و ادامه</button>';
+ node.prepend(form);
+ const bank=form.elements.bank,warning=form.querySelector('#matchIssue');
+ if(bank)bank.onchange=()=>{
+   const t=bank.value===''?null:x.options[Number(bank.value)];
+   form.querySelector('#chosenBank').textContent=t?[t.account,t.note,t.category,t.id].filter(Boolean).join(' · '):'';
+ };
+ function parts(){
+   return x.places.map(({pid,due},i)=>{
+    const amount=multi?parse(form.elements['part'+i].value.trim()||'0'):x.amount;
+    if(amount>due)throw Error('مبلغ واردشده از بدهی ملک بیشتر است.');
+    return {pid,amount};
+   }).filter(v=>v.amount);
+ }
+ function check(){
+   warning.textContent='';
+   const selected=parts(),rest=selected.reduce((n,t)=>Book.cashAdd(n,-t.amount),x.amount);
+   if(multi)form.querySelector('#remainingParts').textContent=rest<0?'مازاد '+money(-rest):rest?'مانده برای تقسیم '+money(rest):'جمع سهم‌ها با مبلغ تسویه برابر است.';
+   return {selected,rest};
+ }
+ if(multi){
+   form.oninput=()=>{try{check()}catch(e){form.querySelector('#remainingParts').textContent='';warning.textContent=e.message}};
+   check();
+ }
+ form.onsubmit=event=>{
+   event.preventDefault();
+   try{
+    if(bank&&bank.value==='')throw Error('برداشت مربوط به تسویه را انتخاب کنید.');
+    const {selected,rest}=check();
+    if(rest)throw Error('جمع سهم‌ها باید با مبلغ تسویه برابر باشد.');
+    accept({parts:selected,...(bank?{bank:x.options[Number(bank.value)].id}:{})});
+   }catch(e){warning.textContent=e.message}
+ };
 }
 function auditResult(node,data,titles,sample){
  const r=data.report;
@@ -113,7 +184,7 @@ function auditResult(node,data,titles,sample){
  }
  const status=d&&!d.match?(d.rows.length?fa(d.rows.length)+' تراکنش نیاز به بررسی دارد':'محتوای تراکنش‌ها برابر است. فایل‌ها تفاوت دارند'):errors?'موارد نیازمند بررسی':d?'دو نسخهٔ سرمایه برابرند':'بررسی اولیه انجام شد';
  let html=precisionSummary(data.adjustments,false,data.reviewLabels)+'<div class="trialResult '+(issue?'trialReview':'trialOk')+'"><b>'+I(issue?'search':'check',21)+(data.adjustments&&data.plan?'بررسی با مبلغ پیشنهادی انجام شد':status)+'</b>'+(sample?'نمونهٔ ساختگی · ':'')+'هیچ اطلاعاتی وارد دفتر نشد.</div>';
- if(!d||d.match)html+=migrationSummary(data);
+ if((!d||d.match)&&!data.pending)html+=migrationSummary(data);
  if(d){
   const count=n=>fa(d.rows.filter(x=>x.side===n).length);
   html+='<div class="preview">'+titles.map((v,i)=>row('فایل '+(i?'دوم':'اول')+' · <bdi>'+esc(v)+'</bdi>',fa(r.finance[i].count)+' تراکنش')).join('')+

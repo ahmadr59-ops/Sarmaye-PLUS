@@ -77,6 +77,6 @@ test('partner payout blocks ambiguous properties, cross-year netting, overpaymen
  p.contracts.push({...p.contracts[0],id:'sec',propertyId:'other'});
  p.payments.push({...p.payments[0],id:'secPay',contractId:'sec'});
  a.match(M.review([f],when).issues.join(),/یکتا/);
- const files=source('advanced');files[2].state.settlements=p.settlements;
+ const files=source('advanced');files[2].state.settlements=[{...p.settlements[0],partner:files[2].state.properties[0].partner}];
  a.match(M.review(files,when).issues.join(),/بانکی/);
 });

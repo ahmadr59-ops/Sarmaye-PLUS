@@ -145,7 +145,7 @@ const Trial=(()=>{
    }
    return B.read(events,true,post);
  }
- function prepare({s,copy,fx,property,asOf,external=false}){
+ function prepare({s,copy,fx,property,asOf,external=false,choices=new Map(),rounded=new Set()}){
    const end=dateOf(asOf);
    const tx=index(s.tx,'تراکنش‌ها'),accounts=index(s.accounts,'حساب‌ها');
    index(copy.tx,'پشتیبان مالی');
@@ -169,6 +169,7 @@ const Trial=(()=>{
    }
    check(!s.fx?.length&&!s.amlakOutbox?.length&&!s.sarafiOutbox?.length,'حواله یا درخواست در انتظار نیاز به بررسی جداگانه دارد.');
    const bank=new Map(),links=new Map(),pairs=new Map(),refs=new Map(),expected=new Map(),events=[],matched=[];
+   const candidates=new Map(),usedBank=new Set(),paidByBank=new Map();
    const mirror=s.fxSnapshot?.account;
    if(s.fxAccountId)check(s.fxAccountId===mirror,'گزارش متناظر حساب واسط ارز موجود نیست. گزارش صرافی را با سرمایه تطبیق دهید.');
    if(mirror)check(accounts.get(mirror)?.kind==='invest','حساب واسط ارز تأیید نشد.');
@@ -213,6 +214,13 @@ const Trial=(()=>{
        links.set(t.home.id,t);continue;
      }
      check(!t.nature&&!t.depositPid&&!t.isRent,'ارتباط تراکنش با ملک روشن نیست.');
+     // Only ordinary withdrawals qualify. Never match an amount changed by a rounding proposal.
+     if(p.settlements?.length&&t.tp==='expense'&&accounts.get(t.accId).kind==='bank'&&
+        !rounded.has(t.id)&&!t.transferId&&!t.transferFeeFor&&!t.balanceCorrection&&!t.sarafi&&!t.fxReview&&!t.installmentId){
+       const key=when(t)+'/'+t.a;
+       if(!candidates.has(key))candidates.set(key,[]);
+       candidates.get(key).push({id:t.id,account:accounts.get(t.accId).name,note:String(t.dsc||'').slice(0,72),category:t.category});
+     }
      insert('b_'+t.id,when(t),t.tp,t.a,{account:'a_'+t.accId,...(t.category?{category:t.category}:{})});
    }
    for(const [id,group] of pairs){
@@ -404,10 +412,10 @@ const Trial=(()=>{
          const other=x.amount-Math.round(x.amount*prop.myShare/100);
          partners.set(pid,B.cashAdd(partners.get(pid),other));
          const key=JSON.stringify([prop.partner.trim(),x.date.y]);
-         if(!shares.has(key))shares.set(key,{pid,ambiguous:false,rows:[],paid:0});
+         if(!shares.has(key))shares.set(key,new Map());
          const group=shares.get(key);
-         if(group.pid!==pid)group.ambiguous=true;
-         group.rows.push({at,other});
+         if(!group.has(pid))group.set(pid,{rows:[],paid:0});
+         group.get(pid).rows.push({at,other});
        }
        linked(c,x,'rent');rent.set(pid,B.cashAdd(rent.get(pid),x.amount));
      }
@@ -419,19 +427,59 @@ const Trial=(()=>{
    }
    for(const q of cheques.values())check(contracts.has(q.contractId),'قرارداد چک پیدا نشد.');
    // Amlak records settlements per partner and income year, without a bank leg.
-   // Do not infer a bank entry, split a payment across properties or net years.
+   // All choices are supplied separately by the review UI, never by a backup.
    const settlements=index(p.settlements??[],'تسویه‌های شریک');
-   for(const [id,x] of [...settlements].sort((a,b)=>dateOf(a[1].date)-dateOf(b[1].date))){
+   const orderedSettlements=[...settlements].sort((a,b)=>dateOf(a[1].date)-dateOf(b[1].date));
+   for(const [id,x] of orderedSettlements){
      const at=dateOf(x.date);
-     check(external&&!x.bankId&&x.dir==='out'&&positive(x.amount)&&Number.isSafeInteger(x.year)&&x.year<=x.date.y,'تسویهٔ شریک با حساب بانکی یا جهت نامشخص نیاز به تطبیق جداگانه دارد.');
-     const group=shares.get(JSON.stringify([x.partner.trim(),x.year]));
-     check(group&&!group.ambiguous,'ملک مربوط به تسویهٔ شریک در این سال به‌طور یکتا مشخص نیست.');
-     const due=group.rows.reduce((n,r)=>r.at<=at?B.cashAdd(n,r.other):n,0);
-     group.paid=B.cashAdd(group.paid,x.amount);
-     check(group.paid<=due,'پرداخت به شریک از بدهی همان سال تا تاریخ تسویه بیشتر است.');
-     partners.set(group.pid,B.cashAdd(partners.get(group.pid),-x.amount));
-     insert('partner_'+id,at,'payPartner',x.amount,{property:'p_'+group.pid,external:true,settlementYear:x.year});
-     matched.push('تسویهٔ شریک خارج از بانک');
+     check(!x.bankId&&x.dir==='out'&&positive(x.amount)&&Number.isSafeInteger(x.year)&&x.year<=x.date.y&&at<=end,'جهت، شناسهٔ بانکی یا زمان تسویهٔ شریک نیاز به بررسی دارد.');
+     const partner=x.partner.trim(),group=shares.get(JSON.stringify([partner,x.year]));
+     check(group,'اجارهٔ مربوط به این شریک و سال پیدا نشد.');
+     const places=[];
+     for(const [pid,g] of group){
+       const due=g.rows.reduce((n,r)=>r.at<=at?B.cashAdd(n,r.other):n,0)-g.paid;
+       if(due>0)places.push({pid,name:props.get(pid).name,due});
+     }
+     check(places.reduce((n,r)=>B.cashAdd(n,r.due),0)>=x.amount,'پرداخت به شریک از بدهی همان سال تا تاریخ تسویه بیشتر است.');
+     const options=external?[]:(candidates.get(at+'/'+x.amount)||[]).filter(t=>!usedBank.has(t.id));
+     check(external||options.length,'برای تسویهٔ '+partner+' در '+[x.date.y,x.date.m+1,x.date.d].join('/')+' برداشت بانکی آزاد با همان مبلغ و تاریخ پیدا نشد. رسید را در مبدأ بررسی کنید.');
+     const choice=choices.get(id);
+     if(!choice&&(!external||places.length>1)){
+       return {issues:[external?'ملک مربوط به تسویه یکتا نیست. سهم هر ملک را مشخص کنید.':'برداشت بانکی تسویه را با رسید تطبیق دهید.'],
+         pending:{id,at,year:x.year,partner,amount:x.amount,options,places}};
+     }
+     const parts=choice?.parts??(places.length===1?[{pid:places[0].pid,amount:x.amount}]:[]);
+     check(Array.isArray(parts)&&parts.length,'سهم ملک را مشخص کنید.');
+     const seenPlaces=new Set(),partnerParts=[];let total=0;
+     for(const part of parts){
+       const place=places.find(t=>t.pid===part.pid);
+       check(place&&!seenPlaces.has(part.pid)&&positive(part.amount)&&part.amount<=place.due,'سهم ملک تکراری یا بیشتر از بدهی آن است.');
+       seenPlaces.add(part.pid);total=B.cashAdd(total,part.amount);
+       group.get(part.pid).paid+=part.amount;
+       partners.set(part.pid,B.cashAdd(partners.get(part.pid),-part.amount));
+       partnerParts.push({property:'p_'+part.pid,amount:part.amount});
+     }
+     check(total===x.amount,'جمع سهم ملک‌ها با مبلغ تسویه برابر نیست.');
+     const eventId='partner_'+id;
+     const data={property:partnerParts[0].property,settlementYear:x.year,...(partnerParts.length>1?{partnerParts}:{})};
+     if(external){
+       check(!choice?.bank,'در فایل مستقل نمی‌توان برداشت بانکی ساخت.');
+       data.external=true;
+     }else{
+       check(options.some(t=>t.id===choice.bank),'برداشت بانکی قبلاً استفاده شده یا با تسویه تطبیق ندارد.');
+       usedBank.add(choice.bank);paidByBank.set(eventId,choice.bank);
+       data.account='a_'+tx.get(choice.bank).accId;
+     }
+     insert(eventId,at,'payPartner',x.amount,data);
+     matched.push(external?'تسویهٔ شریک خارج از بانک':'تسویهٔ شریک از بانک');
+   }
+   // The bank balance above already includes the debit. Replace its expense
+   // event, keeping one bank flow and exactly one link to the original row.
+   if(usedBank.size){
+     let n=0;
+     for(const e of events)if(e.kind!=='expense'||!usedBank.has(e.id.slice(2)))events[n++]=e;
+     check(events.length-n===usedBank.size,'تطبیق ردیف بانکی تسویه کامل نشد.');
+     events.length=n;
    }
    check(links.size===seen.size,'رسید بانکی املاک بدون ثبت متناظر مانده است.');
    events.sort((a,b)=>a.at-b.at);
@@ -504,7 +552,7 @@ const Trial=(()=>{
    const net=B.cashAdd([...bank.values()].reduce(B.cashAdd,0),fxValue+propValue-deposit-extra.debt-[...partners.values()].reduce((a,b)=>a+b,0));
    balance('خالص دارایی',net,result.summary.net);
    const issues=checks.filter(c=>!c.ok).map(c=>c.label+' با ماندهٔ بازسازی‌شده یکسان نیست.');
-   return {checks,matched,diff,issues,net,extra,...(issues.length?{}:{events})};
+   return {checks,matched,diff,issues,net,extra,paidByBank,...(issues.length?{}:{events})};
  }
  function assess(st,reports,stages,plans,contracts,balance,end){
    let debt=0;
