@@ -1,8 +1,13 @@
 'use strict';
 const PlusOffline=(()=>{
- const version=15.2;
+ const version='15.3';
  const independent=()=>navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches===true;
  const scope=new URL('./',location.href).href,worker=new URL('sw.js',scope).href;
+ const publicApp=scope==='https://ahmadr59-ops.github.io/Sarmaye-PLUS/';
+ // Keep the installed app identity after following the release link.
+ if([scope,scope+'index.html'].some(path=>location.href.split('#')[0]===path+'?v='+version)){
+   try{history.replaceState(history.state,'',scope+location.hash)}catch{}
+ }
  const check='sarmaye-plus-check-1';
  function statusText(){
    return navigator.onLine?'اتصال شبکه برقرار است':'اتصال شبکه قطع است';
@@ -51,16 +56,21 @@ const PlusOffline=(()=>{
      try{r=await api.register(worker,{scope,updateViaCache:'none'})}
      catch{return 'registration'}
    }
-   else if(install&&r.active&&!r.installing&&!r.waiting&&navigator.onLine)await r.update().catch(()=>{});
-   if(!r.active&&r.installing)await untilActive(r.installing);
+   else if(install&&r.active&&!r.installing&&(publicApp||!r.waiting)&&navigator.onLine)await r.update().catch(()=>{});
+   if(r.installing&&(!r.active||publicApp))await untilActive(r.installing);
    if(r.active&&r.installing)return 'pending';
    if(r.waiting)return 'pending';
    if(!r.active)return 'failed';
    if(r.active.state!=='activated')await untilActive(r.active);
    if(r.active.scriptURL!==worker)return 'other';
    const result=await ask(r.active);
-   if(result.version!==version)return r.waiting||r.installing?'pending':'old';
    if(!result.ok)return 'incomplete';
+   if(String(result.version)!==version){
+     if(r.waiting||r.installing)return 'pending';
+     const [major,minor]=version.split('.').map(Number);
+     const [nextMajor,nextMinor]=String(result.version).split('.').map(Number);
+     return (nextMajor>major||nextMajor===major&&nextMinor>minor)&&r.active===api.controller?'newer':'old';
+   }
    if(!api.controller||api.controller.scriptURL!==worker)return 'reload';
    if(!await checkDelivery(result.revision))return 'delivery';
    if(r.active!==api.controller)return 'reload';
@@ -80,10 +90,16 @@ const PlusOffline=(()=>{
  // Home-screen launches can have their own storage and registration.
  // Prepare the static package inside that context, even before first unlock.
  if(independent()&&navigator.onLine)verify(true);
+ else if(publicApp&&navigator.onLine&&navigator.serviceWorker){
+   // Refresh an existing browser installation without enrolling visitors.
+   navigator.serviceWorker.getRegistration(scope).then(r=>{
+     if(r?.scope===scope)verify(true);
+   }).catch(()=>{});
+ }
  function panel(){
    const installed=independent();
    const guide='<ol><li>در Safari روی اشتراک‌گذاری بزنید.</li><li>گزینهٔ <bdi>Add to Home Screen</bdi> را انتخاب کنید. اگر <bdi>Open as Web App</bdi> را دیدید، آن را روشن کنید و <bdi>Add</bdi> را بزنید.</li><li>از آیکون PLUS وارد شوید و همان‌جا «آماده‌سازی آفلاین» را بزنید.</li></ol>';
-   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>آزمایشی ۱۵٫۲ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
+   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>آزمایشی ۱۵٫۳ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
     (installed?'':'<details open><summary>افزودن به صفحهٔ اصلی آیفون</summary>'+guide+'</details>')+
     '<div class="leaseCard"><div id="offlineState" role="status" aria-live="polite"></div><small id="plusNetwork"></small>'+
     '<button type="button" class="primary full mt" id="prepareOffline">آماده‌سازی آفلاین</button></div>'+
@@ -106,7 +122,8 @@ const PlusOffline=(()=>{
     ready:installed?'آزمون فایل‌های آفلاین موفق بود. حالا با اینترنت قطع از آیکون وارد شوید.':'آزمون فایل‌ها در مرورگر موفق بود. نتیجه را از آیکون برنامه هم بررسی کنید.',
     delivery:'فایل‌های محلی به این پنجره نرسیدند. با اینترنت از آیکون وارد شوید و دوباره امتحان کنید.',
     old:'بستهٔ آفلاین با این نسخه هماهنگ نیست. با اینترنت دوباره تلاش کنید.',
-    reload:'فایل‌ها دریافت شدند. برنامه را ببندید و دوباره باز کنید.',
+    newer:'نسخهٔ جدید آماده است. با اجرای آن برنامه دوباره باز می‌شود. تغییرات ذخیره‌نشده از دست می‌روند.',
+    reload:'فایل‌ها دریافت شدند. برای ادامه، برنامه را دوباره باز کنید.',
     pending:'نسخهٔ جدید در انتظار است. همهٔ پنجره‌های برنامه را ببندید و دوباره وارد شوید.',
     incomplete:'بعضی فایل‌ها ناقص‌اند. با اینترنت دوباره آماده‌سازی کنید.',
     registration:'مرورگر یا میزبان اجازهٔ راه‌اندازی اجرای آفلاین را نداد.',
@@ -123,11 +140,16 @@ const PlusOffline=(()=>{
     const result=await verify(install);
     if(!box.isConnected||!modal.open)return;
     box.textContent=labels[result];box.className=result==='ready'?'ready':result==='off'?'':'warn';
-    button.hidden=['other','unsupported','address','pending','reload'].includes(result);
-    button.textContent=result==='ready'?'بررسی دوباره':result==='off'?'آماده‌سازی آفلاین':'تلاش دوباره';
+    const restart=result==='newer'||result==='reload';
+    button.hidden=['other','unsupported','address'].includes(result);
+    button.textContent=result==='reload'?'باز کردن دوباره':restart?'باز کردن نسخهٔ جدید':result==='ready'?'بررسی به‌روزرسانی':result==='off'?'آماده‌سازی آفلاین':'بررسی دوباره';
+    button.onclick=restart?()=>location.reload():()=>run(true);
     button.disabled=false;
    }
-   button.onclick=()=>run(true);
+   navigator.serviceWorker?.addEventListener?.('controllerchange',async()=>{
+     if(running)await running;
+     if(modal.open&&box.isConnected)run(false);
+   },{signal:controller.signal});
    run(installed&&navigator.onLine);
  }
  return {panel};
