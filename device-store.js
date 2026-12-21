@@ -1,0 +1,91 @@
+'use strict';
+// Only authenticated envelopes go in IndexedDB. A local marker prevents older
+// releases from treating a migrated vault as a new, empty installation.
+async function deviceStore(local,dbFactory=globalThis.indexedDB){
+ const key='studio.protected.4',prefix='plus-idb-1:',dbName='sarmaye-plus-v1';
+ const unavailable=()=>Error('دسترسی به پایگاه داده ممکن نیست. داده‌های مرورگر را پاک نکنید.');
+ const db=await new Promise((resolve,reject)=>{
+  const r=dbFactory.open(dbName,1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('vault');
+  r.onsuccess=()=>resolve(r.result);
+  r.onerror=r.onblocked=()=>reject(unavailable());
+ });
+ db.onversionchange=()=>db.close();
+ const read=id=>new Promise((resolve,reject)=>{
+  const r=db.transaction('vault').objectStore('vault').get(id);
+  r.onerror=()=>reject(unavailable());r.onsuccess=()=>resolve(r.result);
+ });
+ async function fingerprint(text){
+   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).join('-');
+ }
+ let marker=local.getItem(key),entry=await read('active');
+ if(entry&&marker!==entry.marker){
+   // Recovery after IDB committed but the page closed before publishing the marker.
+   if(entry.parent!==marker&&marker!==null&&!(entry.legacy&&marker.startsWith('{')&&entry.legacy===await fingerprint(marker)))throw unavailable();
+   local.setItem(key,entry.marker);marker=entry.marker;
+ }
+ if(!entry&&marker?.startsWith(prefix))throw unavailable();
+ let directory=null,folderStatus='',queue=Promise.resolve();
+ function copy(record){
+   const dest=directory;
+   if(!dest)return;
+   folderStatus='در حال نوشتن نسخهٔ رمزدار…';
+   queue=queue.then(async()=>{
+     if(dest!==directory)return;
+     if(record.text.length>64*1024*1024){
+       folderStatus='حجم همهٔ دفترها بیش از ۶۴ مگابایت است. از هر دفتر جداگانه پشتیبان دستی بگیرید.';
+       return;
+     }
+     // New file each time. Never modify a user's existing backup.
+     const name='Sarmaye-PLUS-'+record.time+'-'+crypto.randomUUID()+'.json';
+     const handle=await dest.getFileHandle(name,{create:true});
+     const stream=await handle.createWritable();
+     try{await stream.write(record.text);await stream.close()}catch(e){await stream.abort().catch(()=>{});throw e}
+     if(await (await handle.getFile()).text()!==record.text)throw Error();
+     if(dest===directory)folderStatus='نسخهٔ رمزدار در پوشه ذخیره و بررسی شد.';
+   }).catch(()=>{if(dest===directory)folderStatus='ذخیرهٔ پوشه ناموفق بود. از پشتیبان دستی استفاده کنید.'});
+ }
+ async function publish(text){
+  if(local.getItem(key)!==marker)throw unavailable();
+  const next={text,marker:prefix+crypto.randomUUID(),parent:entry?.marker??null,time:Date.now()};
+  const previous=entry;
+  if(!entry&&marker)next.legacy=await fingerprint(marker);
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction('vault','readwrite'),os=tx.objectStore('vault');
+    const req=os.get('active');
+    let conflict=false;
+    req.onsuccess=()=>{
+     if(req.result?.marker!==previous?.marker||local.getItem(key)!==marker){conflict=true;tx.abort();return}
+     if(previous){
+      if(JSON.stringify(JSON.parse(previous.text).pass)===JSON.stringify(JSON.parse(text).pass))os.put(previous,'previous');
+      else os.delete('previous');
+     }
+     os.put(next,'active');
+    };
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(Error(conflict?'دفتر در پنجرهٔ دیگری تغییر کرد. صفحه را دوباره باز کنید.':'ذخیره نشد. فضای آزاد دستگاه را بررسی کنید.'));
+  });
+  entry=next;marker=next.marker;
+  local.setItem(key,marker);copy(next);
+ }
+ return {
+  getItem(k){
+   if(k!==key)return local.getItem(k);
+   if(local.getItem(key)!==marker)throw unavailable();
+   return entry?.text??marker;
+  },
+  async setItem(k,text){if(k===key)await publish(text);else local.setItem(k,text)},
+  removeItem:k=>local.removeItem(k),
+  previous:()=>read('previous'),
+  async upgrade(){if(!entry&&marker)await publish(marker)},
+  async choose(){
+   const handle=await window.showDirectoryPicker({mode:'readwrite'});
+   if(!entry)throw unavailable();
+   directory=handle;copy(entry);await queue;
+  },
+  stop(){directory=null;folderStatus=''},
+  status:()=>folderStatus,active:()=>!!directory,
+  close:()=>db.close()
+ };
+}
+if(typeof module!=='undefined')module.exports=deviceStore;

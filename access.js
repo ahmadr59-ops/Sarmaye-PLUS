@@ -5,7 +5,8 @@ const actionBtn=(id,title,css='secondary')=>'<button type="button" class="full m
 const issueBox='<p id="accessIssue" class="neg" role="alert"></p>';
 const currentPass=()=>pwField('currentPass','رمز برنامه');
 const freshPass=title=>pwField('passOne',title,true)+pwField('passTwo','تکرار رمز',true);
-const bookLabel=()=>record?.transfer?plusLabel(record.transfer.sample):blank?'دفتر تمرین':'دفتر نمونه';
+const bookLabel=()=>record?.transfer?plusLabel(record.transfer.sample):blank?'دفتر شخصی':'دفتر نمونه';
+let device;
 let pending,returnAuto=false,downloadUrl;
 function releaseFile(){
  if(downloadUrl)URL.revokeObjectURL(downloadUrl);
@@ -22,7 +23,7 @@ function cover(){
  if(modal.open)modal.close();
  modal.replaceChildren();releaseFile();
  for(const id of ['nav','title','date','tools','view','notice'])$('#'+id).replaceChildren();
- all=record=raw=null;accounts={};places={};page='home';
+ all=record=raw=renderedEvents=null;accounts={};places={};page='home';
 }
 function failClosed(){
  cover();
@@ -94,7 +95,10 @@ document.addEventListener('visibilitychange',()=>document.hidden?background():at
 window.addEventListener('pagehide',background);
 window.addEventListener('pageshow',()=>{if(!document.hidden)attemptAuto()});
 window.addEventListener('storage',e=>{
- if(e.key===vault?.vaultKey||e.key===null||e.key===key){
+ if(e.key===vault?.vaultKey||e.key===null){
+   cover();location.reload();return;
+ }
+ if(e.key===key){
    if(vault?.secured())lockScreen(false);
    else if(studioLocked||modal.open||e.key!==key)failClosed();
    else launch();
@@ -125,7 +129,7 @@ function securityPage(){
    freshPass('رمز برنامه · حداقل ۱۰ نویسه'),'فعال‌سازی قفل',async({pw,active,signal})=>{
      await vault.enable(pw,key,raw,record,signal);
      if(document.hidden)return lockScreen(false);
-     if(!studioLocked){load();render();if(active())securityPage();toast('قفل هر سه بخش فعال شد.')}
+     if(!studioLocked){localStorage.setItem(preference,blank?'blank':'sample');load();render();if(active())modal.close();toast('قفل هر سه بخش فعال شد.')}
    },'فعال‌سازی انجام نشد.');
  }
  const paired=vault.paired();
@@ -152,19 +156,47 @@ function securityPage(){
    },'رمز یا کلید تأیید نشد. ورود با رمز فعال است.');
  },'ساخت کلید لغو شد یا دستگاه پشتیبانی نمی‌کند. از رمز استفاده کنید.');
 }
+async function recoverDevice(text,pw,active){
+ const {books}=await Protection.unlock(pw,text);
+ if(!active())return;
+ const choices=Object.keys(books).filter(k=>vault.isPlus(k)||['studio.practice.2','studio.sandbox.1'].includes(k));
+ show('انتخاب دفتر برای بازیابی',choices.map((k,i)=>actionBtn('recover'+i,vault.isPlus(k)?plusLabel(k===vault.plusKey(true)):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه')).join('')+issueBox);
+ choices.forEach((k,i)=>$('#recover'+i).onclick=()=>{
+   try{
+    const r=vault.parse(books[k],k);
+    if(vault.isPlus(k))return restorePlus({events:r.events,transfer:r.transfer,savedAt:r.events.at(-1)?.at||Date.now()});
+    if(k===key&&blank&&!vault.secured())throw Error('ابتدا برای دفتر شخصی رمز بسازید.');
+    if(k!==key)throw Error('ابتدا وارد دفتر انتخابی شوید و دوباره فایل را باز کنید.');
+    reviewRestore(r.events,r.events.at(-1)?.at||Date.now(),'نسخهٔ دستگاه');
+   }catch(e){if($('#accessIssue'))$('#accessIssue').textContent=e.message}
+ });
+}
 function backupPage(){
  const snap=(id,r,label)=>r?actionBtn(id,label+' · '+fa(r.events.length)+' ثبت'):'';
  show('پشتیبان و بازیابی','<div class="preview">'+row(bookLabel(),fa(record.events.length)+' ثبت')+
  '<p class="rt">مالی، صرافی و املاک در یک فایل</p></div>'+
  actionBtn('makeFile','ساخت پشتیبان رمزدار','primary')+actionBtn('readFile','بررسی فایل و بازیابی')+
- '<p class="rt mt">فایل را در محل دیگری نگه دارید. این نسخه پشتیبان ابری ندارد.</p>'+
+ '<p class="rt mt">فایل را بیرون از مرورگر نگه دارید. پاک کردن داده‌های مرورگر، نسخهٔ محلی را هم حذف می‌کند.</p>'+
+ (vault.secured()?actionBtn('previousDevice','بررسی نسخهٔ خودکار قبلی')+
+ (typeof window.showDirectoryPicker==='function'?'<details><summary>پشتیبان خودکار در پوشه</summary><p class="rt">با اجازهٔ شما، یک فایل رمزدار از همهٔ دفترها اکنون و پس از هر ذخیره در این نشست ساخته می‌شود. بازیابی با رمز برنامه است. فایل‌های قبلی را خودتان مدیریت کنید.</p>'+actionBtn('folder',device.active()?'توقف پشتیبان پوشه':'انتخاب پوشه روی دستگاه')+'<p class="rt" id="folderState">'+esc(device.status())+'</p></details>':'<p class="rt">برای پشتیبان بیرونی از ذخیرهٔ فایل استفاده کنید.</p>'):'')+
  (record.previous||record.beforeRestore?'<h3 class="mt">بازگشت در همین مرورگر</h3><p class="rt">پیش از بازگشت، اختلاف‌ها را می‌بینید.</p>':'')+
  snap('prior',record.previous,'پیش از آخرین تغییر')+snap('undoRestore',record.beforeRestore,'پیش از آخرین بازیابی'));
+ if($('#folder'))$('#folder').onclick=async()=>{
+   const state=$('#folderState');
+   if(device.active()){device.stop();return backupPage()}
+   try{await device.choose();if(state.isConnected)backupPage()}
+   catch{state.textContent='پوشه انتخاب نشد یا اجازهٔ نوشتن وجود ندارد.'}
+ };
+ if($('#previousDevice'))$('#previousDevice').onclick=()=>accessForm('نسخهٔ قبلی دستگاه',currentPass(),'بررسی',async({old,active})=>{
+   const prev=await device.previous();
+   if(!prev)throw Error('هنوز نسخهٔ قبلی ذخیره نشده است.');
+   await recoverDevice(prev.text,old,active);
+ },'نسخهٔ قبلی باز نشد.');
  if($('#prior'))$('#prior').onclick=()=>reviewRestore(record.previous.events,record.previous.at,'نسخهٔ قبلی');
  if($('#undoRestore'))$('#undoRestore').onclick=()=>reviewRestore(record.beforeRestore.events,record.beforeRestore.at,'قبل از بازیابی');
  $('#makeFile').onclick=()=>accessForm('ساخت پشتیبان رمزدار','<p class="rt hint">'+bookLabel()+' · رمز فایل را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.</p>'+freshPass('رمز فایل · حداقل ۱۰ نویسه'),'ساخت فایل',async({pw,active})=>{
    const text=await Protection.exportFile(pw,record.events,blank,record.transfer);
-   if(text.length>8*1024*1024)throw Error('حجم فایل بیشتر از حد قابل بازیابی است.');
+   if(text.length>64*1024*1024)throw Error('حجم فایل بیشتر از حد قابل بازیابی است.');
    if(!active())return;
    releaseFile();
    downloadUrl=URL.createObjectURL(new Blob([text],{type:'application/json'}));
@@ -172,13 +204,18 @@ function backupPage(){
  },'فایل ساخته نشد.');
  $('#readFile').onclick=()=>accessForm('بررسی فایل','<p class="rt hint">فایل پشتیبان سرمایهٔ آزمایشی یا Sarmaye PLUS را انتخاب کنید. ابتدا نتیجه را می‌بینید.</p><label>فایل پشتیبان<input id="fileInput" type="file" accept=".json,application/json" required></label>'+pwField('currentPass','رمز فایل'),'مقایسه با دفتر',async({old,active})=>{
    const file=$('#fileInput').files[0];
-   if(!file||file.size>8*1024*1024)throw Error('فایل باید حداکثر ۸ مگابایت باشد.');
+   if(!file||file.size>64*1024*1024)throw Error('فایل باید حداکثر ۶۴ مگابایت باشد.');
    let d;
-   try{d=await Protection.importFile(old,await file.text())}catch{throw Error('رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}
+   try{
+     const text=await file.text();
+     if(JSON.parse(text)?.format==='studio-journal-1')return await recoverDevice(text,old,active);
+     d=await Protection.importFile(old,text)
+   }catch{throw Error('رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}
    if(!active())return;
    if(d.kind==='plus')return restorePlus(d);
+   if(blank&&!vault.secured())throw Error('ابتدا برای دفتر شخصی رمز بسازید و دوباره فایل را باز کنید.');
    if(record.transfer)throw Error('این پشتیبان مربوط به دفتر PLUS نیست. ابتدا به دفتر قبلی برگردید.');
-   if((d.kind==='practice')!==blank)throw Error('این فایل برای '+(blank?'دفتر نمونه':'دفتر تمرین')+' است. ابتدا به همان دفتر بروید.');
+   if((d.kind==='practice')!==blank)throw Error('این فایل برای '+(blank?'دفتر نمونه':'دفتر شخصی')+' است. ابتدا به همان دفتر بروید.');
    reviewRestore(d.events,d.savedAt,'فایل پشتیبان');
  },'فایل خوانده نشد.');
 }
@@ -220,8 +257,11 @@ function reviewRestore(events,at,label){
    if(active()){render();backupPage();toast('دفتر بازیابی شد.')}
  },'بازیابی انجام نشد.');
 }
-try{
- vault=journalStore(localStorage,Protection,Book);
- if(vault.secured())lockScreen(true);else launch();
-}catch{failClosed()}
-$('#bootNotice').remove();
+(async()=>{
+ try{
+  device=await deviceStore(localStorage);
+  vault=journalStore(device,Protection,Book);
+  if(vault.secured())lockScreen(true);else launch();
+ }catch{failClosed()}
+ $('#bootNotice').remove();
+})();

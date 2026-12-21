@@ -17,17 +17,21 @@ const Migration=(()=>{
    const bank=short(a.bank),name=short(a.name);
    if(!a.kind)a.kind=/کارگزاری|بورس|سرمایه‌گذاری|سرمایه گذاری|صندوق|ارز|یورو|دلار|طلا|سکه|رمزارز|کریپتو|بیت/.test(bank+' '+name)?'invest':'bank';
    a.name=name||bank;
-   if(a.kind==='bank')check(a.name,'نام یکی از حساب‌ها مشخص نیست.');
+   if(a.id!==s.fxSnapshot?.account)check(a.name,'نام یکی از حساب‌ها مشخص نیست.');
   }
   const regular=[];
   for(const t of s.tx){
    if(t.nature==='opening'||t.isOpening){
     const a=accounts.get(t.accId);
-    check(a?.kind==='bank'&&!openings.has(a.id)&&!a.initBalance&&t.tp==='income'&&(!a.openTxId||a.openTxId===t.id)&&(!t.nature||t.nature==='opening')&&!t.loanId&&!t.home&&!t.isTransfer&&!t.fxRef&&!t.sfSpend&&!t.isAdjust&&!t.fxId,'ماندهٔ افتتاحیه تکراری یا نامشخص است.');
+    check(a&&['bank','invest'].includes(a.kind)&&!openings.has(a.id)&&!a.initBalance&&t.tp==='income'&&(!a.openTxId||a.openTxId===t.id)&&(!t.nature||t.nature==='opening')&&!t.loanId&&!t.home&&!t.isTransfer&&!t.fxRef&&!t.sfSpend&&!t.isAdjust&&!t.fxId,'ماندهٔ افتتاحیه تکراری یا نامشخص است.');
     a.initBalance=t.a;
     openings.set(a.id,{tx:t,at:when(t)});
    }else{
     if(t.nature==='operating'&&!t.loanId)delete t.nature;
+    if(t.cat&&['income','expense'].includes(t.tp)){
+      const name=s.cats?.[t.tp]?.find(c=>c.id===t.cat)?.n;
+      if(typeof name==='string')t.category=name.slice(0,40);
+    }
     regular.push(t);
    }
   }
@@ -100,8 +104,8 @@ const Migration=(()=>{
    }else if(kind==='rent'){
     const dueIndex=dues.get(e.property).indexOf(e.allocations[0].idx);
     check(dueIndex>=0);
-    add({...base,kind,account,property:e.property,lease:leases.get(e.property).id,dueIndex},[home.get(id)]);
-   }else if(kind==='deposit'||kind==='refund')add({...e},[home.get(id)]);
+    add({...base,kind,...(account?{account}:{}),property:e.property,lease:leases.get(e.property).id,dueIndex,...(e.cheque?{cheque:e.cheque}:{}),...(e.external?{external:true}:{})},e.external?[]:[home.get(id)]);
+   }else if(kind==='deposit'||kind==='refund')add({...e},e.external?[]:[home.get(id)]);
    else if(kind==='fxSettlement'){
     const o=trades.get(e.deal);
     add({...base,kind:'settle',currency:o.order.currency,order:o.order.id,account,paidBefore:o.paid},payments.get(id));
@@ -112,10 +116,17 @@ const Migration=(()=>{
     add({id,kind:'deliver',at,order:order.id,currency:e.currency,amount:total});
    }else if(kind==='buy'||kind==='sell'){
     const {deferred,...entry}=e;add(entry,payments.get(id));
-   }else if(kind==='fxMark')add({...e},[tx.get(id.slice(3))]);
+   }else if(kind==='investDelta')add({...e},[tx.get(id.slice(2))]);
+   else if(kind==='fxMark')add({...e},[tx.get(id.slice(3))]);
    else if(kind==='transfer')add({...e},groups.get(id));
    else if(kind==='income'||kind==='expense')add({...e},[tx.get(id.slice(2))]);
-   else{check(['newPlace','rate','custody','relocate'].includes(kind));add({...e})}
+   else{check(['cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
+  }
+  for(const c of input.property.state.contracts)if(c.status==='ended'){
+    const property='p_'+c.propertyId;
+    const lease=leases.get(property);
+    check(lease,'دورهٔ قرارداد پایان‌یافته یافت نشد.');
+    add({id:'end_'+c.id,kind:'closeLease',at:T.dateOf(input.asOf),amount:1,lease:lease.id,property});
   }
   check(seen.size===s.tx.length+openings.size);
   const rank=e=>e.kind==='custody'?-1:['newAccount','newPlace'].includes(e.kind)?0:e.kind==='order'?1:2;
@@ -143,7 +154,8 @@ const Migration=(()=>{
    check(st.loans[id].principal===l.principal);checkSchedule(st.loans[id].schedule,l.dues);
   }
   for(const [id,l] of Object.entries(old.leases)){
-   check(st.leases[id].deposit===l.deposit);checkSchedule(st.leases[id].schedule,l.dues);
+   const lease=st.leases[id]||st.closed?.[leases.get(id).id];
+   check(lease?.deposit===l.deposit);checkSchedule(lease.schedule,l.dues);
   }
   check(st.income===old.income&&st.expense===old.expense&&result.summary.net===source.net&&result.summary.unpaid===0&&result.summary.prepaid===0,'جمع درآمد، هزینه یا خالص دارایی پس از انتقال یکسان نیست.');
   return {events,origins,covered:seen.size,net:result.summary.net,checks:source.checks};
@@ -153,7 +165,9 @@ const Migration=(()=>{
   const src=find('s'),f=find('f'),p=find('p');
   const issues=[],omitted=[],counts={tx:src?.tx.length||0,accounts:src?.accounts.length||0,loans:src?.loans?.length||0,deals:f?.deals.length||0,properties:p?.properties.length||0,contracts:p?.contracts.length||0};
   const output={report,issues,counts,omitted};
-  if(!src)issues.push('برای ساخت دفتر، فایل سرمایه لازم است.');
+  if(!src&&!f&&!p)issues.push('فایل دفتر را انتخاب کنید.');
+  if(!src)omitted.push('بانک وارد نشده است. رسیدهای بدون پیوند، ماندهٔ حساب بانکی نمی‌سازند.');
+
   if(report.comparison&&!report.comparison.match)issues.push('دو فایل سرمایه متفاوت‌اند. هیچ‌کدام انتخاب نشد.');
   if(report.finance.some(x=>!x.covered))issues.push('گردش همهٔ حساب‌ها تأیید نشد.');
   if(report.finance.some(x=>x.issues.length)||report.links.issues.length)issues.push('ابتدا موارد گزارش‌شده را در برنامهٔ مبدأ بررسی کنید.');
@@ -161,15 +175,15 @@ const Migration=(()=>{
   if(src&&!p&&(src.amlakDep?.portfolio||src.tx.some(x=>x.home||x.amlakSent)))issues.push('برای رسیدهای ملکی، فایل املاک هم لازم است.');
   if(src&&(src.properties?.length||src.rentalContracts?.length||src.rentPayments?.length||src.depositOpenings?.length))issues.push('سوابق قدیمی املاک در سرمایه باید با پرونده‌های املاک تطبیق داده شوند.');
   if(src?.fx?.length||src?.amlakOutbox?.length||src?.sarafiOutbox?.length)issues.push('ارزهای قدیمی یا درخواست‌های ارسال‌نشده در سرمایه وجود دارد.');
-  if(f)for(const [k,label] of Object.entries({openings:'ماندهٔ افتتاحیهٔ ارز',spends:'خرج ارز',swaps:'تبدیل ارز',counts:'شمارش ارز',bridge:'رسید معلق ارز'}))if(f[k]?.length)issues.push(label+' · '+f[k].length+' مورد');
-  if(p)for(const [k,label] of Object.entries({cheques:'چک',settlements:'تسویهٔ شریک',bridge:'رسید معلق املاک'}))if(p[k]?.length)issues.push(label+' · '+p[k].length+' مورد');
+  if(f)for(const [k,label] of Object.entries({bridge:'رسید معلق ارز'}))if(f[k]?.length)issues.push(label+' · '+f[k].length+' مورد');
+  if(p)for(const [k,label] of Object.entries({settlements:'تسویهٔ شریک',bridge:'رسید معلق املاک'}))if(p[k]?.length)issues.push(label+' · '+p[k].length+' مورد');
   if(p?.properties.some(x=>x.collector!=='me'))issues.push('سهم یا دریافت توسط شریک نیاز به بررسی دارد.');
-  if(src&&!counts.accounts&&!counts.properties)issues.push('دفتر مبدأ خالی است.');
+  if(!counts.accounts&&!counts.properties&&!counts.deals&&!f?.openings?.length&&!f?.rates?.length)issues.push('دفتر مبدأ خالی است.');
   if(issues.length)return output;
   try{
    const asOf=date(B.localDay(now));
-   const {s,openings}=standardize(src,asOf);
-   const input={s,copy:s,asOf,fx:{type:'sarafi-backup',version:4,state:f||{deals:[],rates:[],settings:{locs:[{id:'me'}]},openings:[],moves:[],spends:[],swaps:[],counts:[],bridge:[]}},
+   const {s,openings}=standardize(src||{accounts:[],tx:[]},asOf);
+   const input={s,copy:s,asOf,external:!src,fx:{type:'sarafi-backup',version:4,state:f||{deals:[],rates:[],settings:{locs:[{id:'me'}]},openings:[],moves:[],spends:[],swaps:[],counts:[],bridge:[]}},
     property:{type:'amlak-backup',version:1,state:p||{properties:[],tenants:[],contracts:[],payments:[]}}};
    const source=T.run(input);
    if(source.issues.length){issues.push(...source.issues);return output}
@@ -182,9 +196,10 @@ const Migration=(()=>{
     omitted.push('حساب واسط ارز در موجودی صرافی لحاظ شد و دوباره به وجه نقد اضافه نشد.');
    }
    if(p)omitted.push('آخرین ارزش، سهم و مبلغ خرید ثبت‌شده منتقل می‌شود. تاریخچهٔ ارزیابی، نشانی، مساحت و نرخ‌های جانبی در فایل اصلی می‌مانند.');
+   if(f?.counts?.length)omitted.push('شمارش‌های فیزیکی صرافی در فایل مبدأ باقی می‌مانند.');
    if(!f)omitted.push('فایل صرافی انتخاب نشده است.');
    if(!p)omitted.push('فایل املاک انتخاب نشده است.');
-   omitted.push('تنظیمات، قفل، دسته‌بندی، بودجه، پیامک، مشخصات بانکی و اطلاعات تماس منتقل نمی‌شوند. یادداشت‌ها حداکثر ۷۲ نویسه‌اند.');
+   omitted.push('تنظیمات، قفل، فهرست دسته‌های استفاده‌نشده، بودجه، پیامک، مشخصات بانکی و اطلاعات تماس منتقل نمی‌شوند. یادداشت‌ها حداکثر ۷۲ نویسه‌اند.');
    output.plan=plan;
   }catch(e){issues.push(e.name==='Error'?e.message:'ساختار یکی از سوابق پشتیبانی نمی‌شود.')}
   return output;
