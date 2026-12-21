@@ -1,0 +1,109 @@
+'use strict';
+// Presentation only. Every balance and due amount comes from the active book.
+Object.assign(icons,{
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+ restore:'M3 16v4h18v-4M12 3v12m-5-5 5 5 5-5',
+ import:'M14 3H4v18h10M21 12H9m5-5-5 5 5 5',
+ device:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2',
+ spark:'M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6',
+ calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 15h2m4 0h2',
+ transfer:'M2 8h19l-4-4M22 16H3l4 4',
+ loan:'M2 9l10-6 10 6H2ZM5 12v6m7-6v6m7-6v6M3 21h18',
+ rent:'M3 12l9-8 9 8M6 10v10h12V10m-8 10v-6h4v6',
+ buy:'M5 6h14v14H5zM9 10V5a3 3 0 0 1 6 0v5M9 15h6m-3-3v6',
+ sell:'M5 6h14v14H5zM9 10V5a3 3 0 0 1 6 0v5M9 15h6',
+ rate:'M3 4v16h18M6 15l5-6 4 3 6-8m-5 0h5v5',
+ sms:'M3 4h18v13H9l-6 4ZM7 9h10M7 13h5',
+ budget:'M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8Z',
+ backup:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6',
+ info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5m0-9v.5'
+});
+function walletArt(){
+ return `<svg class="walletArt" viewBox="0 0 380 234" aria-hidden="true">
+ <defs>
+ <linearGradient id="purse" x2=".95" y2=".85"><stop stop-color="#96b9ff"/><stop offset=".37" stop-color="#587eff"/><stop offset="1" stop-color="#2841c4"/></linearGradient>
+ <linearGradient id="aqua" x2=".15" y2="1"><stop stop-color="#afffee"/><stop offset="1" stop-color="#19bdaf"/></linearGradient>
+ <linearGradient id="gold" x2=".9" y2=".8"><stop stop-color="#fff5c3"/><stop offset=".5" stop-color="#ffc958"/><stop offset="1" stop-color="#fca328"/></linearGradient>
+ <g id="token"><circle cx="3" cy="3" r="25" fill="#d77a20"/><circle r="25" fill="url(#gold)" stroke="#ffe597" stroke-width="2"/><circle r="19" fill="none" stroke="#dc8821" stroke-width="2"/><path d="M-10 5v6h5V1zm8-6v12h5V-5zm8-6v18h5v-22z" fill="#915214"/></g>
+ </defs>
+ <g fill="none" stroke="#9faafa" opacity=".22" transform="rotate(-14 190 117)"><ellipse cx="190" cy="117" rx="177" ry="76"/><ellipse cx="190" cy="117" rx="153" ry="101"/></g>
+ <ellipse cx="196" cy="206" rx="110" ry="12" fill="#071642" opacity=".48"/>
+ <g transform="rotate(-6 187 119)">
+ <rect x="95" y="58" width="188" height="135" rx="21" fill="#132582" stroke="#96adff" stroke-width="3"/>
+ <g transform="rotate(-16 170 100)"><rect x="119" y="34" width="134" height="96" rx="11" fill="url(#aqua)" stroke="#c3fff4" stroke-width="2"/><path d="M131 55h40m-40 8h20" stroke="#098781" stroke-width="4" stroke-linecap="round"/><circle cx="230" cy="55" r="10" fill="#fff" opacity=".68"/></g>
+ <g transform="rotate(13 208 101)"><rect x="132" y="48" width="145" height="88" rx="11" fill="#edf1ff"/><path d="M132 64h145v13H132z" fill="#8294dc"/><rect x="245" y="82" width="19" height="12" rx="3" fill="url(#gold)"/></g>
+ <path d="M95 77q0 16 21 16h157q19 0 19 20v72q0 20-20 20H115q-20 0-20-20Z" fill="url(#purse)" stroke="#a2bcff" stroke-width="2"/>
+ <path d="M106 100v82q0 11 12 11h150q12 0 12-10v-67q0-11-12-11H119q-8 0-13-5Z" fill="none" stroke="#dbe3ff" stroke-dasharray="4 5" opacity=".65"/>
+ <path d="M125 164v9h9v-16zm14-14v23h9v-30zm14-14v37h9v-44z" fill="white"/><path d="M126 145l16-12" stroke="#85ffed" stroke-width="5" stroke-linecap="round"/>
+ <rect x="232" y="129" width="67" height="41" rx="14" fill="#1e328e"/><rect x="232" y="125" width="67" height="41" rx="14" fill="#263eae" stroke="#8cafff" stroke-width="2"/><circle cx="252" cy="145" r="8" fill="url(#gold)"/>
+ </g>
+ <use href="#token" transform="translate(82 163) rotate(-17) scale(1.13)"/><use href="#token" transform="translate(295 55) rotate(17) scale(.77)"/>
+ <path d="M64 54v22M53 65h22m233 101v14m-7-7h14" stroke="#8ef8ee" stroke-width="4" stroke-linecap="round"/><circle cx="330" cy="109" r="4" fill="#ffd288"/><circle cx="97" cy="35" r="4" fill="#b9c9ff"/>
+ </svg>`;
+}
+function startScreen(){
+ const secure=vault.secured();
+ const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 17.0</span></div>'+
+ '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
+ (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
+ '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
+ '<div class="welcomeLinks">'+entry('backups','restore','بازیابی پشتیبان')+entry('intake','import','ورود از برنامه‌های قبلی')+(secure?entry('switch','eye','مشاهدهٔ دفتر نمونه'):'')+'</div></div></section>';
+}
+function quickButtons(keys){
+ const captions={buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',transfer:'انتقال',rent:'اجاره',repair:'هزینهٔ ملک',sms:'پیامک',budget:'بودجه',add:'سایر',newAccount:'حساب جدید',newPlace:'ملک جدید',fxStart:'موجودی ارز'};
+ const tones={expense:'rose',income:'teal',buy:'purple',sell:'purple',rent:'amber',repair:'amber',budget:'teal',sms:'neutral',add:'neutral'};
+ return '<div class="shortcuts" style="--shorts:'+keys.length+'">'+keys.map(k=>link(['budget','sms','add'].includes(k)?k:'form:'+k,badge(icons[k]?k:art(k),tones[k]||'')+'<span>'+(captions[k]||types[k])+'</span>','shortcut')).join('')+'</div>';
+}
+function upcoming(){
+ const now=Book.localDay(),dateKey=d=>d.y*10000+d.m*100+d.d,lines=[];
+ for(const rent of [false,true]){
+  const source=rent?all.state.leases:all.state.loans;
+  for(const [id,contract] of Object.entries(source)){
+   const p=Book.period(contract,now);
+   if(!p.next)continue;
+   const d=dateKey(p.next),over=d<dateKey(now);
+   const name=rent?places[id]:esc(contract.name);
+   lines.push({d,html:link('form:'+(rent?'rent:':'payment:')+id,
+    badge(rent?'rent':'loan',rent?'teal':'')+'<span class="dueName">'+(rent?'اجارهٔ ':'قسط ')+name+
+    '<small class="captionLine '+(over?'neg':'')+'">'+(over?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(p.next)+'</small></span>'+
+    '<span class="dueAmount">'+money(p.installment)+'<small class="captionLine">'+(rent?'دریافت':'پرداخت')+'</small></span>'+I('next',16),'dueRow')});
+  }
+ }
+ if(!lines.length)return '';
+ lines.sort((a,b)=>a.d-b.d);
+ return '<section class="panel dues"><div class="between"><h2>سررسیدها</h2><small>تومان</small></div>'+lines.slice(0,2).map(x=>x.html).join('')+
+ (lines.length>2?'<details><summary>'+fa(lines.length-2)+' سررسید دیگر</summary>'+lines.slice(2).map(x=>x.html).join('')+'</details>':'')+'</section>';
+}
+function overview(){
+ if(blank&&!all.rows.length)return startScreen();
+ const hasCash=Object.keys(accounts).length,hasPlace=Object.keys(places).length;
+ const quick=hasCash?['expense','income',...(hasCash>1?['transfer']:[]),'buy',...(hasPlace?['rent']:['sell'])]:['newAccount',...(hasPlace?['rent']:['newPlace']),'fxStart','add'];
+ return '<div class="overview">'+hero()+quickButtons(quick)+allocation()+upcoming()+recent()+'</div>';
+}
+function menuGroup(title,entries){
+ return panel(title,entries.map(([a,i,t])=>link(a,'<span class="right">'+badge(i)+t+'</span>'+I('next',18),'between block')).join(''));
+}
+function morePage(){
+ const trial=!!migrationSession,saved=!!record.transfer;
+ const reports=[['report','chart','گزارش مالی'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
+ if(trial||saved)reports.push([trial?'migrationReport':'plusReport','import','گزارش انتقال']);
+ const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۱۷٫۰']];
+ const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
+ [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
+ const storage=[['backups','backup','پشتیبان و بازیابی'],['security','lock','قفل و ورود سریع']];
+ if(!saved)storage.push(['intake','import','بررسی فایل‌های قبلی']);
+ if(!saved&&!trial)tools.push(['about','info','دربارهٔ نسخهٔ آزمایشی']);
+ return '<div class="menuGroups">'+(!trial&&!saved?savedLinks():'')+
+ (!trial?menuGroup('اطلاعات و امنیت',storage):'')+menuGroup('گزارش و سوابق',reports)+
+ menuGroup(trial?'دفتر موقت':saved?'دفتر منتقل‌شده':bookLabel(),books)+(!trial?menuGroup('برنامه',tools):'')+'</div>'+
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':'نسخهٔ آزمایشی ۱۷٫۰ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.')+'</p>';
+}
+function whatsNew(){
+ show('تازه‌های نسخهٔ ۱۷٫۰',[
+ ['home','خانه','ثبت سریع و دسترسی مستقیم به نزدیک‌ترین قسط و اجاره.'],
+ ['chart','گزارش مالی','مقایسهٔ درآمد و هزینه و دسترسی به ریز ثبت‌های هر دسته.'],
+ ['search','جست‌وجو','فیلتر بر اساس نوع ثبت، حساب و بازهٔ شمسی.'],
+ ['more','بیشتر','پشتیبان، قفل و انتقال در بخش اطلاعات و امنیت.']
+ ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
+}

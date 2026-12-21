@@ -1,6 +1,12 @@
 # Sarmaye PLUS
 
-نسخهٔ آزمایشی ۱۶٫۳ برای مدیریت یکپارچهٔ مالی، صرافی و املاک با رابط فارسی.
+نسخهٔ آزمایشی ۱۷٫۰ برای مدیریت یکپارچهٔ مالی، صرافی و املاک با رابط فارسی.
+
+## رابط نسخهٔ ۱۷٫۰
+
+خانه بر اساس حساب‌ها و ملک‌های فعال، میان‌برهای ثبت و نزدیک‌ترین قسط یا اجارهٔ هر قرارداد را نمایش می‌دهد. انتخاب سررسید فقط فرم را باز می‌کند. پیش از ثبت، مبلغ، تاریخ و حساب را کنترل کنید.
+
+در «گزارش مالی» با انتخاب درآمد، هزینه یا یک دسته، ریز سهم هر ثبت در بازهٔ شمسی انتخاب‌شده نمایش داده می‌شود. در ریز هزینهٔ قسط، فقط هزینهٔ مالی محاسبه‌شده را می‌بینید. وضعیت فعلی دفتر جدا از عملکرد دوره است. در «بیشتر» بخش «تازه‌های نسخهٔ ۱۷٫۰» و مسیرهای پشتیبان و انتقال را می‌بینید.
 
 ## شروع
 
@@ -58,6 +64,6 @@
 
 Serve the release directory as-is over HTTPS. The manifest and service worker use relative paths. The offline worker embeds a matching copy of the runtime files. Rebuild it before publishing any changes to those files.
 
-Rebuild with `node build-offline.cjs`. Verify with `node build-offline.cjs --check` and `node --test tests/*.test.cjs`. For the two browser suites, make Playwright and Chromium available and run `node tests/browser.cjs` and `node tests/device-browser.cjs`. Set `CHROME` to an alternate Chromium executable if needed. Set `BROWSER=webkit` to run the same suites with Playwright WebKit. Set `PREVIOUS_RELEASE` to the directory of an extracted 16.0, 16.1 or 16.2 build to exercise an upgrade before the regular browser suite. The suites use synthetic records, simulate the directory picker and public quotes, and check encrypted file recovery using OPFS when available. They do not exercise an iPhone's native file picker.
+Rebuild with `node build-offline.cjs`. Verify with `node build-offline.cjs --check` and `node --test tests/*.test.cjs`. For the two browser suites, make Playwright and Chromium available and run `node tests/browser.cjs` and `node tests/device-browser.cjs`. Set `CHROME` to an alternate Chromium executable if needed. Set `BROWSER=webkit` to run the same suites with Playwright WebKit. Set `PREVIOUS_RELEASE` to the directory of an extracted 16.0, 16.1, 16.2 or 16.3 build to exercise an upgrade before the regular browser suite. The suites use synthetic records, simulate the directory picker and public quotes, and check encrypted file recovery using OPFS when available. They do not exercise an iPhone's native file picker.
 
 Vazirmatn is distributed under the SIL Open Font License 1.1. See [OFL.txt](OFL.txt).
