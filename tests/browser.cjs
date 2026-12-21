@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/۱۶٫[۰۱۲]/);
+   assert.match(await p.title(),/۱۶٫[۰۱۲۳]/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,19 +60,62 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=16.2');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=16.3');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۶٫۳/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۷٫۰/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 16.3 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 17.0 service worker and encrypted journal upgrade');
   }
+  p=await fresh(320);
+  assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
+  await action('news');assert.match(await p.innerText('dialog'),/۱۷٫۰/);await sub('close');
+  await action('switch');await action('range:7');
+  assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
+  await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
+  await action('report');assert.equal(await p.locator('.meter').count(),0);await sub('close');await action('eye');
+  await action('form:expense');assert.ok(await p.locator('#entry [name=amount]').evaluate(e=>e===document.activeElement));
+  await fill({amount:'۲۵۰۰۰٫۵',category:'خوراک'});await submit();await closed();
+  await action('report');await p.click('#last30');
+  await p.locator('.reportCategory').filter({hasText:'خوراک'}).click();
+  assert.equal(await p.locator('#results .item').count(),1);
+  await p.waitForSelector('#results .value:visible');
+  assert.equal(await p.textContent('#results .value'),await p.evaluate(()=>money(25000.5)));
+  await p.click('#results .item');await p.click('#backResults');await p.click('#backReport');
+  assert.equal(await p.getAttribute('#last30','aria-pressed'),'true');
+  await p.click('#customPeriod');await p.fill('[name=since]','1400/13/01');await p.locator('[name=until]').focus();
+  await p.waitForFunction(()=>document.querySelector('#reportBody').textContent.includes('نامعتبر'));
+  await sub('close');
+  await action('list:home');await p.click('#historyOptions summary');await p.selectOption('[name=pickKind]','expense');
+  await p.fill('#query','خوراك');await p.waitForFunction(()=>document.querySelectorAll('#results .item').length===1);
+  await p.click('#results .item');await p.click('#backResults');assert.equal(await p.inputValue('#query'),'خوراك');
+  await p.click('#clearFilters');assert.equal(await p.inputValue('[name=pickKind]'),'');await sub('close');
+  await action('page:finance');await action('form:loan');
+  await fill({name:'وام آزمون',amount:200000,term:3});await submit();await sub('close');
+  await p.locator('.loanRow [data-do^="form:payment:"]').click();await p.waitForSelector('#pay');await sub('close');
+  await action('page:home');await p.locator('.dueRow').first().click();await p.waitForSelector('#pay');
+  await submit();await p.waitForSelector('.leaseCard');await sub('close');
+  assert.equal(await p.evaluate(()=>all.rows.filter(e=>e.kind==='payment').length),1);
+  await action('page:home');await action('form:income');await sub('close');
+  await action('page:property');await action('form:newPlace');await fill({name:'ملک سررسید',amount:50000000});await submit();
+  await sub('form:lease');await fill({tenant:'نمونه',term:2,amount:500000});await submit();await sub('close');
+  await action('page:home');await p.locator('.dueRow[data-do^="form:rent:"]').click();
+  assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(500000)));
+  await submit();await closed();
+  assert.equal(await p.evaluate(()=>all.rows.at(-1).diff.income),500000);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await action('page:finance');await action('form:expense');await fill({amount:'۱۲۰۰۰۰۰'});
+  assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
+  await sub('close');
+  assert.deepEqual(errors,[]);
+  console.log('PASS 17.0 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
   await action('form:newAccount');await fill({name:'نمونه',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
-  await action('page:home');await action('add');await add('buy',{quantity:100,amount:150000});
+  await action('page:home');await action('add');await sub('form:buy');
+  await fill({quantity:100,amount:150000});await submit();await closed();
   assert.equal(await p.evaluate(()=>all.summary.net),50000000.1);
   await action('page:exchange');await add('sell',{quantity:40,amount:160000});
   assert.deepEqual(await p.evaluate(()=>[all.state.realized.USD,all.state.basis.USD]),[400000,9000000]);
@@ -117,7 +160,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.evaluate(()=>all.state.rates.USD),170000);
   console.log('Passed budget, cheque clearance, protected price import');
   console.log('Passed FX, rials, correction, rent guard, partner payment, lease closure');
-  for(const w of [320,390,1366]){
+  for(const w of [320,390,768,1024,1366]){
    await p.setViewportSize({width:w,height:844});
    for(const k of ['home','finance','exchange','property','more']){
     await action('page:'+k);

@@ -35,49 +35,84 @@ function priceNote(){
  return missing.length?'<p class="rt attention">محاسبه با بهای تمام‌شده تا ثبت نرخ برای '+missing.map(c=>names[c]).join('، ')+'</p>':'';
 }
 const recentDay=at=>Book.dayNumber(Date.now())-Book.dayNumber(at);
-function list(first){
+function list(first,scope=null){
  let type=first,limit=50;
- show('تاریخچه','<input id="query" type="search" aria-label="جست‌وجو" placeholder="شرح، دسته، حساب، ارز یا مبلغ"><div class="chips" id="filters"></div>'+
- '<details><summary>بازهٔ شمسی و حساب</summary>'+select('pickAccount','حساب',{'':'همه',...accounts})+
- '<div class="between"><label>از<input name="fromDate" dir="ltr" placeholder="1405/1/1"></label><label>تا<input name="toDate" dir="ltr" placeholder="1405/12/29"></label></div></details><div id="results"></div>');
- const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]');
- const range=n=>modal.querySelector('[name='+n+']');
- let timeout,cache=new Map();
+ const kindsInBook=[...new Set(all.rows.map(e=>e.kind))];
+ const kindOptions=Object.fromEntries(kindsInBook.map(k=>[k,types[k]]));
+ const normalize=s=>digits(s).replace(/[,٬]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ').trim().toLowerCase();
+ show('تاریخچه و جست‌وجو','<div id="historyView">'+
+  (scope?'<button type="button" class="plain" id="backReport">بازگشت به گزارش</button><div class="scopeLabel">'+esc(scope.label)+' · '+stamp(Book.localDay(scope.lo))+' تا '+stamp(Book.localDay(scope.hi))+'</div>':'')+
+  '<input id="query" type="search" aria-label="جست‌وجو" placeholder="شرح، دسته، حساب، ارز یا مبلغ" autocomplete="off"><div class="chips" id="filters"></div>'+
+  '<details id="historyOptions"><summary>فیلترهای بیشتر</summary><div class="fieldPair">'+select('pickKind','نوع ثبت',{'':'همه',...kindOptions})+
+  select('pickAccount','حساب',{'':'همه',...accounts})+'</div>'+
+  (scope?'':'<div class="fieldPair"><label>از تاریخ<input name="fromDate" dir="ltr" placeholder="1405/1/1" maxlength="10"></label><label>تا تاریخ<input name="toDate" dir="ltr" placeholder="1405/12/29" maxlength="10"></label></div>')+
+  '</details><div class="between"><small id="resultCount" role="status"></small><button type="button" class="plain" id="clearFilters" hidden>حذف فیلترها</button></div><div id="results"></div></div>');
+ const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]'),kind=modal.querySelector('[name=pickKind]');
+ const from=modal.querySelector('[name=fromDate]'),to=modal.querySelector('[name=toDate]'),clear=$('#clearFilters'),count=$('#resultCount');
+ const controls=[q,pick,kind,...(scope?[]:[from,to])];
+ if(scope)$('#backReport').onclick=scope.back;
+ let timeout;
+ const cache=new Map();
  function draw(){
   if(!box.isConnected||studioLocked)return;
   chips.innerHTML=['home','finance','exchange','property'].map(k=>link('filter:'+k,k==='home'?'همه':pages[k],'chip '+(k===type?'on':''))).join('');
-  const query=digits(q.value).replace(/[,٬]/g,'').toLowerCase();
-  const matches=[];
+  for(const chip of chips.children)chip.setAttribute('aria-pressed',String(chip.classList.contains('on')));
+  clear.hidden=type==='home'&&!controls.some(el=>el.value);
+  const query=normalize(q.value),matches=[];
+  count.textContent='';
   try{
-   const from=range('fromDate').value?Book.dayNumber(parseDay(range('fromDate').value)):-Infinity;
-   const to=range('toDate').value?Book.dayNumber(parseDay(range('toDate').value)):Infinity;
-   if(from>to)throw Error('بازهٔ تاریخ را بررسی کنید.');
+   const lo=scope?Book.dayNumber(scope.lo):from.value?Book.dayNumber(parseDay(from.value)):-Infinity;
+   const hi=scope?Book.dayNumber(scope.hi):to.value?Book.dayNumber(parseDay(to.value)):Infinity;
+   if(lo>hi)throw Error('بازهٔ تاریخ را بررسی کنید.');
    for(let i=all.rows.length-1;i>=0&&matches.length<=limit;i--){
     const e=all.rows[i],day=Book.dayNumber(e.at);
-    if(day<from||day>to||pick.value&&![e.account,e.to,e.kind==='newAccount'?e.id:null].includes(pick.value))continue;
+    if(day<lo||day>hi||kind.value&&kind.value!==e.kind||pick.value&&![e.account,e.to,e.kind==='newAccount'?e.id:null].includes(pick.value))continue;
+    if(scope&&(!e.diff[scope.metric]||scope.category!=null&&expenseCategory(e)!==scope.category))continue;
     if(type!=='home'&&pageOf(e.kind)!==type&&!(type==='finance'&&e.diff.flow))continue;
     if(query){
-     if(!cache.has(e.id))cache.set(e.id,digits([describe(e),types[e.kind],places[e.property],names[e.currency],e.currency,e.dest,accounts[e.account],accounts[e.to],...(hidden?[]:[e.note,e.category,sourceIds(e.id)?.join(' '),Math.abs(e.diff.flow),e.amount,e.quantity/100])].join(' ')).replace(/[,٬]/g,'').toLowerCase());
+     if(!cache.has(e.id))cache.set(e.id,normalize([describe(e),types[e.kind],all.state.places[e.property],names[e.currency],e.currency,e.dest,all.state.accounts[e.account],all.state.accounts[e.to],...(hidden?[]:[e.note,e.category,sourceIds(e.id)?.join(' '),Math.abs(e.diff.flow),e.amount,e.quantity/100,e.diff.expense,e.diff.income])].join(' ')));
      if(!cache.get(e.id).includes(query))continue;
     }
     matches.push(e);
    }
-   box.innerHTML=items(matches.slice(0,limit).reverse(),pick.value)+(matches.length>limit?actionBtn('showNext','۵۰ ردیف دیگر'):'');
+   count.textContent=(matches.length>limit?'بیش از '+fa(limit):fa(matches.length))+' ثبت'+(scope?' · '+(scope.metric==='expense'?'سهم هزینه':'سهم درآمد')+' به تومان':'');
+   const visible=matches.slice(0,limit);
+   box.innerHTML=(scope&&visible.length?visible.map(e=>link('detail:'+e.id,badge(art(e.kind))+'<div class="main">'+describe(e)+'<small>'+fd(e.at)+'</small></div><b class="value">'+money(e.diff[scope.metric])+'</b>','item')).join(''):items(visible.reverse(),pick.value))+
+    (matches.length>limit?actionBtn('showNext','۵۰ ردیف دیگر'):'');
    if($('#showNext'))$('#showNext').onclick=()=>{limit+=50;draw()};
   }catch(e){box.textContent=e.message}
  }
- chips.onclick=e=>{const b=e.target.closest('button');if(b){type=b.dataset.do.split(':')[1];limit=50;draw()}};
- for(const el of [q,pick,range('fromDate'),range('toDate')])el.oninput=()=>{clearTimeout(timeout);limit=50;timeout=setTimeout(draw,120)};
+ box.onclick=ev=>{
+  const btn=ev.target.closest('[data-do^="detail:"]');if(!btn)return;
+  ev.stopPropagation();clearTimeout(timeout);
+  const original=$('#historyView'),top=modal.scrollTop;
+  detail(btn.dataset.do.slice(7));
+  const back=document.createElement('button');back.type='button';back.className='plain';back.id='backResults';back.textContent='بازگشت به نتایج';
+  back.onclick=()=>{
+   show('تاریخچه و جست‌وجو','');modal.querySelector('.dialogBody').append(original);
+   modal.scrollTop=top;btn.focus({preventScroll:true});
+  };
+  modal.querySelector('.dialogBody').prepend(back);
+ };
+ chips.onclick=e=>{const b=e.target.closest('button');if(b){type=b.dataset.do.split(':')[1];limit=50;draw();chips.querySelector('.on').focus({preventScroll:true})}};
+ clear.onclick=()=>{for(const el of controls)el.value='';type='home';limit=50;draw()};
+ for(const el of controls)el.oninput=()=>{clearTimeout(timeout);limit=50;timeout=setTimeout(draw,120)};
  draw();
+ if(!scope)q.focus({preventScroll:true});
 }
-function report(){
+function report(saved=null){
  const today=Book.localDay(),monthStart=Trial.dateOf({y:today.y,m:today.m-1,d:1});
- show('گزارش مالی','<div class="chips"><button id="nowMonth" class="chip">این ماه</button><button id="previousMonth" class="chip">ماه قبل</button><button id="last30" class="chip">۳۰ روز</button></div>'+
- '<div class="between">'+dateInput('since','از',monthStart)+dateInput('until','تا')+'</div><div id="reportBody"></div>');
+ const presets=[['nowMonth','این ماه'],['previousMonth','ماه قبل'],['last30','۳۰ روز'],['customPeriod','دلخواه']];
+ show('گزارش مالی','<div class="chips" id="reportPeriods">'+presets.map(([id,n])=>'<button id="'+id+'" class="chip">'+n+'</button>').join('')+'</div>'+
+ '<div class="fieldPair" id="reportDates" hidden>'+dateInput('since','از تاریخ',monthStart)+dateInput('until','تا تاریخ')+'</div><div id="reportBody"></div>');
  const from=modal.querySelector('[name=since]'),to=modal.querySelector('[name=until]'),out=$('#reportBody');
- function draw(){
+ function draw(active){
+  for(const [id] of presets){
+   const b=$('#'+id);b.classList.toggle('on',active===id);b.setAttribute('aria-pressed',String(active===id));
+  }
+  $('#reportDates').hidden=active!=='customPeriod';
   try{
-   const start=Book.dayNumber(parseDay(from.value)),end=Book.dayNumber(parseDay(to.value));
+   const lo=parseDay(from.value),hi=parseDay(to.value),start=Book.dayNumber(lo),end=Book.dayNumber(hi);
    if(start>end||end>Book.dayNumber(Date.now()))throw Error('بازهٔ گزارش را تا امروز انتخاب کنید.');
    const rows=all.rows.filter(e=>Book.dayNumber(e.at)>=start&&Book.dayNumber(e.at)<=end);
    const v=Book.reportTotals(rows),categories=new Map();
@@ -85,27 +120,42 @@ function report(){
     const c=expenseCategory(e);
     categories.set(c,Book.cashAdd(categories.get(c)||0,e.diff.expense));
    }
-   const t=all.summary;
-   out.innerHTML='<small>عملکرد دوره به تومان</small><div class="preview">'+row('درآمد',money(v.income))+row('هزینه',money(v.expense))+
-    row('مازاد درآمد',signed(Book.cashAdd(v.income,-v.expense)))+row('سود فروش ارز',signed(v.gain))+
-    row('دریافت وام',money(v.proceeds))+row('جمع پرداخت اقساط',money(v.installments))+
-    (v.opening?row('ماندهٔ مبنا',signed(v.opening)):'')+row('تغییر خالص بدون ماندهٔ مبنا',signed(Book.cashAdd(v.net,-v.opening)))+'</div>'+
-    (categories.size?'<details><summary>تفکیک هزینه‌ها</summary>'+[...categories].sort((a,b)=>b[1]-a[1]).map(([k,n])=>row(esc(k),money(n))).join('')+'</details>':'')+
-    '<h3 class="mt">وضعیت فعلی دفتر</h3>'+row('دارایی ناخالص',money(t.gross))+(t.prepaid?row('مطالبات ارزی',money(t.prepaid)):'')+
+   const t=all.summary,net=Book.cashAdd(v.income,-v.expense);
+   const breakdown=[...categories].sort((a,b)=>b[1]-a[1]);
+   const summary=(key,label)=>'<button class="metric" data-metric="'+key+'" '+(!v[key]?'disabled':'')+'><span>'+label+I('next',16)+'</span><b class="'+(key==='income'?'pos':'neg')+'">'+money(v[key])+'</b></button>';
+   const categoryRow=([c,n],i)=>'<button class="reportCategory" data-category="'+i+'"><span>'+esc(c)+'</span><b>'+money(n)+'</b>'+I('next',16)+
+     '<span class="meter"><span style="width:'+100*n/v.expense+'%"></span></span></button>';
+   out.innerHTML='<div class="between"><small>'+stamp(Book.localDay(lo))+' تا '+stamp(Book.localDay(hi))+'</small><small>تومان</small></div>'+
+    '<div class="periodCard"><div class="metricPair">'+summary('income','درآمد')+summary('expense','هزینه')+'</div>'+
+    row(net<0&&!hidden?'کسری دوره':'ماندهٔ درآمد و هزینه',signed(net))+'</div>'+
+    (!rows.length?'<p class="rt">در این بازه ثبتی ندارید.</p>':'')+
+    (!hidden&&categories.size?'<h3>هزینه‌ها به تفکیک دسته</h3>'+breakdown.slice(0,4).map(categoryRow).join('')+
+    (breakdown.length>4?'<details><summary>همهٔ دسته‌ها</summary>'+breakdown.slice(4).map((x,i)=>categoryRow(x,i+4)).join('')+'</details>':''):'')+
+    '<div class="reportSection"><h3>عملکرد دوره</h3>'+row('تغییر خالص بدون ماندهٔ مبنا',signed(Book.cashAdd(v.net,-v.opening)))+
+    (v.gain?row('سود و زیان فروش ارز',signed(v.gain)):'')+(v.proceeds?row('دریافت وام',money(v.proceeds)):'')+(v.installments?row('جمع پرداخت اقساط',money(v.installments)):'')+
+    (v.opening?row('ماندهٔ مبنا',signed(v.opening)):'')+'</div>'+
+    '<details class="reportSection"><summary>وضعیت فعلی دفتر</summary>'+row('دارایی ناخالص',money(t.gross))+(t.prepaid?row('مطالبات ارزی',money(t.prepaid)):'')+
     (t.unpaid?row('بدهی ارزی',money(t.unpaid)):'')+row('ودیعه',money(t.deposits))+(t.receivables?row('طلب از شریک',money(t.receivables)):'')+(t.partners?row('بدهی به شریک',money(t.partners)):'')+
     row('ماندهٔ اصل وام‌های مشخص',money(t.principal))+row(t.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی',money(t.net))+priceNote()+
-    (t.unknown?'<p class="rt attention">ماندهٔ نامشخص وام در بدهی لحاظ نشده است.</p>':'')+
-    '<details><summary>روش محاسبه</summary><p class="rt">ودیعه و اصل وام درآمد نیستند. هزینه فقط شامل سود مشخص اقساط است. سود فروش ارز جدا از درآمد است. ارزش‌گذاری در تغییر خالص اثر دارد.</p></details>';
+    (t.unknown?'<p class="rt attention">ماندهٔ نامشخص وام در بدهی لحاظ نشده است.</p>':'')+'</details>'+
+    '<details><summary>روش محاسبه</summary><p class="rt">اصل وام و ودیعه درآمد یا هزینه نیستند. از قسط فقط سودِ مشخص در هزینه می‌آید. سود فروش ارز جدا از درآمد است. ارزش‌گذاری در تغییر خالص اثر دارد.</p></details>';
+   const back=()=>report({lo,hi,active});
+   for(const el of out.querySelectorAll('[data-metric]'))el.onclick=()=>list('home',{lo,hi,metric:el.dataset.metric,label:el.dataset.metric==='income'?'درآمد':'هزینه',back});
+   for(const el of out.querySelectorAll('[data-category]'))el.onclick=()=>{
+    const category=breakdown[Number(el.dataset.category)][0];
+    list('home',{lo,hi,metric:'expense',category,label:category,back});
+   };
   }catch(e){out.textContent=e.message}
  }
- function set(lo,hi){
+ function set(lo,hi,active){
   for(const [el,at] of [[from,lo],[to,hi]]){const {y,m,d}=Book.localDay(at);el.value=[y,m,d].join('/')}
-  draw();
+  draw(active);
  }
- $('#last30').onclick=()=>set(Date.now()-29*86400000,Date.now());
- $('#nowMonth').onclick=()=>set(monthStart,Date.now());
- $('#previousMonth').onclick=()=>{const last=monthStart-86400000,{y,m}=Book.localDay(last);set(Trial.dateOf({y,m:m-1,d:1}),last)};
- from.onchange=to.onchange=draw;draw();
+ $('#last30').onclick=()=>set(Date.now()-29*86400000,Date.now(),'last30');
+ $('#nowMonth').onclick=()=>set(monthStart,Date.now(),'nowMonth');
+ $('#previousMonth').onclick=()=>{const last=monthStart-86400000,{y,m}=Book.localDay(last);set(Trial.dateOf({y,m:m-1,d:1}),last,'previousMonth')};
+ $('#customPeriod').onclick=from.onchange=to.onchange=()=>draw('customPeriod');
+ if(saved)set(saved.lo,saved.hi,saved.active);else draw('nowMonth');
 }
 function extraForm(k,id){
  const s=all.state,investment=k==='investMark',partner=k==='payPartner',fxOp=k.startsWith('fx'),swap=k==='fxSwap',start=k==='fxStart';

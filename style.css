@@ -34,7 +34,6 @@ h3{font-size:1rem}
 .primary{background:var(--blue);color:white}
 .secondary{background:var(--soft);color:var(--blue)}
 .danger{background:#fff0f2;color:var(--red)}
-.grid{display:grid;grid-template-columns:minmax(0,1.47fr) minmax(315px,1fr);gap:20px}
 .panel,.hero{background:white;border:1px solid var(--line);border-radius:22px;min-width:0;box-shadow:0 3px 12px #1d325004}
 .panel{padding:22px 25px}
 .hero{position:relative;display:flex;flex-direction:column;overflow:hidden;color:white;border:0;background:radial-gradient(90% 120% at 89% 7%,#2554dc 2%,transparent 86%),linear-gradient(120deg,#102355,#13369b);padding:24px 26px 17px;min-height:310px;isolation:isolate}
@@ -48,11 +47,9 @@ h3{font-size:1rem}
 .plot{height:120px;flex:1;position:relative;margin:5px -8px 0;min-height:95px;direction:ltr}
 .plot svg{position:absolute;width:100%;height:100%;overflow:visible}
 .periods{display:flex;justify-content:space-evenly;gap:5px}
-.periods button{font-size:.88rem;color:#e0eaff;min-height:38px;padding:3px 14px;border-radius:11px}
+.periods button{font-size:.88rem;color:#e0eaff;min-height:44px;padding:3px 14px;border-radius:11px}
 .periods .on{background:#ffffff28;color:white}
 .plain{color:var(--blue);font-size:.9rem}
-.stack{display:flex;gap:4px;margin:19px 0 14px;border-radius:6px;overflow:hidden;height:11px}
-.stack div{border-radius:3px}
 .allocation{display:flex;flex-direction:column;justify-content:space-between}
 .legend{width:100%;font-weight:500;font-size:.95rem;min-height:47px}
 .dot{display:block;height:11px;width:11px;border-radius:4px;flex-shrink:0}
@@ -108,7 +105,7 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0;
 .empty{text-align:center;color:var(--muted);padding:30px 0}
 #modal .item{grid-template-columns:40px minmax(0,1fr) auto;gap:10px;font-size:.92rem}
 #modal .item .acc,#modal .item>svg{display:none}
-@media(max-width:1100px){.shell{grid-template-columns:176px minmax(0,1fr)}aside{padding-inline:12px}.panel{padding-inline:18px}.grid{gap:14px}.figure{font-size:2rem}main{padding-inline:22px}.cards{gap:10px}.cards .balance{font-size:1.13rem}}
+@media(max-width:1100px){.shell{grid-template-columns:176px minmax(0,1fr)}aside{padding-inline:12px}.panel{padding-inline:18px}.figure{font-size:2rem}main{padding-inline:22px}.cards{gap:10px}.cards .balance{font-size:1.13rem}}
 @media(max-width:945px){
 .shell{display:block}aside{position:fixed;bottom:0;top:auto;right:0;left:0;height:auto;z-index:3;padding:5px 8px calc(5px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line)}
 .brand,.asideFoot{display:none}nav{grid-template-columns:repeat(5,1fr);gap:2px}nav button{padding:6px 1px;font-size:.82rem;flex-direction:column;justify-content:center;gap:3px}nav .on{background:none}
@@ -116,7 +113,7 @@ main{padding:20px 18px calc(96px + env(safe-area-inset-bottom))}
 #notice{bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 @media(max-width:730px){
-.grid{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:1fr}
+.cards{grid-template-columns:1fr}
 .cards .panel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px}
 .cards .balance{margin:0;text-align:left}
 .item{grid-template-columns:42px minmax(0,1fr) auto;gap:10px;font-size:.95rem;padding:12px 0}
@@ -126,7 +123,7 @@ main{padding:20px 18px calc(96px + env(safe-area-inset-bottom))}
 header{margin-bottom:16px}h1{font-size:1.36rem}h2{font-size:1.06rem}
 #tools{gap:6px}.icon{width:42px;min-height:42px}#tools .primary{width:46px;padding:0;min-height:44px}#tools .primary span{display:none}
 main{padding-inline:14px;padding-top:calc(env(safe-area-inset-top) + 16px)}
-.stack{margin:12px 0 6px}.legend{min-height:43px}.line.last{margin-top:5px;padding-top:11px}.panel{padding:16px}
+.legend{min-height:43px}.line.last{margin-top:5px;padding-top:11px}.panel{padding:16px}
 .activities{margin-top:14px;padding-block:10px 6px}.activities .between{margin-bottom:4px}
 #date,small,.sub{font-size:.81rem}.panel,.hero{border-radius:19px}.actions{gap:6px}.actions button{padding:9px 12px;font-size:.9rem}
 dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:24px 24px 0 0}.dialogBody{padding:15px 18px calc(env(safe-area-inset-bottom) + 22px)}.dialogHead{padding:12px 18px}.preview{padding:11px}
@@ -144,9 +141,6 @@ dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:24px 24px 0 0}.di
 .mobileAccount{display:none}
 #modal .mobileAccount{display:inline}
 @media(max-width:730px){.mobileAccount{display:inline}}
-.start{max-width:530px;text-align:center;margin:40px auto;padding:26px}
-.start h2{margin:12px 0 5px}
-.start .between{margin:20px 0 8px}
 #setup>p:first-child{margin-bottom:10px}
 #setup input[dir=ltr]{text-align:right}
 .leaseCard{background:#f3f6fc;border-radius:16px;margin:14px auto;padding:14px 16px;line-height:2.15}
@@ -258,3 +252,236 @@ textarea{width:100%;font:inherit;color:inherit;resize:vertical;border:1px solid 
 #matchPartner select{min-width:0;max-width:100%;text-overflow:ellipsis}
 #chosenBank{margin-bottom:10px}
 #matchPartner input{font-size:16px}
+
+/* Common controls and navigation */
+:root{--ink:#17243f;--muted:#586880;--line:#e1e7f1;--soft:#ecf1ff;--blue:#284fd7;--shadow:0 5px 22px #132f6006}
+body{min-height:100dvh}
+.brand{gap:9px;margin-right:3px}
+.brand span,.releaseTag{color:var(--blue);background:var(--soft);font-size:.77rem;border-radius:9px;padding:4px 8px;letter-spacing:.03em}
+.brand span{font:800 .69rem system-ui;letter-spacing:.05em}
+.releaseTag{min-height:44px;padding-inline:14px;gap:6px;font-size:.95rem;background:white;border:1px solid var(--line)}
+.panel,.icon{box-shadow:var(--shadow)}
+h2{line-height:1.55}
+button,select{touch-action:manipulation}
+button,.between>*,.right>*,.line>*,.dialogBody,form label,input,select{min-width:0}
+button,.line,small,.dialogBody{overflow-wrap:anywhere}
+button.icon,#tools .primary{min-width:44px;min-height:44px}
+nav button.on{font-weight:850}
+#dialogTitle:focus{outline:none}
+#modal{max-height:min(92dvh,calc(100dvh - env(safe-area-inset-top) - 8px));scroll-padding-block:82px 76px}
+#modal .dialogHead{z-index:2}
+.dialogBody form>button.primary:last-child{min-height:48px}
+#entry>button.primary,#pay>button.primary,#setup>button.primary{position:sticky;bottom:max(4px,env(safe-area-inset-bottom));box-shadow:0 0 0 5px white}
+#entry>label:has(>[name=amount]) input{font-size:1.33rem;padding-block:9px;min-height:56px;color:var(--blue);background:var(--bg)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:0;border-color:transparent}
+select{text-overflow:ellipsis}
+label:has(input[type=checkbox]){cursor:pointer}
+summary{min-height:44px}
+summary:focus-visible{outline-offset:0}
+:where(.plain,.secondary,.primary,.choice):focus-visible{outline-offset:-2px}
+.primary{font-weight:720}
+:where(.dialogBody,.panel) .right{min-width:0}
+:where(.dialogBody,.panel) .block>.right{flex-shrink:1}
+:where(.dialogBody,.panel) .block>.right:last-child{flex-shrink:0;max-width:62%}
+.block .value,.block .value small,.item .value,.leaseCard .line b{overflow-wrap:anywhere;white-space:normal}
+#modal .item{grid-template-columns:40px minmax(0,1fr) minmax(0,41%)}
+@media(hover:hover) and (pointer:fine){
+ .block:hover,.item:hover,.dueRow:hover,.legend:hover,.shortcut:hover,.reportCategory:hover{background:#f6f8fe}
+ .primary:hover{background:#183abc}
+}
+/* First visit */
+.welcome{display:grid;grid-template-columns:1fr 1.08fr;max-width:940px;padding:0;overflow:hidden;margin:clamp(28px,6vh,86px) auto 0}
+.welcomeText{padding:clamp(24px,3vw,48px);grid-area:1/1;align-self:center}
+.welcomeText h2{font-size:clamp(1.34rem,1.9vw,1.75rem);letter-spacing:-.03em}
+.welcomeText p{margin:8px 0 21px;font-size:.96rem}
+.welcomeText .primary,.welcomeText .secondary{min-height:51px}
+.welcomeText .secondary{margin-top:10px}
+.artBoard{background:radial-gradient(ellipse at 63% 28%,#345fe3,#162f80 62%,#122459);display:grid;place-items:center;position:relative;min-width:0;overflow:hidden}
+.walletArt{width:100%;height:auto;max-height:360px;display:block}
+.artBoard span{position:absolute;bottom:9%;font:600 .85rem system-ui;letter-spacing:.08em;color:#d9e3ff}
+.welcomeLinks{margin-top:22px;border-top:1px solid var(--line);padding-top:7px}
+.welcomeText .block{min-height:54px;padding-block:7px;color:var(--ink);font-size:.95rem}
+.welcomeText .block+.block{border:0}
+.welcomeText .badge{background:none;color:var(--blue);width:28px}
+.block>svg{color:#8a98b2}
+/* Home */
+.overview{display:grid;grid-template-columns:minmax(0,1.36fr) minmax(0,1fr);grid-template-areas:"hero assets" "quick quick" "log dues";gap:18px;align-items:start}
+.overview:not(:has(.dues)){grid-template-areas:"hero assets" "quick quick" "log log"}
+.overview .hero{grid-area:hero;align-self:stretch}
+.hero{background:radial-gradient(ellipse at 100% 0%,#345dea,transparent 74%),linear-gradient(120deg,#10245a,#1a399c);box-shadow:0 10px 24px #172f811a;min-height:0;padding:21px 24px 18px}
+.hero .figure{margin-top:3px;letter-spacing:-.02em}
+.hero .tag{font-weight:650;font-size:1rem}
+.hero .plot{height:88px;min-height:68px;margin:6px 0 2px}
+.periods{justify-content:center;gap:5px}
+.periods button{min-height:44px;flex:1;max-width:130px;font-size:.89rem}
+.periods .on{background:#ffffff26;box-shadow:inset 0 0 0 1px #ffffff38}
+.hero .daily{margin-top:12px;padding-top:10px;gap:8px}
+.daily div{min-width:0}
+.daily b{font-size:1rem}
+.hero.compact{min-height:0}
+.overview .allocation{grid-area:assets;align-self:stretch;justify-content:center;padding-block:16px}
+.allocation>.between{margin-bottom:5px}
+.ring{width:45px;height:45px}
+.legend{min-height:46px}
+.legend .right{gap:7px}
+.legend+.legend,.allocation .legend+.line{border-top:1px solid var(--line)}
+.allocation>.line:not(.legend){font-size:.89rem;color:var(--muted);padding-block:7px;flex-wrap:wrap;gap:4px}
+.allocation>.line:not(.legend) b{font-size:.95rem;color:var(--ink)}
+.overview .activities{grid-area:log;margin-top:0}
+.overview .dues{grid-area:dues}
+.overview:has(.dues) .item{grid-template-columns:42px minmax(0,1fr) minmax(0,40%);gap:10px}
+.overview:has(.dues) .item .acc,.overview:has(.dues) .item>svg{display:none}
+.overview:has(.dues) .mobileAccount{display:inline}
+.shortcuts{grid-area:quick;display:grid;grid-template-columns:repeat(var(--shorts),minmax(0,1fr));gap:10px;margin:16px 0}
+.overview .shortcuts{margin:0}
+.shortcut{min-height:64px;background:white;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:16px;padding:9px 5px;font-size:.98rem;gap:10px}
+.shortcut .badge{height:40px;width:40px;border-radius:13px}
+.badge.amber{color:#97531c;background:#fff2dc}
+.badge.neutral{color:#526885;background:#edf2f9}
+.dues{padding-block:16px 8px}
+.dueRow{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,40%) auto;text-align:right;padding-block:13px;gap:9px}
+.dueName,.dueAmount{min-width:0}
+.dueAmount{text-align:left}
+.dueAmount small{color:var(--blue);font-weight:650}
+.dueRow+.dueRow,.loanRow+.loanRow{border-top:1px solid var(--line)}
+.loanRow{display:flex;align-items:center;gap:10px}
+.loanRow .secondary{padding:7px 12px;flex:none;font-size:.91rem}
+#loans .block{flex:1}
+#view[data-page=exchange]>details{margin:5px 0 12px}
+#view[data-page=exchange]>details>summary{text-align:center}
+#view[data-page=exchange]>.plain{background:var(--soft);border-radius:13px}
+.menuGroups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.menuGroups h2{font-size:1rem;margin-bottom:6px}
+.menuGroups .block{min-height:59px;font-size:.95rem;padding-block:8px}
+.menuGroups .badge,.newsRow .badge{width:36px;height:36px;border-radius:12px}
+.menuGroups [data-do=reset]{color:var(--red)}
+.menuNote{margin:12px 4px}
+.newsRow{display:flex;align-items:start;gap:14px;padding-block:13px}
+.newsRow+.newsRow{border-top:1px solid var(--line)}
+@media(min-width:946px){
+ aside{overflow:auto;gap:32px}
+ .shell{grid-template-columns:clamp(190px,16vw,240px) minmax(0,1fr)}
+ #tools .primary{min-height:46px}
+ .hero .figure{font-size:clamp(1.55rem,2.7vw,2.7rem)}
+}
+@media(max-width:1000px){
+ .shortcut{font-size:.9rem;gap:5px}
+ .overview{gap:13px}
+ .hero{padding-inline:19px}
+}
+@media(max-width:945px){
+ nav .on{background:var(--soft);border-radius:14px}
+ nav button{min-height:55px}
+ main{padding-top:calc(16px + env(safe-area-inset-top))}
+}
+@media(max-width:780px){
+ .overview,.overview:not(:has(.dues)){display:flex;flex-direction:column;align-items:stretch}
+ .overview .allocation{order:1}
+ .overview .activities{margin:0}
+ .overview .hero{align-self:auto}
+ .hero .plot{height:65px;min-height:55px}
+ .hero .daily{margin-top:8px;padding-top:7px}
+ .hero{padding:16px 18px 13px}
+ .periods button{padding-inline:6px;font-size:.85rem}
+ .hero .figure{font-size:clamp(1.42rem,7.3vw,2.1rem)}
+ .shortcuts{gap:0;border:1px solid var(--line);background:#fff;border-radius:18px;padding:10px 3px;box-shadow:var(--shadow)}
+ .shortcut{flex-direction:column;gap:5px;padding:2px;font-size:.81rem;border:0;box-shadow:none;background:transparent}
+ .welcome{display:flex;flex-direction:column;margin:0 auto;max-width:500px}
+ .artBoard{height:clamp(148px,23dvh,214px)}
+ .artBoard span{display:none}
+ .walletArt{height:100%;position:absolute;width:100%}
+ .welcomeText{padding:22px 24px;width:100%}
+ .welcomeText p{margin:5px 0 16px;font-size:.9rem}
+ .welcomeLinks{margin-top:17px}
+ .menuGroups{grid-template-columns:minmax(0,1fr);gap:12px}
+ .menuGroups .panel{padding-block:13px 6px}
+ .menuGroups .block{min-height:52px;padding-block:6px}
+ .item{grid-template-columns:40px minmax(0,1fr) minmax(0,41%)}
+ .cards .panel{padding-block:10px}
+ .cards{gap:6px}
+ .loanRow{gap:6px}
+}
+@media(max-width:375px){
+ #tools{gap:2px}
+ #tools .icon,#tools .primary{width:44px}
+ .shortcut{font-size:.75rem}
+ .shortcut .badge{width:36px;height:36px}
+ .welcomeText{padding:17px}
+ .welcomeText h2{font-size:1.17rem}
+ .dueRow,.loanRow .block{font-size:.83rem}
+ .dueRow{gap:4px}
+ .hero .tag{font-size:.81rem}
+ .hero{padding-inline:13px}
+ .daily div+div{padding-right:10px}
+ .hero .daily b{font-size:.88rem}
+}
+@media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
+.fxRow{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.35fr) 16px;grid-template-areas:"badge name amount arrow" "badge qty rate arrow";gap:3px 12px}
+.fxRow .badge{grid-area:badge}
+.currencyName{grid-area:name}
+.fxRow .value{grid-area:amount}
+.fxRow .currencyRate{grid-area:rate;text-align:left}
+.fxRow>svg{grid-area:arrow}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#f0f3f9;padding:4px;border-radius:14px;gap:2px}
+.chips .chip{padding:5px 2px;font-size:.88rem}
+.chip.on{background:#fff;box-shadow:0 2px 6px #19336314}
+#reportPeriods{margin-top:0}
+.fieldPair,.metricPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:.89rem}
+.fieldPair label{min-width:0}
+#historyOptions{padding-bottom:6px}
+#historyOptions .fieldPair{margin-bottom:10px}
+#historyOptions input,#historyOptions select,.fieldPair input{padding-inline:9px}
+#historyOptions select{padding-left:34px}
+#historyView #query{margin:0}
+#resultCount{display:block;min-height:34px;padding-block:6px}
+.scopeLabel{color:var(--blue);font-size:.87rem;margin-bottom:12px}
+#reportBody .line{gap:4px 8px;line-height:2;font-size:.92rem}
+#reportBody .line b{font-size:.94rem}
+.periodCard{background:#f2f5fc;border-radius:16px;margin:12px 0 20px;padding:12px 14px}
+.periodCard .line{border-top:1px solid #dfe5f3;margin-top:12px;padding-top:10px}
+.metricPair{gap:0}
+.metric{display:block;text-align:right;padding:0 0 0 9px}
+.metric:disabled{opacity:1}
+.metric:disabled svg{visibility:hidden}
+.metric+.metric{border-inline-start:1px solid #d9e2f5;padding:0 12px 0 0}
+.metric span{display:flex;align-items:center;gap:3px;color:var(--muted)}
+.metric b{display:block;margin-top:3px;font-size:1.15rem;font-weight:800}
+.reportCategory{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:6px;text-align:right;padding:11px 0;font-size:.93rem}
+.reportCategory svg{color:#8596b2}
+.meter{grid-column:1/-1;height:6px;background:#edf0fa;border-radius:10px;overflow:hidden}
+.meter span{display:block;height:100%;background:#526fe1;border-radius:10px}
+.reportSection{border-top:1px solid var(--line);margin-top:13px;padding-top:5px}
+.reportSection h3{margin:10px 0 6px}
+@media(max-width:480px){
+ .fxRow{grid-template-columns:38px minmax(0,1fr) minmax(0,1.15fr) 14px;gap:4px 7px;grid-template-areas:"badge name amount arrow" "badge qty amount arrow" "rate rate rate rate"}
+ .fxRow .currencyRate{font-size:.8rem;text-align:right;margin-top:3px}
+ .fxRow .value{font-size:.94rem}
+}
+@media(max-width:375px){
+ .chips .chip{font-size:.78rem}
+ .metric b{font-size:.98rem}
+ .periodCard{padding-inline:10px}
+}
+.workspace>div>.panel+.panel{margin-top:16px}
+.workspace>div>.loanStrip{margin-bottom:0}
+@media(min-width:1040px){
+ .workspace{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start;gap:18px}
+ .workspace .activities{margin:0}
+ .workspace .item{grid-template-columns:42px minmax(0,1fr) minmax(0,40%);gap:10px}
+ .workspace .item .acc,.workspace .item>svg{display:none}
+ .workspace .mobileAccount{display:inline}
+}
+@media(max-width:730px){
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .cards>.panel:first-child{grid-column:span 2}
+ .cards>.panel:not(:first-child){display:block;padding:12px}
+ .cards>.panel:not(:first-child) .badge{height:30px;width:30px;border-radius:10px}
+ .cards>.panel:not(:first-child) h3{font-size:.87rem}
+ .cards>.panel:not(:first-child) .balance{font-size:1.04rem;margin-top:8px}
+ .cards>.panel:not(:first-child) small{display:inline;margin-right:5px;font-size:.73rem}
+}
+@media(max-width:360px){
+ .cards .right{gap:5px}
+ .cards>.panel:not(:first-child) h3{font-size:.76rem}
+ .cards>.panel:not(:first-child) .balance{font-size:.92rem}
+}

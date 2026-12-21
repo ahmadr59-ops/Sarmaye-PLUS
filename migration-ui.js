@@ -70,13 +70,6 @@ function migrationBar(){
  '<small>تغییرات ذخیره نمی‌شوند</small></div><div>'+keepButton()+link('migrationReport','گزارش انتقال','plain')+
  link('leaveMigration','بازگشت به دفتر قبلی','secondary')+'</div></div>';
 }
-function migrationMenu(){
- return panel('دفتر مستقل',link('migrationReport','گزارش انتقال','block full')+
- link('list:home','تاریخچه و جست‌وجو','block full')+link('report','گزارش مالی','block full')+
- link('undoList','سوابق برگشت','block full')+
- link('leaveMigration','بازگشت به دفتر قبلی','secondary full mt')+
- '<p class="rt mt">بدون ذخیره، پیش‌نمایش با خروج یا رفتن به پس‌زمینه پاک می‌شود.</p>');
-}
 function migrationOrigin(id){
  const refs=sourceIds(id);
  if(!refs||hidden)return '';
@@ -110,10 +103,6 @@ function savedLinks(){
 function plusBar(){
  return '<div class="migrationBar"><div><strong>'+plusLabel(record.transfer.sample)+'</strong><small>رمزدار · روی این مرورگر</small></div>'+
  link('backups','پشتیبان و بازیابی','secondary')+'</div>';
-}
-function plusMenu(){
- return panel('Sarmaye PLUS',[['plusReport','گزارش انتقال'],['list:home','تاریخچه و جست‌وجو'],['report','گزارش مالی'],['undoList','سوابق برگشت'],['offline','نصب و کار آفلاین'],['security','قفل و ورود سریع'],['leavePlus','بازگشت به دفتر قبلی']].map(([a,t])=>link(a,t,'block full')).join('')+
- '<p class="rt mt">با بازگشت، این دفتر حفظ می‌شود. از «بیشتر» دوباره آن را باز کنید. برای بازیابی پس از پاک شدن داده‌های مرورگر، فایل پشتیبان را جداگانه ذخیره کنید.</p>');
 }
 function plusReport(){
  const t=record.transfer;
