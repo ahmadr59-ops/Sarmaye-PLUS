@@ -18,7 +18,7 @@ modal.addEventListener('close',()=>{
 function cover(){
  shell.hidden=true;
  leaveMigration(false);
- studioLocked=true;pending?.abort();pending=null;vault?.drop();
+ studioLocked=true;SmsBox.clear();pending?.abort();pending=null;vault?.drop();
  gate.hidden=false;
  if(modal.open)modal.close();
  modal.replaceChildren();releaseFile();

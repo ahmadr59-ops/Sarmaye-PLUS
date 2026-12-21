@@ -97,6 +97,7 @@ const Protection=(()=>{
    if(JSON.stringify(await importFile(pw,text))!==JSON.stringify(d))throw Error();
    return text;
  }
- return {create,pack,unlock,enroll,change,importFile,exportFile,envelope};
+ return {create,pack,sealInbox:(s,k,data)=>seal(s.key,data,'plus-inbox-v1/'+k),
+   openInbox:(s,k,box)=>open(s.key,box,'plus-inbox-v1/'+k),unlock,enroll,change,importFile,exportFile,envelope};
 })();
 if(typeof module!=='undefined')module.exports=Protection;
