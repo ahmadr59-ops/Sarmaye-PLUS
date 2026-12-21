@@ -492,3 +492,8 @@ summary:focus-visible{outline-offset:0}
 .smsQueue small{font-size:.82em;color:inherit}
 #smsState{line-height:1.9}
 #messageForm textarea{display:block;width:100%;min-height:5em;resize:vertical}
+
+/* Cover both the app and the modal top layer without discarding drafts. */
+html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibility:hidden!important}
+#gate label.lockDelay,.lockDelay{margin-block:12px 8px}
+.delayHint,#gate .delayHint{text-align:start;font-size:.83rem;line-height:1.8;margin-block:6px 12px}

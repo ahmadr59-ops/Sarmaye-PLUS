@@ -6,6 +6,38 @@ const issueBox='<p id="accessIssue" class="neg" role="alert"></p>';
 const currentPass=()=>pwField('currentPass','رمز برنامه');
 const freshPass=title=>pwField('passOne',title,true)+pwField('passTwo','تکرار رمز',true);
 const bookLabel=()=>record?.transfer?plusLabel(record.transfer.sample):blank?'دفتر شخصی':'دفتر نمونه';
+// Only the chosen interval persists. The unlock session and its deadline stay in memory.
+const delayKey='plus.lockMinutes.1';
+const delays={'0':'فوری','1':'بعد از ۱ دقیقه','5':'بعد از ۵ دقیقه','15':'بعد از ۱۵ دقیقه'};
+function lockMinutes(){
+ try{
+  const value=localStorage.getItem(delayKey);
+  if(Object.hasOwn(delays,value))return Number(value);
+ }catch{}
+ return 0;
+}
+function delayField(){
+ return '<label class="lockDelay">قفل پس از رفتن به برنامهٔ دیگر<select id="lockDelay">'+
+  Object.entries(delays).map(([key,title])=>'<option value="'+key+'" '+(Number(key)===lockMinutes()?'selected':'')+'>'+title+'</option>').join('')+
+  '</select></label><p class="rt delayHint" id="delayHint" hidden>تا پایان این زمان، هرکس به گوشیِ باز دسترسی داشته باشد می‌تواند بدون رمز به دفتر برگردد.</p>';
+}
+function delayHint(){
+ $('#delayHint').hidden=$('#lockDelay').value==='0';
+}
+function rememberDelay(value){
+ if(!Object.hasOwn(delays,value))return false;
+ try{localStorage.setItem(delayKey,value);return true}catch{return false}
+}
+let away=null;
+function clearAway(){
+ if(away)clearTimeout(away.timer);
+ away=null;
+}
+function expired(state){
+ // Background timers can be suspended. Re-check both clocks before revealing the UI.
+ const elapsed=Date.now()-state.wall,active=performance.now()-state.mono;
+ return !(elapsed>=0&&active>=0&&Math.max(elapsed,active)<Math.min(state.limit,lockMinutes()*60000));
+}
 let device;
 let pending,returnAuto=false,downloadUrl;
 function releaseFile(){
@@ -16,6 +48,7 @@ modal.addEventListener('close',()=>{
  if(!modal.open){modal.replaceChildren();releaseFile()}
 });
 function cover(){
+ clearAway();
  shell.hidden=true;
  leaveMigration(false);
  studioLocked=true;SmsBox.clear();pending?.abort();pending=null;vault?.drop();
@@ -39,9 +72,11 @@ function launch(){
 }
 function lockScreen(auto=false){
  cover();returnAuto=auto;
- gate.innerHTML='<form class="panel" id="login"><div class="lockSymbol">'+I('hidden',28)+'</div><h1>سرمایه قفل است</h1><p class="rt">ورود به هر سه بخش آزمایشی</p>'+
- pwField('loginPass','رمز برنامه')+issueBox+'<button class="primary full">ورود با رمز</button>'+
+ gate.innerHTML='<form class="panel" id="login"><div class="lockSymbol">'+I('hidden',28)+'</div><h1>سرمایه قفل است</h1>'+
+ pwField('loginPass','رمز برنامه')+delayField()+issueBox+'<button class="primary full">ورود با رمز</button>'+
  (vault.paired()?actionBtn('deviceLogin','ورود با کلید دستگاه'):'')+actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
+ delayHint();
+ $('#lockDelay').onchange=delayHint;
  $('#lockInstall').onclick=()=>PlusOffline.panel();
  $('#login').onsubmit=e=>{e.preventDefault();const pw=$('#loginPass').value;$('#loginPass').value='';enterApp(pw)};
  if($('#deviceLogin'))$('#deviceLogin').onclick=()=>enterApp(null);
@@ -57,6 +92,8 @@ function attemptAuto(){
 async function enterApp(pw){
  if(pw===null&&pending)return;
  if(pending&&pw!==null)try{localStorage.removeItem(autoKey)}catch{}
+ const choice=$('#lockDelay').value;
+ $('#lockDelay').disabled=true;
  pending?.abort();const ctrl=pending=new AbortController();
  returnAuto=false;
  if($('#deviceLogin'))$('#deviceLogin').disabled=true;
@@ -66,10 +103,13 @@ async function enterApp(pw){
    if(pending!==ctrl)return;
    pending=null;
    if(document.hidden)return lockScreen(false);
+   const saved=Number(choice)===lockMinutes()||rememberDelay(choice);
    launch();
+   if(!saved)toast('ذخیرهٔ زمان قفل ممکن نشد. تنظیم قبلی باقی ماند.');
  }catch{
    if(pending!==ctrl)return;
    pending=null;
+   $('#lockDelay').disabled=false;
    if(pw===null){
      try{localStorage.removeItem(autoKey)}catch{}
      $('#accessIssue').textContent='ورود تأیید نشد. دوباره کلید دستگاه را امتحان کنید یا با رمز وارد شوید. درخواست خودکار خاموش است.';
@@ -77,24 +117,47 @@ async function enterApp(pw){
    if($('#deviceLogin'))$('#deviceLogin').disabled=false;
  }
 }
-function background(){
- if(migrationSession)leaveMigration(!vault?.secured());
+function background(leaving=false){
+ document.documentElement.classList.add('plusAway');
+ for(const field of document.querySelectorAll('input[type=password]'))field.value='';
+ if(migrationSession)leaveMigration(true);
  if(!vault?.secured()){
    if($('#accessForm')&&!$('#fileInput')){modal.close();modal.replaceChildren();releaseFile()}
-   for(const input of modal.querySelectorAll('input[type=password]'))input.value='';
    if(downloadUrl){modal.close();modal.replaceChildren();releaseFile()}
    return;
  }
- if(!studioLocked)lockScreen(true);
- else if(pending){
-   try{localStorage.removeItem(autoKey)}catch{}
-   lockScreen(false);
+ if(studioLocked){
+   if(pending){
+    try{localStorage.removeItem(autoKey)}catch{}
+    lockScreen(false);
+   }
+   if($('#lockDelay')){$('#lockDelay').value=String(lockMinutes());delayHint()}
+   return;
  }
+ const limit=lockMinutes()*60000;
+ if(leaving||!limit||away&&expired(away))return lockScreen(true);
+ if(away)return;
+ const state=away={wall:Date.now(),mono:performance.now(),limit};
+ state.timer=setTimeout(()=>{if(away===state)lockScreen(true)},limit);
 }
-document.addEventListener('visibilitychange',()=>document.hidden?background():attemptAuto());
-window.addEventListener('pagehide',background);
-window.addEventListener('pageshow',()=>{if(!document.hidden)attemptAuto()});
+function foreground(){
+ if(document.hidden)return;
+ const returning=!!away;
+ if(away&&expired(away))lockScreen(true);
+ clearAway();
+ document.documentElement.classList.remove('plusAway');
+ if(studioLocked)attemptAuto();
+ else if(returning)SmsBox.pull();
+}
+document.addEventListener('visibilitychange',()=>document.hidden?background():foreground());
+window.addEventListener('pagehide',()=>background(true));
+window.addEventListener('pageshow',foreground);
 window.addEventListener('storage',e=>{
+ if(e.key===delayKey){
+   if(away&&expired(away))lockScreen(true);
+   if($('#lockDelay')&&!pending){$('#lockDelay').value=String(lockMinutes());delayHint()}
+   return;
+ }
  if(e.key===vault?.vaultKey||e.key===null){
    cover();location.reload();return;
  }
@@ -134,10 +197,19 @@ function securityPage(){
  }
  const paired=vault.paired();
  show('قفل و ورود سریع','<div class="preview">'+row('قفل هر سه بخش','فعال')+row('کلید دستگاه',paired?'فعال':'تنظیم نشده')+'</div>'+
+ delayField()+'<p class="rt">بستن کامل یا بارگذاری مجدد برنامه همیشه به ورود نیاز دارد.</p>'+
  actionBtn('now','قفل کردن','primary')+
  (paired?'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار ورود هنگام باز کردن</label><p class="rt">ممکن است آیفون تأیید «Use Passkey» بخواهد. با لغو یا خطا، درخواست خودکار خاموش می‌شود.</p>'+actionBtn('removeKey','قطع ورود با کلید دستگاه','danger'):
  actionBtn('register','تنظیم ورود با Face ID یا اثر انگشت')+'<p class="rt mt">برای ورود سریع، دستگاه باید از کلید عبور با قابلیت PRF پشتیبانی کند. ورود با رمز همیشه در دسترس است.</p>')+
  actionBtn('rekey','تغییر رمز برنامه'));
+ delayHint();
+ $('#lockDelay').onchange=e=>{
+   if(!rememberDelay(e.target.value)){
+    e.target.value=String(lockMinutes());
+    toast('ذخیرهٔ زمان قفل ممکن نشد.');
+   }else toast('زمان قفل ذخیره شد.');
+   delayHint();
+ };
  $('#now').onclick=()=>lockScreen(false);
  $('#rekey').onclick=()=>accessForm('تغییر رمز برنامه',currentPass()+freshPass('رمز جدید · حداقل ۱۰ نویسه'),'ذخیرهٔ رمز',async({pw,old,active,signal})=>{
    await vault.change('password',old,pw,signal);if(active()){securityPage();toast('رمز تغییر کرد.')}

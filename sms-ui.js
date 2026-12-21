@@ -211,5 +211,5 @@ const SmsBox=(()=>{
    });
   };
  }
- return {clear,renderBox,start,learned};
+ return {clear,renderBox,start,learned,pull};
 })();
