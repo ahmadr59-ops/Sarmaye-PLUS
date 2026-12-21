@@ -92,7 +92,7 @@ function report(){
     (v.opening?row('ماندهٔ مبنا',signed(v.opening)):'')+row('تغییر خالص بدون ماندهٔ مبنا',signed(Book.cashAdd(v.net,-v.opening)))+'</div>'+
     (categories.size?'<details><summary>تفکیک هزینه‌ها</summary>'+[...categories].sort((a,b)=>b[1]-a[1]).map(([k,n])=>row(esc(k),money(n))).join('')+'</details>':'')+
     '<h3 class="mt">وضعیت فعلی دفتر</h3>'+row('دارایی ناخالص',money(t.gross))+(t.prepaid?row('مطالبات ارزی',money(t.prepaid)):'')+
-    (t.unpaid?row('بدهی ارزی',money(t.unpaid)):'')+row('ودیعه',money(t.deposits))+(t.partners?row('بدهی به شریک',money(t.partners)):'')+
+    (t.unpaid?row('بدهی ارزی',money(t.unpaid)):'')+row('ودیعه',money(t.deposits))+(t.receivables?row('طلب از شریک',money(t.receivables)):'')+(t.partners?row('بدهی به شریک',money(t.partners)):'')+
     row('ماندهٔ اصل وام‌های مشخص',money(t.principal))+row(t.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی',money(t.net))+priceNote()+
     (t.unknown?'<p class="rt attention">ماندهٔ نامشخص وام در بدهی لحاظ نشده است.</p>':'')+
     '<details><summary>روش محاسبه</summary><p class="rt">ودیعه و اصل وام درآمد نیستند. هزینه فقط شامل سود مشخص اقساط است. سود فروش ارز جدا از درآمد است. ارزش‌گذاری در تغییر خالص اثر دارد.</p></details>';
@@ -109,12 +109,16 @@ function report(){
 }
 function extraForm(k,id){
  const s=all.state,investment=k==='investMark',partner=k==='payPartner',fxOp=k.startsWith('fx'),swap=k==='fxSwap',start=k==='fxStart';
- if(partner&&!Object.keys(accounts).length)return needs('newAccount','ابتدا حساب پرداخت را اضافه کنید.');
+ if(partner&&!Object.keys(accounts).length)return needs('newAccount','ابتدا حساب تسویه را اضافه کنید.');
  const locs=Object.keys(s.locations).length>0;
- const title=types[k];
+ const incoming=partner&&s.owners[id]?.collector==='partner';
+ const title=incoming?'دریافت از شریک':types[k];
  let fields='';
  if(investment)fields=row('ارزش قبلی',money(s.cash[id]))+number('amount','ارزش جدید به تومان');
- if(partner)fields=row('بدهی به شریک',money(s.partnerDue[id]))+number('amount','مبلغ تسویه به تومان',fa(s.partnerDue[id]))+select('account','پرداخت از',accounts);
+ if(partner){
+  const balance=Math.abs(s.partnerDue[id]);
+  fields=row(incoming?'طلب از شریک':'بدهی به شریک',money(balance))+number('amount','مبلغ تسویه به تومان',fa(balance))+select('account',incoming?'واریز به':'پرداخت از',accounts);
+ }
  if(fxOp)fields=select('currency','نوع ارز',names,id||'USD')+(locs?select('loc','محل',locationNames()):'')+
   number('quantity','مقدار ارز','',true)+(start?number('amount','بهای کل به تومان'):'')+
   (swap?select('dest','ارز دریافتی',names,id==='EUR'?'USD':'EUR')+number('received','مقدار دریافتی','',true)+(locs?select('destLoc','محل دریافت',locationNames()):''):'');
@@ -124,7 +128,7 @@ function extraForm(k,id){
  async function run(commit){
   try{
    const v=Object.fromEntries(new FormData(f)),e={kind:k,id:eid,at:atNow()};
-   if(partner)Object.assign(e,{account:v.account,property:id,amount:parse(v.amount)});
+   if(partner)Object.assign(e,{account:v.account,property:id,amount:parse(v.amount),...(incoming?{direction:'in'}:{})});
    if(investment)Object.assign(e,{account:id,amount:parse(v.amount)});
    if(fxOp){
     const quantity=parse(v.quantity,true);
@@ -160,10 +164,10 @@ function handleCheque(action,id){
    const status=ch.status==='held'?'returned':ch.status==='pending'?'bounced':'pending';
    return confirm('تغییر وضعیت چک',chequeStatus[status]+' · بدون اثر بانکی',()=>save([...record.events,{kind:'chequeState',cheque:id,id:crypto.randomUUID(),at:atNow(),amount:ch.amount,property:p,status}]));
  }
- const clear=action==='clearCheque';
- if(clear&&!Object.keys(accounts).length)return needs('newAccount','برای وصول چک یک حساب انتخاب کنید.');
+ const clear=action==='clearCheque',byPartner=all.state.owners[p]?.collector==='partner';
+ if(clear&&!byPartner&&!Object.keys(accounts).length)return needs('newAccount','برای وصول چک یک حساب انتخاب کنید.');
  show(clear?'وصول و ثبت اجاره':'ثبت چک','<form id="cheque">'+(clear?
-  row('مبلغ چک',money(ch.amount))+select('account','حساب دریافت',accounts)+dueChoices(l,Book.period(l).index,'سررسید اجاره')+dateInput('when','تاریخ وصول'):
+  row('مبلغ چک',money(ch.amount))+(byPartner?'<p>وصول توسط شریک · سهم شما به طلب اضافه می‌شود.</p>':select('account','حساب دریافت',accounts))+dueChoices(l,Book.period(l).index,'سررسید اجاره')+dateInput('when','تاریخ وصول'):
   select('purpose','نوع چک',{rent:'اجاره',guarantee:'ضمانت'})+number('amount','مبلغ به تومان')+dateInput('due','تاریخ چک')+'<label>شماره چک<input name="note" maxlength="72"></label>')+
   '<p class="rt">'+(clear?'فقط اگر این اجاره قبلاً ثبت نشده است، وصول را ثبت کنید.':'ثبت چک به‌تنهایی دریافت وجه نیست.')+'</p><p id="problem" role="alert"></p><button class="primary full mt">ثبت</button></form>');
  const f=$('#cheque');
@@ -172,35 +176,40 @@ function handleCheque(action,id){
   try{
    const v=Object.fromEntries(new FormData(f)),at=atNow();
    const event={id:crypto.randomUUID(),property:p,at,lease:l.id,...(clear?
-    {kind:'rent',account:v.account,cheque:id,dueIndex:Number(v.dueIndex),amount:ch.amount,effective:dated(v.when,at)}:
+    {kind:'rent',...(byPartner?{external:true}:{account:v.account}),cheque:id,dueIndex:Number(v.dueIndex),amount:ch.amount,effective:dated(v.when,at)}:
     {kind:'cheque',purpose:v.purpose,note:v.note.trim(),status:v.purpose==='rent'?'pending':'held',due:parseDay(v.due),amount:parse(v.amount)})};
    await save([...record.events,event]);render();propertyDetails(p);
   }catch(e){if($('#problem'))$('#problem').textContent=e.message}
  };
 }
-function budgetView(){
- const now=Book.localDay(),month=now.y*12+now.m-1,used=new Map(),planned=new Map();
+function budgetLabel(m){return fa(Math.floor(m/12)).replace(/٬/g,'')+'/'+fa(m%12+1)}
+function budgetView(selected){
+ const now=Book.localDay(),current=now.y*12+now.m-1,month=selected??current,used=new Map(),planned=new Map(),months=new Set([current]);
+
  for(const r of all.rows){
-  if(r.kind==='budget'&&r.month===month)planned.set(r.category,r.amount);
+  if(r.kind==='budget'){months.add(r.month);if(r.month===month)planned.set(r.category,r.amount)}
   if(!r.diff.expense)continue;
   const d=Book.localDay(r.at);
-  if(d.y!==now.y||d.m!==now.m)continue;
+  if(d.y*12+d.m-1!==month)continue;
   const key=expenseCategory(r);
   used.set(key,Book.cashAdd(used.get(key)||0,r.diff.expense));
  }
  const categories=[...new Set([...planned.keys(),...used.keys()])];
- show('بودجهٔ این ماه','<p class="rt">مبالغ به تومان · '+fd(Date.now(),{year:'numeric',month:'long'})+'</p>'+
+ show('بودجهٔ ماهانه','<p class="rt">مبالغ به تومان</p>'+
+ (months.size>1?select('budgetMonth','ماه',Object.fromEntries([...months].map(m=>[m,budgetLabel(m)+(m===current?' · این ماه':'')])),String(month)):row('ماه',budgetLabel(month)))+
  categories.map(c=>'<div class="preview">'+row(esc(c),money(used.get(c)||0)+' هزینه')+
  (planned.has(c)?row('ماندهٔ بودجه',signed(Book.cashAdd(planned.get(c),-(used.get(c)||0)))):'')+'</div>').join('')+
  '<form id="budget"><label>دسته<input required name="category" list="budgetCats" maxlength="40"></label><datalist id="budgetCats">'+categories.map(c=>'<option>'+esc(c)+'</option>').join('')+
  '</datalist>'+number('amount','سقف ماهانهٔ جدید')+'<p class="neg" id="problem"></p><button class="primary full mt">ذخیرهٔ بودجه</button></form>');
+ const picker=$('dialog [name=budgetMonth]');
+ if(picker)picker.onchange=()=>budgetView(Number(picker.value));
  const f=$('#budget');
  f.onsubmit=async ev=>{
   ev.preventDefault();
   try{
    const category=f.elements.category.value.trim(),amount=parse(f.elements.amount.value);
    await save([...record.events,{id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category,amount}]);
-   render();budgetView();
+   render();budgetView(month);
   }catch(e){if($('#problem'))$('#problem').textContent=e.message}
  };
 }

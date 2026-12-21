@@ -226,7 +226,7 @@ function restoreDetails(existing,incoming,target){
  const fields={account:'حساب',to:'مقصد',amount:'مبلغ',currency:'ارز',kind:'نوع',at:'تاریخ',name:'نام',note:'یادداشت',type:'نوع ملک',quantity:'مقدار',fee:'کارمزد',lease:'قرارداد',loan:'وام',property:'ملک',start:'سررسید',deposit:'ودیعه',target:'ثبت مرتبط',tenant:'مستأجر',receipt:'رسید',term:'مدت',part:'سهم اصل',principal:'ماندهٔ اصل'};
  function line(e,s){
    const title=e.kind==='reverse'?'برگشت ثبت':e.kind==='smsLink'?'تطبیق پیامک':types[e.kind];
-   const amount=e.amount==null?'':e.kind==='custody'?' · '+fa(e.amount)+' محل':e.kind==='relocate'?' · '+money(e.amount/100)+' '+esc(names[e.currency]):(fx.includes(e.kind)?' · نرخ ':' · ')+money(e.amount)+' تومان';
+   const amount=e.amount==null?'':e.kind==='custody'?' · '+fa(e.amount)+' محل':['relocate','fxCount'].includes(e.kind)?' · '+money(e.amount/100)+' '+esc(names[e.currency]):(fx.includes(e.kind)?' · نرخ ':' · ')+money(e.amount)+' تومان';
    const detail=hidden?'':[s.accounts[e.account],s.places[e.property],s.loans[e.loan]?.name,e.name,names[e.currency],e.note].filter(Boolean).map(esc).join(' · ');
    return '<div>'+esc(title)+' · '+fd(e.at,{dateStyle:'short'})+amount+'</div>'+(detail?'<small>'+detail+'</small>':'');
  }
@@ -236,10 +236,10 @@ function restoreDetails(existing,incoming,target){
  (r.before?(r.after?'فعلی':'')+line(r.before,all.state):'')+(r.after?(r.before?'انتخابی':'')+line(r.after,target.state):'')+'</div>').join('')+'</details>';
 }
 function restoreBalances(before,after){
- const fields={cash:'موجودی حساب‌ها',foreign:'ارزش ارزها',property:'ارزش املاک',deposits:'ودیعه‌های قابل استرداد',principal:'اصل وام‌ها',partners:'بدهی به شرکا',prepaid:'مطالبات صرافی',unpaid:'بدهی صرافی'};
+ const fields={cash:'موجودی حساب‌ها',foreign:'ارزش ارزها',property:'ارزش املاک',deposits:'ودیعه‌های قابل استرداد',principal:'اصل وام‌ها',partners:'بدهی به شرکا',receivables:'طلب از شرکا',prepaid:'مطالبات صرافی',unpaid:'بدهی صرافی'};
  const changes=Object.keys(fields).filter(k=>before[k]!==after[k]);
  if(!changes.length)return '';
- const lines=changes.map(k=>row(fields[k],signed(after[k]-before[k]))).join('');
+ const lines=changes.map(k=>row(fields[k],signed(Book.cashAdd(after[k]??0,-(before[k]??0))))).join('');
  const title=before.net===after.net?'خالص دارایی ثابت می‌ماند، اما مانده‌ها تغییر می‌کنند.':'تغییر مانده‌ها پس از بازیابی';
  return '<details class="restoreDetails"'+(before.net===after.net?' open':'')+'><summary>'+title+'</summary><div class="preview"><small>افزایش یا کاهش نسبت به دفتر فعلی، به تومان</small>'+lines+'</div></details>';
 }

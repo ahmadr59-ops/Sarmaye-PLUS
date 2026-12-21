@@ -24,16 +24,17 @@ function migrationSummary(data,live=false){
  row('ردیف بانکی تطبیق‌یافته',fa(plan.covered)+' از '+fa(counts.tx))+
  row('ثبت‌های دفتر مستقل',fa(plan.events.length))+
  row('خالص دارایی در لحظهٔ انتقال',money(plan.net)+' تومان')+
- (shared?row('ملک شراکتی',fa(shared)+' · سهم شریک از اجاره در بدهی‌هاست'):'')+
- (payouts.length?'<details><summary>تسویه با برداشت بانکی · '+fa(payouts.length)+'</summary>'+payouts.map(e=>
+ (shared?row('ملک شراکتی',fa(shared)+' · طلب و بدهی شریک جدا محاسبه شده‌اند'):'')+
+ (payouts.length?'<details><summary>تسویه با بانک · '+fa(payouts.filter(e=>!e.split||e.split.index===1).length)+'</summary>'+payouts.map(e=>
    '<div class="preview">'+row(fd(e.at,{dateStyle:'short'}),money(e.amount)+' تومان')+
-   row('شناسهٔ برداشت',hidden?'••••':esc(plan.origins.get(e.id)[0]))+
-   row('شناسهٔ املاک',hidden?'••••':esc(e.id.slice(8)))+'</div>').join('')+'</details>':'')+
+   row(e.direction==='in'?'شناسهٔ واریز':'شناسهٔ برداشت',hidden?'••••':esc(plan.origins.get(e.id)[0]))+
+   row('شناسهٔ املاک',hidden?'••••':esc(e.split?.id??e.id.slice(8)))+'</div>').join('')+'</details>':'')+
  (locations?row('محل‌های نگهداری ارز',fa(locations.length)+' محل · '+fa(n('relocate'))+' جابه‌جایی'):'')+
  (variable?row('برنامهٔ اقساط متغیر',fa(variable)+' وام'):'')+
  '<details><summary>جزئیات انتقال و مانده‌ها</summary>'+
  row('حساب‌های مستقل',fa(n('newAccount')))+row('انتقال بین حساب‌ها',fa(n('transfer')))+
  row('وام‌ها',fa(n('loan')))+row('پرداخت قسط',fa(n('payment')))+row('معامله‌های ارزی',fa(n('buy')+n('sell')+n('order')))+
+ (n('budget')?row('سقف‌های بودجهٔ ماهانه',fa(n('budget'))):'')+(n('fxCount')?row('شمارش‌های قبلی ارز',fa(n('fxCount'))):'')+
  row('املاک',fa(n('newPlace')))+row('قراردادها',fa(n('lease')))+row('تمدیدها',fa(n('renewal')))+row('قراردادهای پایان‌یافته',fa(n('closeLease')))+row('تسویهٔ شریک خارج از بانک',fa(n('payPartner')-payouts.length))+row('دریافت اجاره',fa(n('rent')))+
  '<p class="rt">دو طرف انتقال یک عملیات‌اند. پرداخت قسط می‌تواند شامل چند ردیف بانکی باشد. افتتاح حساب، قرارداد و نرخ ارز هم در شمار ثبت‌های دفتر می‌آیند.</p>'+
  '<h3 class="mt">'+(data.adjustments?'تطبیق با کپی موقت':'مانده‌های برابر در مبدأ و مقصد')+'</h3><p class="rt">مبالغ به تومان</p>'+detail+'</details>'+

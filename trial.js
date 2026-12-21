@@ -133,7 +133,7 @@ const Trial=(()=>{
        }
        const owner=s.owners[e.property];
        income=owner?Math.round(amount*owner.share/100):amount;
-       if(owner)s.partnerDue[e.property]+=amount-income;
+       if(owner)s.partnerDue[e.property]=B.cashAdd(s.partnerDue[e.property],owner.collector==='partner'?-income:amount-income);
      }else return normal(s,e);
      if(flow){
        check(Object.hasOwn(s.accounts,account)&&B.cashAdd(s.cash[account],flow)>=0,'ماندهٔ حساب برای پرداخت کافی نیست.');
@@ -214,12 +214,12 @@ const Trial=(()=>{
        links.set(t.home.id,t);continue;
      }
      check(!t.nature&&!t.depositPid&&!t.isRent,'ارتباط تراکنش با ملک روشن نیست.');
-     // Only ordinary withdrawals qualify. Never match an amount changed by a rounding proposal.
-     if(p.settlements?.length&&t.tp==='expense'&&accounts.get(t.accId).kind==='bank'&&
+     // Only ordinary bank entries qualify. Never match an amount changed by a rounding proposal.
+     if(p.settlements?.length&&positive(t.a)&&accounts.get(t.accId).kind==='bank'&&
         !rounded.has(t.id)&&!t.transferId&&!t.transferFeeFor&&!t.balanceCorrection&&!t.sarafi&&!t.fxReview&&!t.installmentId){
-       const key=when(t)+'/'+t.a;
+       const key=when(t)+'/'+t.tp;
        if(!candidates.has(key))candidates.set(key,[]);
-       candidates.get(key).push({id:t.id,account:accounts.get(t.accId).name,note:String(t.dsc||'').slice(0,72),category:t.category});
+       candidates.get(key).push({id:t.id,amount:t.a,account:accounts.get(t.accId).name,note:String(t.dsc||'').slice(0,72),category:t.category});
      }
      insert('b_'+t.id,when(t),t.tp,t.a,{account:'a_'+t.accId,...(t.category?{category:t.category}:{})});
    }
@@ -321,9 +321,9 @@ const Trial=(()=>{
    const propertyMap={res:'res',com:'com',office:'office',villa:'villa',store:'store',factory:'factory',garden:'garden',plot:'orchard',land:'parcel',farm:'farm',other:'other'};
    const partners=new Map(),held=new Map(),rent=new Map(),seen=new Set(),leaseByPlace=new Map(),shares=new Map();
    for(const [id,x] of props){
-     const same=o=>o?.myShare===x.myShare&&o.collector==='me'&&(x.myShare===100||o.partner?.trim()===x.partner?.trim());
+     const same=o=>o?.myShare===x.myShare&&o.collector===x.collector&&(x.myShare===100||o.partner?.trim()===x.partner?.trim());
      check((x.history==null||Array.isArray(x.history)&&x.history.every(h=>same(h.owner))),'تغییر سهم شریک به بررسی جداگانه نیاز دارد.');
-     check(Number.isFinite(x.myShare)&&x.myShare>0&&x.myShare<=100&&x.collector==='me'&&!x.excludeWealth&&x.mode!=='sold'&&Object.hasOwn(propertyMap,x.type)&&positive(x.value)&&dateOf(x.valueDate)<=end&&end-dateOf(x.valueDate)<=90*day,'سهم، نوع یا تاریخ ارزیابی ملک نیاز به بررسی دارد.');
+     check(Number.isFinite(x.myShare)&&x.myShare>0&&x.myShare<=100&&(x.collector==='me'||x.collector==='partner'&&x.myShare<100)&&!x.excludeWealth&&x.mode!=='sold'&&Object.hasOwn(propertyMap,x.type)&&positive(x.value)&&dateOf(x.valueDate)<=end&&end-dateOf(x.valueDate)<=90*day,'سهم، نوع یا تاریخ ارزیابی ملک نیاز به بررسی دارد.');
      const share=x.myShare,partial=share<100;
      if(x.purchase)check(positive(x.purchase.value)&&Number.isSafeInteger(x.purchase.fees??0)&&(x.purchase.fees??0)>=0&&dateOf(x.purchase.date)<=end,'مبلغ یا تاریخ خرید ملک معتبر نیست.');
      if(x.prices!=null){
@@ -335,14 +335,17 @@ const Trial=(()=>{
          dates.add(at);
        }
      }
+     const prices=(x.prices||[]).map(r=>({at:dateOf(r.date),value:r.value})).sort((a,b)=>a.at-b.at);
+     if(prices.length&&prices.at(-1).at<dateOf(x.valueDate))prices.push({at:dateOf(x.valueDate),value:x.value});
      if(partial)partners.set(id,0);
      insert('p_'+id,Math.min(first,dateOf(x.valueDate)),'newPlace',partial?Math.round(x.value*share/100):x.value,
-      {name:x.name,type:propertyMap[x.type],...(x.purchase?{purchase:{at:dateOf(x.purchase.date),value:x.purchase.value,fees:x.purchase.fees??0}}:{}),...(partial?{owner:{share,partner:x.partner?.trim(),total:x.value}}:{})});
+      {name:x.name,type:propertyMap[x.type],...(prices.length?{prices}:{}),...(x.purchase?{purchase:{at:dateOf(x.purchase.date),value:x.purchase.value,fees:x.purchase.fees??0}}:{}),...(partial?{owner:{share,partner:x.partner?.trim(),total:x.value,...(x.collector==='partner'?{collector:'partner'}:{})}}:{})});
      held.set(id,0);rent.set(id,0);
    }
    const cheques=index(p.cheques||[],'چک‌ها');
    function linked(c,x,kind){
-     if(external){
+     if(kind==='rent'&&x.ownership.collector==='partner')check(!x.bankId,'اجارهٔ نزد شریک نباید به بانک من متصل باشد.');
+     if(external||kind==='rent'&&x.ownership.collector==='partner'){
       check(!x.bankId,'رسید دارای پیوند بانکی به فایل سرمایه نیاز دارد.');
       insert('h_'+kind+'_'+x.id,dateOf(x.date),kind,x.amount,{external:true,property:'p_'+c.propertyId,...(kind==='rent'?{lease:'c_'+c.id,allocations:plans.get(c.id).splits.get(x.id),...(x.chequeId?{cheque:'ch_'+x.chequeId}:{})}:{})});
       return;
@@ -406,12 +409,12 @@ const Trial=(()=>{
        const prop=props.get(pid);
        const at=dateOf(x.date);
        last=Math.max(last,at);
-       check(positive(x.amount)&&at>=startAt&&x.ownership?.myShare===prop.myShare&&x.ownership.collector==='me'&&(!x.chequeId||cheques.get(x.chequeId)?.paymentId===x.id&&cheques.get(x.chequeId)?.status==='cleared'),'سهم یا دورهٔ پرداخت اجاره نیاز به بررسی دارد.');
+       check(positive(x.amount)&&at>=startAt&&x.ownership?.myShare===prop.myShare&&x.ownership.collector===prop.collector&&(!x.chequeId||cheques.get(x.chequeId)?.paymentId===x.id&&cheques.get(x.chequeId)?.status==='cleared'),'سهم یا دورهٔ پرداخت اجاره نیاز به بررسی دارد.');
        if(prop.myShare<100){
          check(x.ownership.partner?.trim()===prop.partner?.trim(),'شریک رسید با مالکیت ملک تطابق ندارد.');
-         const other=x.amount-Math.round(x.amount*prop.myShare/100);
-         partners.set(pid,B.cashAdd(partners.get(pid),other));
-         const key=JSON.stringify([prop.partner.trim(),x.date.y]);
+         const incoming=prop.collector==='partner',mine=Math.round(x.amount*prop.myShare/100),other=incoming?mine:x.amount-mine;
+         partners.set(pid,B.cashAdd(partners.get(pid),incoming?-other:other));
+         const key=JSON.stringify([prop.partner.trim(),x.date.y,incoming]);
          if(!shares.has(key))shares.set(key,new Map());
          const group=shares.get(key);
          if(!group.has(pid))group.set(pid,{rows:[],paid:0});
@@ -432,52 +435,74 @@ const Trial=(()=>{
    const orderedSettlements=[...settlements].sort((a,b)=>dateOf(a[1].date)-dateOf(b[1].date));
    for(const [id,x] of orderedSettlements){
      const at=dateOf(x.date);
-     check(!x.bankId&&x.dir==='out'&&positive(x.amount)&&Number.isSafeInteger(x.year)&&x.year<=x.date.y&&at<=end,'جهت، شناسهٔ بانکی یا زمان تسویهٔ شریک نیاز به بررسی دارد.');
-     const partner=x.partner.trim(),group=shares.get(JSON.stringify([partner,x.year]));
+     check(!x.bankId&&['in','out'].includes(x.dir)&&positive(x.amount)&&Number.isSafeInteger(x.year)&&x.year<=x.date.y&&at<=end,'جهت، شناسهٔ بانکی یا زمان تسویهٔ شریک نیاز به بررسی دارد.');
+     const incoming=x.dir==='in',partner=x.partner.trim(),group=shares.get(JSON.stringify([partner,x.year,incoming]));
      check(group,'اجارهٔ مربوط به این شریک و سال پیدا نشد.');
      const places=[];
      for(const [pid,g] of group){
        const due=g.rows.reduce((n,r)=>r.at<=at?B.cashAdd(n,r.other):n,0)-g.paid;
        if(due>0)places.push({pid,name:props.get(pid).name,due});
      }
-     check(places.reduce((n,r)=>B.cashAdd(n,r.due),0)>=x.amount,'پرداخت به شریک از بدهی همان سال تا تاریخ تسویه بیشتر است.');
-     const options=external?[]:(candidates.get(at+'/'+x.amount)||[]).filter(t=>!usedBank.has(t.id));
-     check(external||options.length,'برای تسویهٔ '+partner+' در '+[x.date.y,x.date.m+1,x.date.d].join('/')+' برداشت بانکی آزاد با همان مبلغ و تاریخ پیدا نشد. رسید را در مبدأ بررسی کنید.');
+     check(places.reduce((n,r)=>B.cashAdd(n,r.due),0)>=x.amount,'تسویه از ماندهٔ همان سال تا این تاریخ بیشتر است.');
+     const available=external?[]:(candidates.get(at+'/'+(incoming?'income':'expense'))||[]).filter(t=>!usedBank.has(t.id));
+     const options=available.filter(t=>t.amount===x.amount),smaller=available.filter(t=>t.amount<x.amount);
+     const partial=smaller.reduce((n,t)=>Math.min(x.amount,n+t.amount),0)>=x.amount?smaller:[];
+     check(external||options.length||partial.length,'برای تسویهٔ '+partner+' در '+[x.date.y,x.date.m+1,x.date.d].join('/')+' ردیف بانکی آزاد با جهت و مبلغ کافی پیدا نشد.');
      const choice=choices.get(id);
      if(!choice&&(!external||places.length>1)){
-       return {issues:[external?'ملک مربوط به تسویه یکتا نیست. سهم هر ملک را مشخص کنید.':'برداشت بانکی تسویه را با رسید تطبیق دهید.'],
-         pending:{id,at,year:x.year,partner,amount:x.amount,options,places}};
+       return {issues:[external?'ملک مربوط به تسویه یکتا نیست. سهم هر ملک را مشخص کنید.':'ردیف بانکی تسویه را با رسید تطبیق دهید.'],
+         pending:{id,at,year:x.year,partner,amount:x.amount,options,partial,incoming,places}};
      }
      const parts=choice?.parts??(places.length===1?[{pid:places[0].pid,amount:x.amount}]:[]);
      check(Array.isArray(parts)&&parts.length,'سهم ملک را مشخص کنید.');
      const seenPlaces=new Set(),partnerParts=[];let total=0;
      for(const part of parts){
        const place=places.find(t=>t.pid===part.pid);
-       check(place&&!seenPlaces.has(part.pid)&&positive(part.amount)&&part.amount<=place.due,'سهم ملک تکراری یا بیشتر از بدهی آن است.');
+       check(place&&!seenPlaces.has(part.pid)&&positive(part.amount)&&part.amount<=place.due,'سهم ملک تکراری یا بیشتر از ماندهٔ آن است.');
        seenPlaces.add(part.pid);total=B.cashAdd(total,part.amount);
        group.get(part.pid).paid+=part.amount;
-       partners.set(part.pid,B.cashAdd(partners.get(part.pid),-part.amount));
+       partners.set(part.pid,B.cashAdd(partners.get(part.pid),incoming?part.amount:-part.amount));
        partnerParts.push({property:'p_'+part.pid,amount:part.amount});
      }
      check(total===x.amount,'جمع سهم ملک‌ها با مبلغ تسویه برابر نیست.');
-     const eventId='partner_'+id;
-     const data={property:partnerParts[0].property,settlementYear:x.year,...(partnerParts.length>1?{partnerParts}:{})};
+     const legs=[];
      if(external){
-       check(!choice?.bank,'در فایل مستقل نمی‌توان برداشت بانکی ساخت.');
-       data.external=true;
+       check(!choice?.bank&&!choice?.banks,'در فایل مستقل نمی‌توان گردش بانکی ساخت.');
+       legs.push({amount:x.amount});
      }else{
-       check(options.some(t=>t.id===choice.bank),'برداشت بانکی قبلاً استفاده شده یا با تسویه تطبیق ندارد.');
-       usedBank.add(choice.bank);paidByBank.set(eventId,choice.bank);
-       data.account='a_'+tx.get(choice.bank).accId;
+       const ids=choice.banks??[choice.bank];
+       check(Array.isArray(ids)&&ids.length&&!(choice.banks&&choice.bank),'ردیف‌های تسویه را بررسی کنید.');
+       const eligible=new Map([...options,...partial].map(t=>[t.id,t]));
+       for(const key of ids){
+         check(eligible.has(key)&&!usedBank.has(key),'ردیف بانکی قبلاً استفاده شده یا با تسویه تطبیق ندارد.');
+         usedBank.add(key);legs.push(eligible.get(key));
+       }
+       check(legs.reduce((n,t)=>B.cashAdd(n,t.amount),0)===x.amount,'جمع ردیف‌های بانکی با مبلغ تسویه برابر نیست.');
      }
-     insert(eventId,at,'payPartner',x.amount,data);
+     // Allocate in the confirmed order. Never synthesize a bank transaction.
+     let cursor=0;
+     for(const [i,t] of legs.entries()){
+       const eventId=(i?'pl_'+(i+1)+'_':'partner_')+id,allocation=[];
+       let left=t.amount;
+       while(left){
+         const part=partnerParts[cursor],amount=Math.min(left,part.amount);
+         allocation.push({property:part.property,amount});left-=amount;part.amount-=amount;
+         if(!part.amount)cursor++;
+       }
+       const data={property:allocation[0].property,settlementYear:x.year,...(incoming?{direction:'in'}:{}),
+         ...(allocation.length>1?{partnerParts:allocation}:{}),
+         ...(legs.length>1?{split:{id,index:i+1,count:legs.length,total:x.amount}}:{})};
+       if(external)data.external=true;
+       else{paidByBank.set(eventId,t.id);data.account='a_'+tx.get(t.id).accId}
+       insert(eventId,at,'payPartner',t.amount,data);
+     }
      matched.push(external?'تسویهٔ شریک خارج از بانک':'تسویهٔ شریک از بانک');
    }
-   // The bank balance above already includes the debit. Replace its expense
+   // The bank balance above already includes the bank flow. Replace the ordinary
    // event, keeping one bank flow and exactly one link to the original row.
    if(usedBank.size){
      let n=0;
-     for(const e of events)if(e.kind!=='expense'||!usedBank.has(e.id.slice(2)))events[n++]=e;
+     for(const e of events)if(!['income','expense'].includes(e.kind)||!usedBank.has(e.id.slice(2)))events[n++]=e;
      check(events.length-n===usedBank.size,'تطبیق ردیف بانکی تسویه کامل نشد.');
      events.length=n;
    }
@@ -539,7 +564,7 @@ const Trial=(()=>{
      const value=x.myShare===100?x.value:Math.round(x.value*x.myShare/100);
      propValue+=value;deposit+=held.get(id);
      balance((partners.has(id)?'ارزش سهم من · ':'ارزش ')+x.name,value,st.value['p_'+id]);
-     if(partners.has(id))balance('بدهی به شریک · '+x.name,partners.get(id),st.partnerDue['p_'+id]);
+     if(partners.has(id))balance((x.collector==='partner'?'طلب از شریک · ':'بدهی به شریک · ')+x.name,Math.abs(partners.get(id)),(x.collector==='partner'?-1:1)*st.partnerDue['p_'+id]);
      balance('ودیعهٔ '+x.name,held.get(id),st.held['p_'+id]);
      balance('اجارهٔ '+x.name,rent.get(id),st.rent['p_'+id]);
    }

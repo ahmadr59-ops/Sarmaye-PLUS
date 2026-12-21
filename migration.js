@@ -30,7 +30,7 @@ const Migration=(()=>{
     if(t.nature==='operating'&&!t.loanId)delete t.nature;
     if(t.cat&&['income','expense'].includes(t.tp)){
       const name=s.cats?.[t.tp]?.find(c=>c.id===t.cat)?.n;
-      if(typeof name==='string')t.category=name.slice(0,40);
+      if(typeof name==='string')t.category=name.trim().slice(0,40);
     }
     regular.push(t);
    }
@@ -43,6 +43,44 @@ const Migration=(()=>{
   for(const t of regular)if(openings.has(t.accId))check(openings.get(t.accId).at<=when(t),'تراکنش پیش از افتتاح حساب دیده شد.');
   s.tx=regular;
   return {s,openings};
+ }
+ function addBudgets(s,asOf,add){
+  const plans=s.budgetMonths??{};
+  const dict=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  check(dict(plans),'جدول بودجه معتبر نیست.');
+  const categories=s.cats?.expense||[],names=new Map(),frequency=new Map();
+  for(const c of categories){
+   const key=String(c.id),name=short(c.n);
+   names.set(key,names.has(key)?null:name);
+   frequency.set(name,(frequency.get(name)||0)+1);
+  }
+  let n=0;
+  const end=T.dateOf(asOf);
+  for(const [period,plan] of Object.entries(plans)){
+   check(/^1[34]\d{2}_(?:[0-9]|1[01])$/.test(period)&&dict(plan),'ماه بودجه معتبر نیست.');
+   const [y,m]=period.split('_').map(Number),month=y*12+m;
+   const at=month>=asOf.y*12+asOf.m?end:T.dateOf({y,m,d:1});
+   for(const [key,amount] of Object.entries(plan)){
+    if(amount===0)continue;
+    const category=names.get(key);
+    check(Number.isSafeInteger(amount)&&amount>0&&category&&category.length<=40&&frequency.get(category)===1,'مبلغ یا نام دستهٔ بودجه در سرمایه نامشخص یا تکراری است.');
+    add({id:'budget_'+(++n),kind:'budget',at,month,amount,category});
+   }
+  }
+ }
+ function addCounts(f,asOf,add){
+  const locs=new Map(f.settings.locs.map(x=>[x.id,short(x.name)])),end=T.dateOf(asOf);
+  // Preserve the source comparison as a snapshot. It never changes live stock.
+  const units=n=>{
+   const u=Math.round(n*100);
+   check(Number.isFinite(n)&&n>=0&&Number.isSafeInteger(u)&&Math.abs(n-u/100)<1e-8,'مقدار شمارش ارز یا دقت آن معتبر نیست.');
+   return u;
+  };
+  for(const c of f.counts){
+   const at=T.dateOf(c.date),location=locs.get(c.loc);
+   check(typeof c.id==='string'&&/^[\w-]{1,64}$/.test(c.id)&&at<=end&&location&&Object.hasOwn(B.names,c.cur),'شناسه، ارز، محل یا تاریخ شمارش قبلی معتبر نیست.');
+   add({id:'count_'+c.id,kind:'fxCount',at,amount:units(c.amt),expected:units(c.expected),location,currency:c.cur});
+  }
  }
  function convert(input,source,openings){
   const {s,fx:{state:f}}=input,legacy=T.replay(source.events);
@@ -129,6 +167,8 @@ const Migration=(()=>{
    else{check(['cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
   }
   check(seen.size===s.tx.length+openings.size);
+  addBudgets(s,input.asOf,add);
+  addCounts(f,input.asOf,add);
   const rank=e=>e.kind==='custody'?-1:['newAccount','newPlace'].includes(e.kind)?0:e.kind==='order'?1:2;
   events.sort((a,b)=>a.at-b.at||rank(a)-rank(b));
   const result=store({},null,B).validate(events,true),st=result.state,old=legacy.state;
@@ -182,7 +222,6 @@ const Migration=(()=>{
   if(src?.fx?.length||src?.amlakOutbox?.length||src?.sarafiOutbox?.length)issues.push('ارزهای قدیمی یا درخواست‌های ارسال‌نشده در سرمایه وجود دارد.');
   if(f)for(const [k,label] of Object.entries({bridge:'رسید معلق ارز'}))if(f[k]?.length)issues.push(label+' · '+f[k].length+' مورد');
   if(p)for(const [k,label] of Object.entries({bridge:'رسید معلق املاک'}))if(p[k]?.length)issues.push(label+' · '+p[k].length+' مورد');
-  if(p?.properties.some(x=>x.collector!=='me'))issues.push('سهم یا دریافت توسط شریک نیاز به بررسی دارد.');
   if(!counts.accounts&&!counts.properties&&!counts.deals&&!f?.openings?.length&&!f?.rates?.length)issues.push('دفتر مبدأ خالی است.');
   if(issues.length)return output;
   try{
@@ -201,11 +240,11 @@ const Migration=(()=>{
     check(balance && balance.before===s.fxSnapshot.target,'ماندهٔ حساب واسط ارز با گزارش صرافی برابر نیست.');
     omitted.push('حساب واسط ارز در موجودی صرافی لحاظ شد و دوباره به وجه نقد اضافه نشد.');
    }
-   if(p)omitted.push('آخرین ارزش، سهم و مبلغ خرید ثبت‌شده منتقل می‌شود. تاریخچهٔ ارزیابی، نشانی، مساحت و نرخ‌های جانبی در فایل اصلی می‌مانند.');
-   if(f?.counts?.length)omitted.push('شمارش‌های فیزیکی صرافی در فایل مبدأ باقی می‌مانند.');
+   if(p)omitted.push('ارزش، سهم، سوابق قیمت و مبلغ خرید ثبت‌شده منتقل می‌شوند. نشانی، مساحت و نرخ‌های جانبی در فایل اصلی می‌مانند.');
+   if(src?.budgets&&Object.keys(src.budgets).length)omitted.push('بودجهٔ پیش‌فرض بدون ماه مشخص منتقل نمی‌شود.');
    if(!f)omitted.push('فایل صرافی انتخاب نشده است.');
    if(!p)omitted.push('فایل املاک انتخاب نشده است.');
-   omitted.push('تنظیمات، قفل، فهرست دسته‌های استفاده‌نشده، بودجه، پیامک، مشخصات بانکی و اطلاعات تماس منتقل نمی‌شوند. یادداشت‌ها حداکثر ۷۲ نویسه‌اند.');
+   omitted.push('تنظیمات، قفل، فهرست دسته‌های استفاده‌نشده، پیامک، مشخصات بانکی و اطلاعات تماس منتقل نمی‌شوند. یادداشت‌ها حداکثر ۷۲ نویسه‌اند.');
    output.plan=plan;
   }catch(e){issues.push(e.name==='Error'?e.message:'ساختار یکی از سوابق پشتیبانی نمی‌شود.')}
   return output;

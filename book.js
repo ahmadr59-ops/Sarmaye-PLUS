@@ -8,7 +8,7 @@ const accounts={main:'حساب روزمره',save:'پس‌انداز',wallet:'ک
 const places={flat:'آپارتمان بهار',shop:'واحد تجاری'};
 const propertyTypes={res:'مسکونی',villa:'ویلا',com:'تجاری',store:'انبار',factory:'صنعتی',parcel:'زمین',flat:'آپارتمان',house:'خانه',shop:'مغازه',office:'دفتر کار',garden:'باغ',orchard:'باغچه',land:'زمین مسکونی',farm:'زمین کشاورزی',other:'سایر'};
 const historyKinds=['bankRecord','priorFx','priorRent','priorDeposit'];
-const types={cheque:'ثبت چک',chequeState:'وضعیت چک',budget:'بودجهٔ ماهانه',investDelta:'تغییر ارزش سرمایه‌گذاری',payPartner:'تسویه با شریک',closeLease:'پایان قرارداد',investMark:'ارزش‌گذاری سرمایه‌گذاری',fxStart:'موجودی اولیه ارز',fxSpend:'خرج ارز',fxSwap:'تبدیل ارز',bankRecord:'گردش حساب قبلی',priorFx:'سابقهٔ ارز',priorRent:'رسید اجارهٔ قبلی',priorDeposit:'رسید ودیعهٔ قبلی',fxMark:'سابقهٔ ارزش‌گذاری صرافی',custody:'محل‌های نگهداری ارز',relocate:'جابه‌جایی ارز',renewal:'تمدید اجاره',order:'معاملهٔ مرحله‌ای',settle:'تسویهٔ ارز',deliver:'تحویل ارز',balanceCheck:'ماندهٔ اصل وام',loan:'وام جاری',payment:'پرداخت قسط',newAccount:'افزودن حساب',newPlace:'افزودن ملک',lease:'قرارداد اجاره',expense:'هزینه',income:'درآمد',transfer:'انتقال وجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'دریافت اجاره',repair:'هزینهٔ ملک',deposit:'دریافت ودیعه',refund:'استرداد ودیعه',mark:'ارزش‌گذاری ملک'};
+const types={fxCount:'شمارش ارز',cheque:'ثبت چک',chequeState:'وضعیت چک',budget:'بودجهٔ ماهانه',investDelta:'تغییر ارزش سرمایه‌گذاری',payPartner:'تسویه با شریک',closeLease:'پایان قرارداد',investMark:'ارزش‌گذاری سرمایه‌گذاری',fxStart:'موجودی اولیه ارز',fxSpend:'خرج ارز',fxSwap:'تبدیل ارز',bankRecord:'گردش حساب قبلی',priorFx:'سابقهٔ ارز',priorRent:'رسید اجارهٔ قبلی',priorDeposit:'رسید ودیعهٔ قبلی',fxMark:'سابقهٔ ارزش‌گذاری صرافی',custody:'محل‌های نگهداری ارز',relocate:'جابه‌جایی ارز',renewal:'تمدید اجاره',order:'معاملهٔ مرحله‌ای',settle:'تسویهٔ ارز',deliver:'تحویل ارز',balanceCheck:'ماندهٔ اصل وام',loan:'وام جاری',payment:'پرداخت قسط',newAccount:'افزودن حساب',newPlace:'افزودن ملک',lease:'قرارداد اجاره',expense:'هزینه',income:'درآمد',transfer:'انتقال وجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'دریافت اجاره',repair:'هزینهٔ ملک',deposit:'دریافت ودیعه',refund:'استرداد ودیعه',mark:'ارزش‌گذاری ملک'};
 const fx=['buy','sell','rate'], estate=['rent','repair','deposit','refund','mark'];
 const sum=o=>Object.values(o).reduce((x,y)=>x+y,0);
 const valid=(x,msg='مبلغ خارج از محدوده است')=>{if(!x)throw Error(msg)};
@@ -121,8 +121,9 @@ function totals(s){
  const principal=loans.reduce((n,l)=>n+(l.principal||0),0),deposits=sum(s.held);
  const exposures=Object.values(s.settlements||{});
  const prepaid=sum(exposures.filter(x=>x>0)),unpaid=Math.abs(sum(exposures.filter(x=>x<0)));
- const partners=sum(s.partnerDue),cash=Object.values(s.cash).reduce(cashAdd,0),property=sum(s.value),foreign=Object.keys(names).reduce((v,c)=>v+fxValue(s,c),0),debt=partners+deposits+principal+unpaid,gross=cashAdd(cash,property+foreign+prepaid),net=cashAdd(gross,-debt);
- valid([s.income,s.expense,gross,net].every(cashValue)&&[debt,...Object.values(s.rent),...Object.values(s.repairs)].every(Number.isSafeInteger));return {partners,cash,property,foreign,debt,gross,net,principal,deposits,unknown,prepaid,unpaid}
+ const dues=Object.values(s.partnerDue),partners=sum(dues.filter(x=>x>0)),receivables=Math.abs(sum(dues.filter(x=>x<0)));
+ const cash=Object.values(s.cash).reduce(cashAdd,0),property=sum(s.value),foreign=Object.keys(names).reduce((v,c)=>v+fxValue(s,c),0),debt=partners+deposits+principal+unpaid,gross=cashAdd(cash,property+foreign+prepaid+receivables),net=cashAdd(gross,-debt);
+ valid([s.income,s.expense,gross,net].every(cashValue)&&[debt,...Object.values(s.rent),...Object.values(s.repairs)].every(Number.isSafeInteger));return {partners,...(receivables?{receivables}:{}),cash,property,foreign,debt,gross,net,principal,deposits,unknown,prepaid,unpaid}
 }
 function validateTitle(name,existing){
  valid(typeof name==='string'&&name.trim().length>0&&name.length<=48,'نام را وارد کنید.');
@@ -212,8 +213,8 @@ function available(s,c,loc){
 }
 function apply(s,e,deferred=false){
  const {kind:k,currency:c,property:p,account:a,amount:m,quantity:q,fee=0}=e;
- valid(Object.hasOwn(types,k)&&(natural(m)||bankAmount(k,m)&&(m>0||k==='newAccount'&&m===0)),'مبلغ را درست وارد کنید.');
- if(!deferred&&!e.external&&!['cheque','chequeState','budget','closeLease','fxStart','fxSpend','fxSwap','priorFx','priorRent','priorDeposit','fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
+ valid(Object.hasOwn(types,k)&&(natural(m)||k==='fxCount'&&m===0||bankAmount(k,m)&&(m>0||k==='newAccount'&&m===0)),'مبلغ را درست وارد کنید.');
+ if(!deferred&&!e.external&&!['fxCount','cheque','chequeState','budget','closeLease','fxStart','fxSpend','fxSwap','priorFx','priorRent','priorDeposit','fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
  if(e.partnerParts!==undefined)valid(k==='payPartner'&&Array.isArray(e.partnerParts));
  if(estate.includes(k)||k==='payPartner'||k==='closeLease')valid(Object.hasOwn(s.places,p),'ملک را انتخاب کنید.');
  if(fx.includes(k))valid(Object.hasOwn(names,c),'ارز را انتخاب کنید.');
@@ -260,6 +261,9 @@ function apply(s,e,deferred=false){
    valid([s.stock[e.loc][c],s.qty[c],s.basis[c]].every(Number.isSafeInteger));
    break;
  }
+ case 'fxCount':
+   valid(!a&&Object.hasOwn(names,c)&&Number.isSafeInteger(e.expected)&&e.expected>=0&&typeof e.location==='string'&&e.location.trim()&&e.location.length<=80,'شمارش ارز معتبر نیست.');
+   break;
  case 'fxMark':
    valid(['income','expense'].includes(e.direction)&&!e.account&&!e.currency&&!e.property,'مشخصات ارزش‌گذاری قبلی نامعتبر است.');
    break;
@@ -297,7 +301,11 @@ function apply(s,e,deferred=false){
    if(e.owner!==undefined){
      const owner=e.owner;
      valid(owner&&Number.isFinite(owner.share)&&owner.share>0&&owner.share<100&&natural(owner.total)&&Math.round(owner.total*owner.share/100)===m&&typeof owner.partner==='string'&&owner.partner.trim()&&owner.partner.length<=48,'ارزش سهم ملک یا شریک معتبر نیست.');
+     valid(owner.collector===undefined||['me','partner'].includes(owner.collector),'دریافت‌کنندهٔ اجاره معتبر نیست.');
      s.owners[e.id]={...owner};s.partnerDue[e.id]=0;
+   }
+   if(e.prices!==undefined){
+     valid(Array.isArray(e.prices)&&e.prices.length&&e.prices.every((v,i)=>natural(v.at)&&v.at<=8640000000000000&&natural(v.value)&&(!i||v.at>e.prices[i-1].at))&&e.prices.at(-1).value===(e.owner?.total??m),'سوابق ارزش ملک معتبر نیست.');
    }
    if(e.purchase){
      const q=e.purchase;
@@ -339,10 +347,15 @@ function apply(s,e,deferred=false){
     ch.status='cleared';ch.payment=e.id;
    }
    s.rent[p]+=m;flow=k==='rent'?m:0;income=s.owners[p]?Math.round(m*s.owners[p].share/100):m;
-   if(s.owners[p])s.partnerDue[p]+=m-income;
+   if(s.owners[p]?.collector==='partner'){
+     valid(e.external===true&&!a,'اجاره را شریک گرفته است. دریافت سهم خود را در تسویه ثبت کنید.');
+     s.partnerDue[p]=cashAdd(s.partnerDue[p],-income);
+   }else if(s.owners[p])s.partnerDue[p]=cashAdd(s.partnerDue[p],m-income);
    break;
  }
  case 'payPartner':{
+   const incoming=e.direction==='in',sign=incoming?-1:1;
+   valid(e.direction===undefined||incoming||e.direction==='out','جهت تسویه معتبر نیست.');
    if(e.settlementYear!==undefined)valid(Number.isInteger(e.settlementYear)&&e.settlementYear>=1301&&e.settlementYear<=localDay(e.at).y,'سال تسویه معتبر نیست.');
    const parts=e.partnerParts??[{property:p,amount:m}];
    valid(Array.isArray(parts)&&parts.length&&parts[0]?.property===p&&(!e.partnerParts||e.settlementYear));
@@ -350,12 +363,12 @@ function apply(s,e,deferred=false){
    for(const part of parts){
      const key=part?.property;
      valid(typeof key==='string'&&Object.hasOwn(s.owners,key)&&!used.has(key)&&natural(part.amount)&&
-      s.owners[key].partner.trim()===s.owners[p].partner.trim(),'سهم ملک یا نام شریک در تسویه معتبر نیست.');
-     valid(part.amount<=s.partnerDue[key],'مبلغ از بدهی به شریک بیشتر است.');
-     total=cashAdd(total,part.amount);used.add(key);s.partnerDue[key]-=part.amount;
+      Object.hasOwn(s.owners,p)&&(s.owners[key].collector==='partner')===incoming&&s.owners[key].partner.trim()===s.owners[p].partner.trim(),'سهم ملک یا نام شریک در تسویه معتبر نیست.');
+     valid(part.amount<=sign*s.partnerDue[key],'مبلغ از ماندهٔ تسویه با شریک بیشتر است.');
+     total=cashAdd(total,part.amount);used.add(key);s.partnerDue[key]-=sign*part.amount;
    }
    valid(total===m,'جمع سهم ملک‌ها با مبلغ پرداخت برابر نیست.');
-   flow=-m;break;
+   flow=-sign*m;break;
  }
  case 'closeLease':{
    const lease=s.leases[p];
@@ -455,7 +468,7 @@ function apply(s,e,deferred=false){
  if(flow){s.cash[a]=cashAdd(s.cash[a],flow);valid(k==='bankRecord'||s.cash[a]>=0,'موجودی حساب کافی نیست.');}
  s.expense=cashAdd(s.expense,expense);s.income=cashAdd(s.income,income);
  const next=totals(s);
- return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:e.external&&['buy','sell'].includes(k)?next.foreign-prev.foreign-gain:k==='fxStart'?next.foreign-prev.foreign:k==='bankRecord'&&['opening','adjustment'].includes(e.entry)?flow:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'||k==='newPlace'?m:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
+ return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,...(next.receivables!==prev.receivables?{receivable:(next.receivables||0)-(prev.receivables||0)}:{}),exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:e.external&&['buy','sell'].includes(k)?next.foreign-prev.foreign-gain:k==='fxStart'?next.foreign-prev.foreign:k==='bankRecord'&&['opening','adjustment'].includes(e.entry)?flow:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'||k==='newPlace'?m:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
 }
 const dayMs=86400000;
 // The fixed modern offset is safe from 2023. Use the actual local calendar
