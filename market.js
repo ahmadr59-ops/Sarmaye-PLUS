@@ -26,6 +26,16 @@ const Market=(()=>{
   }
   return out;
  }
+ function inspect(feed,backup,now=Date.now()){
+  const prices=quotes(feed,backup,now);
+  if(Object.keys(prices).length)return {prices,status:'fresh'};
+  if(!feed&&!backup)return {prices,status:'unavailable'};
+  const at=feed?.updatedMs;
+  if(Number.isSafeInteger(at)&&at>0&&at<now&&B.dayNumber(at)<B.dayNumber(now)&&Object.keys(quotes(feed,null,at)).length){
+   return {prices,status:'older',at};
+  }
+  return {prices,status:'invalid'};
+ }
  async function load(){
   const get=async url=>{
    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),7000);
@@ -35,8 +45,8 @@ const Market=(()=>{
    }catch{}finally{clearTimeout(timer)}
    return null;
   };
-  return quotes(...await Promise.all(sources.map(get)));
+  return inspect(...await Promise.all(sources.map(get)));
  }
- return {quotes,load};
+ return {quotes,inspect,load};
 })();
 if(typeof module!=='undefined')module.exports=Market;

@@ -47,7 +47,7 @@ const Migration=(()=>{
  function convert(input,source,openings){
   const {s,fx:{state:f}}=input,legacy=T.replay(source.events);
   const events=[],seen=new Set(),origins=new Map();
-  const groups=new Map(),home=new Map(),loans=new Map(),leases=new Map(),dues=new Map(),trades=new Map(),payments=new Map();
+  const groups=new Map(),home=new Map(),loans=new Map(),leases=new Map(),closed=new Map(),dues=new Map(),trades=new Map(),payments=new Map();
   const line=(key,t)=>{if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t)};
   const add=(e,rows=[])=>{
    for(const t of rows){check(t&&!seen.has(t.id),'یک ثبت بانکی بیش از یک بار استفاده شده است.');seen.add(t.id)}
@@ -97,12 +97,17 @@ const Migration=(()=>{
    }else if(kind==='lease'||kind==='renew'){
     const tenant=e.tenant||leases.get(e.property)?.tenant;
     const start=B.localDay(at);
-    if(kind==='lease')dues.set(e.property,e.periods.flatMap(v=>v.dues.map(d=>d.idx)));
+    if(kind==='lease')dues.set(e.id,e.periods.flatMap(v=>v.dues.map(d=>d.idx)));
     const entry={...base,kind:kind==='lease'?'lease':'renewal',property:e.property,tenant,term:e.term,deposit:e.deposit,start,inArrears:true};
     if(kind==='renew')entry.lease=leases.get(e.property).id;
     leases.set(e.property,entry);add(entry);
+   }else if(kind==='closeLease'){
+    const lease=leases.get(e.property);
+    check(lease,'دورهٔ قرارداد پایان‌یافته یافت نشد.');
+    add({...e,lease:lease.id});
+    closed.set(e.lease,lease.id);leases.delete(e.property);
    }else if(kind==='rent'){
-    const dueIndex=dues.get(e.property).indexOf(e.allocations[0].idx);
+    const dueIndex=dues.get(e.lease).indexOf(e.allocations[0].idx);
     check(dueIndex>=0);
     add({...base,kind,...(account?{account}:{}),property:e.property,lease:leases.get(e.property).id,dueIndex,...(e.cheque?{cheque:e.cheque}:{}),...(e.external?{external:true}:{})},e.external?[]:[home.get(id)]);
    }else if(kind==='deposit'||kind==='refund')add({...e},e.external?[]:[home.get(id)]);
@@ -120,13 +125,7 @@ const Migration=(()=>{
    else if(kind==='fxMark')add({...e},[tx.get(id.slice(3))]);
    else if(kind==='transfer')add({...e},groups.get(id));
    else if(kind==='income'||kind==='expense')add({...e},[tx.get(id.slice(2))]);
-   else{check(['cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
-  }
-  for(const c of input.property.state.contracts)if(c.status==='ended'){
-    const property='p_'+c.propertyId;
-    const lease=leases.get(property);
-    check(lease,'دورهٔ قرارداد پایان‌یافته یافت نشد.');
-    add({id:'end_'+c.id,kind:'closeLease',at:T.dateOf(input.asOf),amount:1,lease:lease.id,property});
+   else{check(['payPartner','cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
   }
   check(seen.size===s.tx.length+openings.size);
   const rank=e=>e.kind==='custody'?-1:['newAccount','newPlace'].includes(e.kind)?0:e.kind==='order'?1:2;
@@ -141,7 +140,7 @@ const Migration=(()=>{
     const rent=e.kind==='rent',parts=rent?target.diff.rentParts:target.diff.allocation.parts;
     check(parts.length===e.allocations.length&&parts.every((x,i)=>{
      const a=e.allocations[i];
-     return x.amount===a.amount&&(rent?dues.get(e.property)[x.index]===a.idx:loans.get(e.loan).list[x.index].id===a.id);
+     return x.amount===a.amount&&(rent?dues.get(e.lease)[x.index]===a.idx:loans.get(e.loan).list[x.index].id===a.id);
     }),'تخصیص سررسید در مقصد با سابقهٔ پرداخت برابر نیست.');
    }
   }
@@ -154,8 +153,13 @@ const Migration=(()=>{
    check(st.loans[id].principal===l.principal);checkSchedule(st.loans[id].schedule,l.dues);
   }
   for(const [id,l] of Object.entries(old.leases)){
-   const lease=st.leases[id]||st.closed?.[leases.get(id).id];
+   const lease=st.leases[id];
    check(lease?.deposit===l.deposit);checkSchedule(lease.schedule,l.dues);
+  }
+  for(const [id,l] of Object.entries(old.closed||{})){
+   const lease=st.closed?.[closed.get(id)];
+   check(lease?.property===l.property&&lease.tenant===l.tenant&&lease.deposit===l.deposit&&lease.paid===l.paid);
+   checkSchedule(lease.schedule,l.dues);
   }
   check(st.income===old.income&&st.expense===old.expense&&result.summary.net===source.net&&result.summary.unpaid===0&&result.summary.prepaid===0,'جمع درآمد، هزینه یا خالص دارایی پس از انتقال یکسان نیست.');
   return {events,origins,covered:seen.size,net:result.summary.net,checks:source.checks};
@@ -176,7 +180,8 @@ const Migration=(()=>{
   if(src&&(src.properties?.length||src.rentalContracts?.length||src.rentPayments?.length||src.depositOpenings?.length))issues.push('سوابق قدیمی املاک در سرمایه باید با پرونده‌های املاک تطبیق داده شوند.');
   if(src?.fx?.length||src?.amlakOutbox?.length||src?.sarafiOutbox?.length)issues.push('ارزهای قدیمی یا درخواست‌های ارسال‌نشده در سرمایه وجود دارد.');
   if(f)for(const [k,label] of Object.entries({bridge:'رسید معلق ارز'}))if(f[k]?.length)issues.push(label+' · '+f[k].length+' مورد');
-  if(p)for(const [k,label] of Object.entries({settlements:'تسویهٔ شریک',bridge:'رسید معلق املاک'}))if(p[k]?.length)issues.push(label+' · '+p[k].length+' مورد');
+  if(p)for(const [k,label] of Object.entries({bridge:'رسید معلق املاک'}))if(p[k]?.length)issues.push(label+' · '+p[k].length+' مورد');
+  if(src&&p?.settlements?.length)issues.push('تسویه‌های شریک در املاک شناسهٔ تراکنش بانکی ندارند. برای جلوگیری از محاسبهٔ مضاعف، تطبیق دستی لازم است.');
   if(p?.properties.some(x=>x.collector!=='me'))issues.push('سهم یا دریافت توسط شریک نیاز به بررسی دارد.');
   if(!counts.accounts&&!counts.properties&&!counts.deals&&!f?.openings?.length&&!f?.rates?.length)issues.push('دفتر مبدأ خالی است.');
   if(issues.length)return output;

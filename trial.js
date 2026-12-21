@@ -113,6 +113,11 @@ const Trial=(()=>{
        const l=s.leases[e.property];
        check(l?.id===e.lease,'قرارداد اولیه برای تمدید پیدا نشد.');
        l.deposit=e.deposit;l.monthly=amount;l.term=e.term;l.start=e.start;
+     }else if(kind==='closeLease'){
+       const l=s.leases[e.property];
+       check(l?.id===e.lease&&!l.dues.some(d=>d.left)&&s.held[e.property]===0,'قرارداد پایان‌یافته اجاره یا ودیعهٔ تسویه‌نشده دارد.');
+       s.closed??={};s.closed[l.id]={...l,property:e.property};
+       delete s.leases[e.property];
      }else if(kind==='rent'&&e.allocations){
        const l=s.leases[e.property];
        check(l?.id===e.lease&&e.allocations.reduce((n,x)=>n+x.amount,0)===amount,'تخصیص اجاره معتبر نیست.');
@@ -306,10 +311,10 @@ const Trial=(()=>{
    }
    check(used.size===refs.size&&used.size===Object.keys(f.fxLinks||{}).length,'رسید ارز بدون معامله باقی مانده است.');
    const propertyMap={res:'res',com:'com',office:'office',villa:'villa',store:'store',factory:'factory',garden:'garden',plot:'orchard',land:'parcel',farm:'farm',other:'other'};
-   const partners=new Map(),held=new Map(),rent=new Map(),seen=new Set(),leaseByPlace=new Map();
+   const partners=new Map(),held=new Map(),rent=new Map(),seen=new Set(),leaseByPlace=new Map(),shares=new Map();
    for(const [id,x] of props){
      const same=o=>o?.myShare===x.myShare&&o.collector==='me'&&(x.myShare===100||o.partner?.trim()===x.partner?.trim());
-     check((x.history==null||Array.isArray(x.history)&&x.history.every(h=>same(h.owner)))&&!p.settlements?.length,'تغییر سهم یا تسویه با شریک به بررسی جداگانه نیاز دارد.');
+     check((x.history==null||Array.isArray(x.history)&&x.history.every(h=>same(h.owner))),'تغییر سهم شریک به بررسی جداگانه نیاز دارد.');
      check(Number.isFinite(x.myShare)&&x.myShare>0&&x.myShare<=100&&x.collector==='me'&&!x.excludeWealth&&x.mode!=='sold'&&Object.hasOwn(propertyMap,x.type)&&positive(x.value)&&dateOf(x.valueDate)<=end&&end-dateOf(x.valueDate)<=90*day,'سهم، نوع یا تاریخ ارزیابی ملک نیاز به بررسی دارد.');
      const share=x.myShare,partial=share<100;
      if(x.purchase)check(positive(x.purchase.value)&&Number.isSafeInteger(x.purchase.fees??0)&&(x.purchase.fees??0)>=0&&dateOf(x.purchase.date)<=end,'مبلغ یا تاریخ خرید ملک معتبر نیست.');
@@ -341,17 +346,33 @@ const Trial=(()=>{
      insert('h_'+x.bankId,when(b),kind,b.a,{account:'a_'+b.accId,property:'p_'+pid,...(kind==='rent'?{lease:'c_'+c.id,allocations:plans.get(c.id).splits.get(x.id),...(x.chequeId?{cheque:'ch_'+x.chequeId}:{})}:{})});
      matched.push(B.types[kind]);
    }
-   for(const [id,c] of contracts){
+   const startOf=c=>{
+     const x=c.periods[0];
+     return dateOf({y:x.sy,m:x.sm,d:x.sd});
+   };
+   const byContract=new Map();
+   for(const x of payments.values()){
+     check(contracts.has(x.contractId),'قرارداد دریافت اجاره پیدا نشد.');
+     if(!byContract.has(x.contractId))byContract.set(x.contractId,[]);
+     byContract.get(x.contractId).push(x);
+   }
+   // Emit each contract's receipts and close before the next tenant's entries,
+   // including the common case of a refund and a new deposit on the same day.
+   for(const [id,c] of [...contracts].sort((a,b)=>startOf(a[1])-startOf(b[1]))){
      const pid=c.propertyId;
-     check(props.has(pid)&&tenants.has(c.tenantId)&&!leaseByPlace.has(pid)&&c.periods.length>0&&(c.status==='active'&&c.endIdx==null||c.status==='ended'&&Number.isSafeInteger(c.endIdx))&&Array.isArray(c.moves),'پروندهٔ قرارداد نیاز به بررسی دارد.');
-     leaseByPlace.set(pid,id);
+     check(props.has(pid)&&tenants.has(c.tenantId)&&c.periods.length>0&&(c.status==='active'&&c.endIdx==null||c.status==='ended'&&Number.isSafeInteger(c.endIdx))&&Array.isArray(c.moves),'پروندهٔ قرارداد نیاز به بررسی دارد.');
      const periods=H.calendar(ctx,c),startAt=periods[0].at;
+     const previous=leaseByPlace.get(pid);
+     check(!previous||previous.closed&&previous.last<=startAt&&previous.start<startAt,'قرارداد قبلی باز است یا تاریخ تسویه با قرارداد بعدی هم‌پوشانی دارد.');
      if(c.status==='ended'){
+       check(c.endIdx<=periods.at(-1).dues.at(-1).idx,'تاریخ پایان خارج از دورهٔ قرارداد است.');
        for(const v of periods)v.dues=v.dues.filter(d=>d.idx<=c.endIdx);
        check(periods.every(v=>v.dues.length),'قرارداد خاتمه‌یافته بدون سررسید نیازمند بررسی است.');
      }
      const place=events.find(e=>e.id==='p_'+pid);place.at=Math.min(place.at,startAt);
-     const plan=H.assign(ctx,periods,[...payments.values()].filter(r=>r.contractId===id));
+     const receipts=byContract.get(id)||[];
+     const plan=H.assign(ctx,periods,receipts);
+     let last=plan.dues.at(-1).at;
      plans.set(id,plan);
      periods.forEach((v,i)=>{
        const start=B.localDay(v.dues[0].at);
@@ -361,6 +382,7 @@ const Trial=(()=>{
      });
      for(const [qid,q] of cheques){
        if(q.contractId!==id)continue;
+       if(q.statusDate)last=Math.max(last,dateOf(q.statusDate));
        const paid=q.status==='cleared',payment=payments.get(q.paymentId);
        check(positive(q.amount)&&(!paid?!q.paymentId:q.kind==='rent'&&payment?.chequeId===qid&&payment.contractId===id&&q.amount===payment.amount&&dateOf(q.statusDate)===dateOf(payment.date)),'رسید چک با قرارداد یا تاریخ وصول تطبیق ندارد.');
        insert('ch_'+qid,startAt,'cheque',q.amount,{property:'p_'+pid,lease:'c_'+id,due:dateOf(q.due),purpose:q.kind,status:paid?'pending':q.status,note:String(q.number||'').slice(0,72)});
@@ -369,19 +391,47 @@ const Trial=(()=>{
      for(const x of index(c.moves,'گردش ودیعه').values()){
        check(x.holder==='me'&&!x.legacy,'ودیعه نزد شریک است یا محل نگهداری آن تأیید نشده است. این مبلغ به حساب شخصی اضافه نشد.');
        check(['in','out'].includes(x.dir)&&dateOf(x.date)>=startAt,'گردش ودیعه معتبر نیست.');
+       last=Math.max(last,dateOf(x.date));
        linked(c,x,x.dir==='in'?'deposit':'refund');held.set(pid,held.get(pid)+(x.dir==='in'?x.amount:-x.amount));
+     }
+     for(const x of receipts){
+       const prop=props.get(pid);
+       const at=dateOf(x.date);
+       last=Math.max(last,at);
+       check(positive(x.amount)&&at>=startAt&&x.ownership?.myShare===prop.myShare&&x.ownership.collector==='me'&&(!x.chequeId||cheques.get(x.chequeId)?.paymentId===x.id&&cheques.get(x.chequeId)?.status==='cleared'),'سهم یا دورهٔ پرداخت اجاره نیاز به بررسی دارد.');
+       if(prop.myShare<100){
+         check(x.ownership.partner?.trim()===prop.partner?.trim(),'شریک رسید با مالکیت ملک تطابق ندارد.');
+         const other=x.amount-Math.round(x.amount*prop.myShare/100);
+         partners.set(pid,B.cashAdd(partners.get(pid),other));
+         const key=JSON.stringify([prop.partner.trim(),x.date.y]);
+         if(!shares.has(key))shares.set(key,{pid,ambiguous:false,rows:[],paid:0});
+         const group=shares.get(key);
+         if(group.pid!==pid)group.ambiguous=true;
+         group.rows.push({at,other});
+       }
+       linked(c,x,'rent');rent.set(pid,B.cashAdd(rent.get(pid),x.amount));
+     }
+     leaseByPlace.set(pid,{closed:c.status==='ended',last,start:startAt});
+     if(c.status==='ended'){
+       check(last<=end,'آخرین سررسید یا تسویهٔ قرارداد پایان‌یافته در آینده است.');
+       insert('end_'+id,last,'closeLease',1,{property:'p_'+pid,lease:'c_'+id});
      }
    }
    for(const q of cheques.values())check(contracts.has(q.contractId),'قرارداد چک پیدا نشد.');
-   for(const x of payments.values()){
-     const c=contracts.get(x.contractId);
-     check(c&&dateOf(x.date)>=dateOf({y:c.periods[0].sy,m:c.periods[0].sm,d:c.periods[0].sd})&&x.ownership?.myShare===props.get(c.propertyId).myShare&&x.ownership.collector==='me'&&(!x.chequeId||cheques.get(x.chequeId)?.paymentId===x.id&&cheques.get(x.chequeId)?.status==='cleared'),'سهم یا دورهٔ پرداخت اجاره نیاز به بررسی دارد.');
-     const prop=props.get(c.propertyId);
-     if(prop.myShare<100){
-       check(x.ownership.partner?.trim()===prop.partner?.trim(),'شریک رسید با مالکیت ملک تطابق ندارد.');
-       partners.set(c.propertyId,partners.get(c.propertyId)+(x.amount-Math.round(x.amount*prop.myShare/100)));
-     }
-     linked(c,x,'rent');rent.set(c.propertyId,rent.get(c.propertyId)+x.amount);
+   // Amlak records settlements per partner and income year, without a bank leg.
+   // Do not infer a bank entry, split a payment across properties or net years.
+   const settlements=index(p.settlements??[],'تسویه‌های شریک');
+   for(const [id,x] of [...settlements].sort((a,b)=>dateOf(a[1].date)-dateOf(b[1].date))){
+     const at=dateOf(x.date);
+     check(external&&!x.bankId&&x.dir==='out'&&positive(x.amount)&&Number.isSafeInteger(x.year)&&x.year<=x.date.y,'تسویهٔ شریک با حساب بانکی یا جهت نامشخص نیاز به تطبیق جداگانه دارد.');
+     const group=shares.get(JSON.stringify([x.partner.trim(),x.year]));
+     check(group&&!group.ambiguous,'ملک مربوط به تسویهٔ شریک در این سال به‌طور یکتا مشخص نیست.');
+     const due=group.rows.reduce((n,r)=>r.at<=at?B.cashAdd(n,r.other):n,0);
+     group.paid=B.cashAdd(group.paid,x.amount);
+     check(group.paid<=due,'پرداخت به شریک از بدهی همان سال تا تاریخ تسویه بیشتر است.');
+     partners.set(group.pid,B.cashAdd(partners.get(group.pid),-x.amount));
+     insert('partner_'+id,at,'payPartner',x.amount,{property:'p_'+group.pid,external:true,settlementYear:x.year});
+     matched.push('تسویهٔ شریک خارج از بانک');
    }
    check(links.size===seen.size,'رسید بانکی املاک بدون ثبت متناظر مانده است.');
    events.sort((a,b)=>a.at-b.at);
@@ -474,7 +524,7 @@ const Trial=(()=>{
      balance('ماندهٔ تسویهٔ '+B.names[t.currency],0,t.balance);
    }
    for(const [id,plan] of plans){
-     const c=contracts.get(id),l=st.leases['p_'+c.propertyId];
+     const c=contracts.get(id),l=c.status==='ended'?st.closed['c_'+id]:st.leases['p_'+c.propertyId];
      if(c.periods.length<2)continue;
      const overdue=rows=>rows.filter(d=>d.at<=end).reduce((sum,d)=>sum+d.left,0);
      const advance=rows=>rows.filter(d=>d.at>end).reduce((sum,d)=>sum+d.amount-d.left,0);
@@ -483,7 +533,7 @@ const Trial=(()=>{
      balance('ودیعهٔ توافق‌شده',c.deposit,l.deposit);
      balance('اجارهٔ سررسیدشدهٔ وصول‌نشده',overdue(plan.dues),overdue(l.dues));
      balance('اجارهٔ پیش‌پرداخت',advance(plan.dues),advance(l.dues));
-     leases.push({name:st.places['p_'+c.propertyId],first,last,periods:l.periods,held:st.held['p_'+c.propertyId],overdue:overdue(l.dues),advance:advance(l.dues),next:l.dues.find(d=>d.left)});
+     leases.push({name:st.places['p_'+c.propertyId],first,last,periods:l.periods,held:c.status==='ended'?0:st.held['p_'+c.propertyId],overdue:overdue(l.dues),advance:advance(l.dues),next:l.dues.find(d=>d.left)});
    }
    return {debt,loans,stages,leases};
  }

@@ -185,7 +185,7 @@ function render(){
    all=readBook(record.events);renderedEvents=record.events;renderedBlank=blank;
  }
  accounts=safeNames(all.state.accounts);places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · آزمایشی':'نسخهٔ آزمایشی ۱۶٫۰ · دفتر محلی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · آزمایشی':'نسخهٔ آزمایشی ۱۶٫۱ · دفتر محلی';
  $('#title').textContent=page==='home'?(record.transfer?'Sarmaye PLUS':migrationSession?'نمای کلی':blank?'دفتر شخصی':'نمای کلی'):pages[page];
  $('#date').textContent=page==='home'?today():(record.transfer?plusLabel(record.transfer.sample):migrationSession?'دفتر مستقل':blank?'دفتر شخصی':'دفتر نمونه')+' · تومان';
  $('#nav').innerHTML=Object.entries(pages).map(([k,n])=>link('page:'+k,I(k,23)+n,k===page?'on':'')).join('');
@@ -254,6 +254,7 @@ function impact(e){
  if(e.kind==='cheque')out+=row('سررسید چک',fd(e.due,{dateStyle:'short'}));
  if(d.flow)out+=row(accounts[e.account],signed(d.flow));
  if(e.kind==='transfer')out+=row(accounts[e.to],signed(e.amount));
+ if(e.kind==='payPartner'&&e.settlementYear)out+=row('سال اجاره',fa(e.settlementYear));
  if(e.external)out+=row('تسویه','خارج از حساب‌های دفتر');
  if(e.kind==='buy'||e.kind==='sell')out+=row(names[e.currency],signed((e.kind==='buy'?1:-1)*e.quantity/100));
  if(d.fx)out+=row('ارزش ارزها',signed(d.fx));
@@ -564,7 +565,10 @@ function propertyDetails(p){
  const owner=s.owners[p],owed=s.partnerDue[p]||0;
  const shareRent=all.rows.filter(e=>['rent','priorRent'].includes(e.kind)&&e.property===p).reduce((n,e)=>Book.cashAdd(n,e.diff.income),0);
  const share=owner?'<div class="leaseCard">'+row('ارزش کل ملک',money(owner.total))+row('سهم من',money(owner.share)+'٪')+row('سهم من از اجاره',money(shareRent))+row('بدهی اجاره به '+(hidden?'شریک':esc(owner.partner)),money(owed))+(owed?link('form:payPartner:'+p,'تسویه با شریک','primary full mt'):'')+'</div>':'';
- show(places[p],'<div class="between"><span class="rt">'+Book.propertyTypes[s.propertyTypes[p]]+' · تومان</span><b>'+(owner?'ارزش سهم من · ':'')+money(s.value[p])+'</b></div>'+share+bought+lease+chequePanel(p)+
+ const past=Object.values(s.closed||{}).filter(x=>x.property===p);
+ const archive=past.length?'<details><summary>قراردادهای پایان‌یافته · '+fa(past.length)+'</summary>'+past.reverse().map(x=>
+   '<div class="preview">'+row('مستأجر',hidden?'••••':esc(x.tenant))+row('شروع',stamp(x.periods[0].start))+row('تعداد دوره‌ها',fa(x.periods.length))+row('اجارهٔ وصول‌شده',money(x.paid))+row('ودیعهٔ توافق‌شدهٔ آخر',money(x.deposit))+'</div>').join('')+'</details>':'';
+ show(places[p],'<div class="between"><span class="rt">'+Book.propertyTypes[s.propertyTypes[p]]+' · تومان</span><b>'+(owner?'ارزش سهم من · ':'')+money(s.value[p])+'</b></div>'+share+bought+lease+chequePanel(p)+archive+
  '<div class="actions">'+available.map(btn).join('')+'</div>'+
  '<details><summary>عملکرد ملک</summary><div class="preview">'+row('کل اجارهٔ دریافتی',money(s.rent[p]))+row('هزینه‌ها',money(s.repairs[p]))+row('خالص اجارهٔ من',signed(shareRent-s.repairs[p]))+'</div></details>'+
  (!l?row('ودیعهٔ قابل استرداد',money(held)):'')+'<h3 class="mt">گردش ملک</h3>'+items(all.rows.filter(e=>e.property===p||e.kind==='newPlace'&&e.id===p)));

@@ -29,7 +29,7 @@ function migrationSummary(data,live=false){
  '<details><summary>جزئیات انتقال و مانده‌ها</summary>'+
  row('حساب‌های مستقل',fa(n('newAccount')))+row('انتقال بین حساب‌ها',fa(n('transfer')))+
  row('وام‌ها',fa(n('loan')))+row('پرداخت قسط',fa(n('payment')))+row('معامله‌های ارزی',fa(n('buy')+n('sell')+n('order')))+
- row('املاک',fa(n('newPlace')))+row('قراردادها',fa(n('lease')))+row('تمدیدها',fa(n('renewal')))+row('دریافت اجاره',fa(n('rent')))+
+ row('املاک',fa(n('newPlace')))+row('قراردادها',fa(n('lease')))+row('تمدیدها',fa(n('renewal')))+row('قراردادهای پایان‌یافته',fa(n('closeLease')))+row('تسویهٔ شریک خارج از بانک',fa(n('payPartner')))+row('دریافت اجاره',fa(n('rent')))+
  '<p class="rt">دو طرف انتقال یک عملیات‌اند. پرداخت قسط می‌تواند شامل چند ردیف بانکی باشد. افتتاح حساب، قرارداد و نرخ ارز هم در شمار ثبت‌های دفتر می‌آیند.</p>'+
  '<h3 class="mt">'+(data.adjustments?'تطبیق با کپی موقت':'مانده‌های برابر در مبدأ و مقصد')+'</h3><p class="rt">مبالغ به تومان</p>'+detail+'</details>'+
  '<details><summary>چه چیزهایی وارد دفتر نمی‌شوند؟</summary>'+omitted.map(x=>'<p class="rt">'+esc(x)+'</p>').join('')+'</details>'+

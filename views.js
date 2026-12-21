@@ -216,9 +216,16 @@ async function marketView(){
  const box=$('#marketResult'),read=$('#readPrices');
  read.onclick=async()=>{
   read.disabled=true;box.textContent='در حال دریافت…';
-  const quotes=await Market.load();
+  // A later attempt must never leave the old confirmation button on screen.
+  const {prices:quotes,status,at:sourceAt}=await Market.load();
   if(!box.isConnected||studioLocked||snapshot!==record)return;
   read.disabled=false;
+  if(status!=='fresh'){
+   box.textContent=(status==='older'?'آخرین نرخ معتبر منبع اصلی مربوط به '+fd(sourceAt,{dateStyle:'short',timeStyle:'short'})+' است. نرخ امروز در دسترس نیست.':
+    status==='unavailable'?'دریافت از هر دو منبع ناموفق بود. اتصال را بررسی کنید.':
+    'هیچ نرخ معتبری برای امروز پیدا نشد.')+' نرخ‌های دفتر تغییر نکردند.';
+   return;
+  }
   const rows=[];
   for(const [code,q] of Object.entries(quotes)){
    const prev=all.rows.findLast(r=>r.kind==='rate'&&r.currency===code);
@@ -226,7 +233,7 @@ async function marketView(){
    const rate=all.state.rates[code],jump=rate&&Math.abs(q.amount-rate)/rate>0.15;
    rows.push({code,q,jump,rate});
   }
-  if(!rows.length){box.textContent='نرخ تازهٔ قابل ثبت پیدا نشد. نرخ دستی امروز حفظ می‌شود.';return}
+  if(!rows.length){box.textContent='نرخ‌های دریافتی جدیدتر از ثبت‌های دفتر نیستند یا برای امروز نرخ دستی دارید.';return}
   box.innerHTML=rows.map(({code,q,jump,rate})=>'<label class="checkLine"><input type="checkbox" value="'+code+'" '+(!jump&&all.state.qty[code]?'checked':'')+'>'+names[code]+' · '+money(q.amount)+' · '+fd(q.at,{timeStyle:'short'})+(jump?' · تغییر بیش از ۱۵٪ نسبت به '+money(rate):'')+'</label>').join('')+
    actionBtn('applyPrices','ثبت نرخ‌های انتخاب‌شده','primary')+issueBox;
   $('#applyPrices').onclick=async()=>{

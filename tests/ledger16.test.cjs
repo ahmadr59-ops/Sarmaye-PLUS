@@ -136,6 +136,11 @@ test('settled standalone lease closes with no fabricated bank balance',()=>{
 test('public price validation rejects stale, duplicate, flagged or misdenominated prices',()=>{
  const {quotes}=require('../market');
  const date=B.localDay(when),feed={v:2,updatedMs:when,updatedAt:new Date(when).toISOString(),jalali:{...date,m:date.m-1},rates:{USD:{source:'TGJU',stale:false,proxy:false,fetchedMs:when,toman:150000}}};
+ const {inspect}=require('../market');
+ a.equal(inspect(null,null,when).status,'unavailable');
+ a.equal(inspect({},null,when).status,'invalid');
+ a.deepEqual(inspect(feed,null,when+86400000),{prices:{},status:'older',at:when});
+ a.equal(inspect(feed,null,when).status,'fresh');
  a.equal(quotes(feed,null,when).USD.amount,150000);
  a.deepEqual(quotes(feed,null,when+86400000),{});
  feed.rates.USD.stale=true;a.deepEqual(quotes(feed,null,when),{});
