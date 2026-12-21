@@ -98,20 +98,59 @@ function journalStore(storage,codec,ledger){
    return canonicalRecord(r.transfer)===canonicalRecord(next.transfer)&&
      compareEvents(r.events.slice(0,r.transfer.count),next.events.slice(0,r.transfer.count)).identical;
  }
- function parse(raw,k){
+ function parse(raw,k,includeBook=false){
    const r=JSON.parse(raw);
    if(!keys.includes(k)&&!isPlus(k))throw Error('دفتر ناشناخته');
    for(const book of [r,r.previous,r.beforeRestore])if(book&&book.events.some((e,i)=>
      ledger.historyKinds.includes(e.kind)&&(!isPlus(k)||r.transfer?.historical!==true||i>=r.transfer.count)))
        throw Error('سابقه فقط در بخش ثابت دفتر منتقل‌شده مجاز است.');
-   validate(r.events,k!==keys[0]);
+   const book=validate(r.events,k!==keys[0]);
    for(const h of [r.previous,r.beforeRestore])if(h){
      if(!Number.isSafeInteger(h.at)||!Number.isFinite(new Date(h.at).getTime()))throw Error();
      validate(h.events,k!==keys[0]);
    }
    if(isPlus(k))verifyPlus(r,k);
    else if(r.transfer)throw Error('دفتر منتقل‌شده باید جداگانه ذخیره شود.');
-   return r;
+   return includeBook?{record:r,book}:r;
+ }
+ function checkBundle(bundle){
+   if(!bundle||typeof bundle!=='object'||Array.isArray(bundle)||keys.some(k=>!Object.hasOwn(bundle,k)))throw Error('پشتیبان همهٔ دفترهای اصلی را ندارد.');
+   for(const [k,stored] of Object.entries(bundle)){
+     if(typeof stored!=='string')throw Error('قالب دفتر نامعتبر است.');
+     parse(stored,k);
+   }
+ }
+ const empty=()=>!secured()&&keys.every(k=>get(k)===null);
+ async function install(pw,bundle,signal){
+   const version=revision;
+   if(!empty())stale();
+   checkBundle(bundle);
+   const {text}=await codec.create(pw,bundle),test=await codec.unlock(pw,text);
+   if(JSON.stringify(test.books)!==JSON.stringify(bundle))throw Error('بررسی بازخوانی پشتیبان ناموفق بود.');
+   await locked(async()=>{
+    check(version);
+    if(!empty()||signal?.aborted)stale();
+    await write(vaultKey,text);
+    if(version!==revision)stale();
+    base=text;session=test.session;books=test.books;revision++;
+   });
+ }
+ async function exportAll(pw){
+   const version=revision;
+   if(!session)stale();
+   check(version);
+   const original=books;
+   const verified=await codec.unlock(pw,base);
+   check(version);
+   if(JSON.stringify(verified.books)!==JSON.stringify(original))stale();
+   checkBundle(original);
+   // The portable copy gets a fresh data key. Never include a device credential or inbox.
+   const {text}=await codec.create(pw,original);
+   if(text.length>64*1024*1024)throw Error('برای حجم بیش از ۶۴ مگابایت از هر دفتر جداگانه خروجی بگیرید.');
+   const restored=await codec.unlock(pw,text);
+   check(version);
+   if(JSON.stringify(restored.books)!==JSON.stringify(original))throw Error('بررسی پشتیبان ناموفق بود.');
+   return text;
  }
  async function write(k,text){
    try{await storage.setItem(k,text)}catch(e){if(e.name==='Error')throw e;throw Error('ذخیره انجام نشد. فضای مرورگر را بررسی کنید.')}
@@ -161,9 +200,9 @@ function journalStore(storage,codec,ledger){
      await write(vaultKey,text);if(v!==revision)stale();base=text;session=next;revision++;
    });
  }
- async function commit(k,raw,next,signal){
+ async function commit(k,raw,next,signal,includeBook=false){
    const v=revision,text=JSON.stringify(next);
-   const parsed=parse(text,k);check(v);
+   const {record:parsed,book}=parse(text,k,true);check(v);
    if(isPlus(k)){
      if(!session||!secured())throw Error('برای نگهداری این دفتر ابتدا قفل را فعال کنید.');
      if(raw!==null&&!sameTransfer(JSON.parse(raw),parsed))throw Error('این نسخه به انتقال دیگری تعلق دارد.');
@@ -176,7 +215,7 @@ function journalStore(storage,codec,ledger){
      else await write(k,text);
      revision++;
    });
-   return text;
+   return includeBook?{text,book}:text;
  }
  function paired(){try{return !!codec.envelope(get(vaultKey)).bio}catch{return false}}
  // Device-only sidecar. Never include an inbox or its credential in a journal or backup.
@@ -187,7 +226,7 @@ function journalStore(storage,codec,ledger){
    if(session!==active||!synced())stale();
    return result;
  }
- return {inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
+ return {checkBundle,empty,install,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);

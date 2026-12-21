@@ -12,22 +12,23 @@ const SmsBox=(()=>{
  }
  function notify(s){
   if(!live(s))return;
-  const count=remaining(s).length;
+  const items=remaining(s),count=items.length;
   const banner=$('#smsBanner');
   if(banner)banner.innerHTML=(!hidden&&(count||s.error)&&['home','finance'].includes(page))?
    link('sms',count?fa(count)+' پیامک در انتظار بررسی':'بررسی مشکل دریافت پیامک','secondary full'):'';
   if(!$('#smsList'))return;
   $('#smsState').textContent=s.busy?'در حال بررسی…':s.error||s.info||s.data.last||'';
-  $('#smsList').innerHTML=remaining(s).sort((a,b)=>order(a)-order(b)).map(x=>{
-   const p=x.parsed;
-   return '<button class="choice" type="button" data-sms="'+x.receipt+'"><span>'+(p.direction>0?'واریز':'برداشت')+' '+fa(p.value)+' '+(p.unit||'واحد نامشخص')+
-    '<br><small>'+(p.day?stamp(p.day):'بدون تاریخ')+' '+esc(x.clock)+(x.label?' · '+esc(x.label):'')+(x.hint?' · پایان '+esc(x.hint):'')+(x.installment?' · قسط':'')+'</small></span>'+I('next',17)+'</button>';
+  $('#smsCount').textContent=count?fa(count)+' پیامک در انتظار بررسی':'صندوق خالی است';
+  $('#smsList').innerHTML=items.sort((a,b)=>order(b)-order(a)||(b.clock||'').localeCompare(a.clock||'')).map(x=>{
+   const p=x.parsed,n=Messages.tomans(p);
+   return '<button class="choice" type="button" data-sms="'+x.receipt+'"><span>'+(p.direction>0?'واریز':'برداشت')+' '+(n===null?fa(p.value)+' · بررسی واحد':fa(n)+' تومان')+
+    '<br><small>'+(p.day?stamp(p.day):'بدون تاریخ')+' '+esc(x.clock)+(x.label?' · '+esc(x.label.replaceAll('*','')):'')+(x.hint?' · پایان '+esc(x.hint):'')+(x.installment?' · قسط':'')+'</small></span>'+I('next',17)+'</button>';
   }).join('');
   for(const el of modal.querySelectorAll('[data-inbox]'))el.disabled=s.busy;
   if($('#smsPull'))$('#smsPull').hidden=!s.data.config;
   if($('#smsSetup'))$('#smsSetup').textContent=s.data.config?'مدیریت دریافت خودکار':'راه‌اندازی دریافت خودکار';
  }
- function order(x){const d=x.parsed.day;return d?d.y*10000+d.m*100+d.d:99999999}
+ function order(x){const d=x.parsed.day;return d?d.y*10000+d.m*100+d.d:0}
  function renderBox(){
   if(!active||active.id!==key||active.trial!==migrationSession||active.store!==name()){
    clear();
@@ -54,8 +55,9 @@ const SmsBox=(()=>{
    if(s.invalid)throw Error('ابتدا از تنظیمات پیامک، صندوقِ بازنشدنی را کنار بگذارید.');
    const data=JSON.parse(JSON.stringify(s.data));
    data.queue=remaining(s);
-   await fn(data);
+   const modified=await fn(data);
    if(!live(s))return false;
+   if(modified===false)return true;
    if(s.store){
     const raw=JSON.stringify(await vault.inbox(s.id,data,true));
     if(!live(s))return false;
@@ -100,10 +102,17 @@ const SmsBox=(()=>{
     if(result.more)warning+=fa(result.more)+' فایل مانده. دوباره دریافت کنید.';
     if(config&&!total&&result.failed)throw Error('فایل‌ها خوانده نشدند. اندازه و مجوز خواندن را بررسی کنید.');
    }
-   const summary=fa(added)+' تازه · '+fa(dup)+' مشابه · '+fa(skip)+' نامعتبر یا حساس';
+   const summary=[added?fa(added)+' تازه':'',dup?fa(dup)+' مشابه':'',skip?fa(skip)+' نامعتبر یا حساس':''].filter(Boolean).join(' · ')||'پیامک تازه‌ای نیست';
    s.info=(local?'':'دریافت خودکار · ')+summary+(skip?' · فایل اصلی را نگه دارید.':'');
    if(warning)s.error=warning;
-   if(!local)d.last=fd(Date.now(),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+(s.error||s.info);
+   // A quick app switch often finds an unchanged inbox. Avoid another encryption and
+   // localStorage write (and a resulting storage event in every open tab).
+   if(!local){
+    d.last=fd(Date.now(),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+(s.error||s.info);
+    if(!config&&!total&&Object.keys(d.files).length===Object.keys(s.data.files).length){
+     s.data.last=d.last;return false;
+    }
+   }
   });
   if(!ok||!live(s))return;
   if(config&&$('#smsConfig'))return start();
@@ -125,7 +134,7 @@ const SmsBox=(()=>{
  function review(s,r){
   const x=remaining(s).find(x=>x.receipt===r);
   if(!x)return;
-  smsReview(x,s.data.rules[x.rule],remaining(s));
+  smsReview(x,s.data.rules,remaining(s));
   $('#ignoreSms').onclick=async()=>{
    await change(s,d=>{
     d.ignored=[...d.ignored,r].slice(-2000);
@@ -143,11 +152,11 @@ const SmsBox=(()=>{
   if(!Object.keys(accounts).length)return needs('newAccount','ابتدا حساب مربوط به پیامک را بسازید.');
   const s=active;
   show('پیامک بانکی','<p class="rt">تا تأیید شما مانده تغییر نمی‌کند. '+(s.store?'صندوق رمزدار روی همین دستگاه است.':'فقط برای تمرین با دادهٔ ساختگی.')+'</p>'+
-   '<div role="status" id="smsState" class="rt mt"></div><div id="smsList" class="smsQueue"></div>'+
+   '<h3 id="smsCount" class="mt"></h3><div role="status" id="smsState" class="rt"></div><div id="smsList" class="smsQueue"></div>'+
    (s.store?'<button id="smsPull" data-inbox class="primary full mt">دریافت دوباره</button>':'')+
-   '<form id="messageForm"><textarea id="pasteText" class="mt" aria-label="متن پیامک" maxlength="131072" autocomplete="off" spellcheck="false" placeholder="یک یا چند پیامک را اینجا بچسبانید"></textarea>'+
+   '<details '+(remaining(s).length?'':'open')+'><summary>ورود دستی یا فایل میان‌بر</summary><form id="messageForm"><textarea id="pasteText" class="mt" aria-label="متن پیامک" maxlength="131072" autocomplete="off" spellcheck="false" placeholder="یک یا چند پیامک را اینجا بچسبانید"></textarea>'+
    '<div class="between"><button type="button" id="tryMessage" class="plain">نمونه</button><button data-inbox class="primary">بررسی متن</button></div></form>'+
-   '<button type="button" id="chooseSms" data-inbox class="secondary full mt">دریافت از فایل متنی</button><input hidden type="file" accept=".txt,text/plain" multiple id="smsFiles">'+
+   '<button type="button" id="chooseSms" data-inbox class="secondary full mt">دریافت از فایل متنی</button><input hidden type="file" accept=".txt,text/plain" multiple id="smsFiles"></details>'+
    (s.store?'<button id="smsSetup" class="secondary full mt" data-inbox></button>':'')+
    '<details class="mt"><summary>میان‌بر محلی آیفون</summary><p class="rt">در Shortcuts از Automation، گزینهٔ Message را با فرستندهٔ بانک و Run Immediately بسازید. پیام‌های رمز را ابتدا کنار بگذارید. در Text چهار خط زیر را با متغیرهای تاریخ، فرستنده و محتوا بسازید.</p>'+
    '<p dir="ltr">###SMS<br>Current Date (ISO 8601)<br>Shortcut Input → Sender<br>Shortcut Input → Content</p>'+
@@ -177,12 +186,18 @@ const SmsBox=(()=>{
   }
  }
  function setup(s){
-  show('دریافت خودکار','<p class="rt">اختیاری، برای میان‌بر قبلی سرمایه که در پوشهٔ sms مخزن خصوصی فایل متنی می‌سازد. هنگام باز کردن دفتر و اتصال مجدد بررسی می‌شود. PLUS فایل‌های مخزن را تغییر نمی‌دهد.</p>'+
-   '<p class="rt mt">پیامک در تاریخچهٔ Git می‌ماند. دریافتِ سرمایهٔ قدیمی را هم‌زمان فعال نگذارید چون ممکن است فایل را پاک کند. پیش از ارسال در میان‌بر، رمزها را حذف کنید. برای نگهداری فقط روی گوشی از فایل محلی استفاده کنید.</p>'+
+  const connected=!!s.data.config;
+  show('دریافت خودکار',(connected?'<div class="preview">'+row('مخزن متصل','<bdi>'+esc(s.data.config.repo)+'</bdi>')+
+   '<p class="rt">'+esc(s.error||s.data.last||'برای بررسی، دریافت دوباره را بزنید.')+'</p></div>':
+   '<p class="rt">برای میان‌بر آیفون که در پوشهٔ sms مخزن خصوصی فایل می‌سازد. هنگام بازگشت به دفتر و اتصال مجدد، پیامک‌ها خوانده می‌شوند.</p>')+
+   '<p class="rt mt">پیامک ارسالی در تاریخچهٔ Git می‌ماند. رمزها را در میان‌بر فیلتر کنید و دریافت سرمایهٔ قدیمی را خاموش کنید.</p>'+
+   (connected?'<details><summary>تغییر مخزن یا تمدید توکن</summary>':'')+
    '<form id="smsConfig"><label>مخزن خصوصی مجزا<input id="smsRepo" dir="ltr" placeholder="owner/repository" autocomplete="off" required value="'+esc(s.data.config?.repo||'')+'"></label>'+
+   '<a class="plain full mt" href="https://github.com/settings/personal-access-tokens/new?name=Sarmaye-PLUS-SMS&amp;expires_in=90&amp;contents=read" target="_blank" rel="noopener noreferrer">ساخت توکن خواندن در GitHub ↗</a>'+
    '<label>توکن اختصاصی GitHub با دسترسی خواندن<input id="smsToken" type="password" autocomplete="off" maxlength="252" dir="ltr" required></label>'+
-   '<p class="rt">Fine-grained · فقط همین مخزن · Contents با مجوز Read-only. توکن نوشتن میان‌بر را وارد نکنید. توکن خواندن روی این دستگاه رمزگذاری و از پشتیبان جدا می‌شود.</p>'+
-   '<p id="smsProblem" role="alert" class="neg"></p><button class="primary full mt">آزمایش و فعال‌سازی</button></form>'+
+   '<p class="rt">در Only select repositories فقط همین مخزن را انتخاب کنید. Contents را روی Read-only بگذارید. توکن نوشتن میان‌بر را وارد نکنید. توکن خواندن روی این دستگاه رمزگذاری و از پشتیبان جدا می‌شود.</p>'+
+   '<button class="primary full mt">آزمایش و فعال‌سازی</button></form>'+(connected?'</details>':'')+
+   '<p id="smsProblem" role="alert" class="neg"></p>'+
    (s.data.config?actionBtn('smsOff','قطع اتصال و حذف توکن'):'')+
    (s.data.ignored.length?actionBtn('resetIgnored','بررسی دوبارهٔ کنارگذاشته‌ها'):'')+
    (s.invalid?actionBtn('discardBox','پاک کردن صندوق بازنشدنی این دستگاه'):'')+link('sms','بازگشت','plain full mt'));
@@ -198,7 +213,7 @@ const SmsBox=(()=>{
   };
   form.onsubmit=e=>{
    e.preventDefault();
-   const cfg={repo:$('#smsRepo').value.trim(),token:$('#smsToken').value.trim()};
+   const cfg={repo:$('#smsRepo').value.trim().replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,''),token:$('#smsToken').value.trim()};
    $('#smsToken').value='';
    run(()=>ingest(s,null,cfg));
   };
