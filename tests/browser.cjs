@@ -27,6 +27,7 @@ const server=http.createServer((req,res)=>{
    t.setDefaultTimeout(4000);await t.goto(url);await t.waitForSelector('#bootNotice',{state:'detached'});return t;
   }
   const action=k=>p.locator('[data-do="'+k+'"]:visible').first().click();
+  const card=k=>p.locator('[data-action="'+k+'"]').first().click();
   const sub=k=>p.locator('dialog[open] [data-do^="'+k+'"]').first().click();
   const submit=()=>p.locator('dialog[open] form button.primary').last().click();
   const fill=async v=>{for(const [k,val] of Object.entries(v))await p.locator('dialog[open] [name="'+k+'"]').fill(String(val))};
@@ -38,7 +39,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱]|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +61,13 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=18.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=18.2');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۸٫۲/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۹٫۰/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 18.2 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 19.0 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -86,44 +87,48 @@ const server=http.createServer((req,res)=>{
     },symbol);
     await route.fulfill({json:payload});
    });
-   await action('report');assert.equal(await p.inputValue('#scoreScope'),'home');
-   assert.equal(await p.textContent('.scoreHero strong'),await p.evaluate(()=>money(all.summary.net)));
-   assert.equal(requests.length,0);await p.click('#part-property summary');
-   assert.ok(await p.isVisible('#part-property .line'));
-   for(const id of ['month3','month6','month12','previousMonth','nowMonth','last30']){
-    await p.click('#'+id);await p.waitForSelector('#scoreDay');
-   }
-   assert.equal(await p.getAttribute('#scoreDay','max'),'29');
-   await p.locator('#scoreDay').tap({position:{x:10,y:60}});
-   assert.ok(Number(await p.inputValue('#scoreDay'))<5);
-   for(const code of ['USD','GOLD18']){
-    await p.click('#'+code);await p.waitForSelector('#scoreDay');
-    assert.equal(await p.textContent('.scoreHero strong'),'—');
-    assert.match(await p.innerText('#reportBody'),/۲ روز بدون نرخ/);
+   await action('report');assert.equal(await p.getAttribute('.scope','data-scope'),'home');
+   const net=()=>p.evaluate(()=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(all.summary.net));
+   assert.equal(await p.textContent('.big bdi'),await net());
+   assert.equal(requests.length,0);await p.click('.row[data-action="group:home"]');
+   assert.ok(await p.isVisible('#sheet .pair'));await card('close');
+   for(const period of [3,6,12]){await card('period:'+period);await p.waitForSelector('#plot svg')}
+   for(const k of ['previous','current','last30']){await card('custom');await card('quick:'+k);await p.waitForSelector('#plot svg')}
+   const start=Number(await p.getAttribute('#plot','aria-valuemin'));
+   assert.equal(Number(await p.getAttribute('#plot','aria-valuemax'))-start,29);
+   await p.locator('#plot').tap({position:{x:50,y:60}});
+   assert.ok(Number(await p.getAttribute('#plot','aria-valuenow'))-start<5);
+   for(const code of ['usd','gold']){
+    await card('unit:'+code);await p.waitForSelector('#plot svg');
+    assert.ok(await p.isVisible('.big bdi'));
+    assert.match(await p.innerText('.status'),/آخرین نرخ/);
+    assert.ok(await p.locator('#plot [stroke-dasharray="4 5"]').count());
+    await card('quality');assert.match(await p.innerText('#sheetBody'),/۱ روز/);await card('close');
    }
    assert.equal(requests.length,2);assert.ok(requests.every(url=>/^https:\/\/raw\.githubusercontent\.com\/iran-market\/iran-market\.github\.io\/main\/data\/history\/(USD_IRR_FREE|GOLD_18K_IRR)\.json$/.test(url)));
-   await p.click('#IRT');await p.click('#performanceTab');await p.click('#scoreEffects');await p.click('#backReport');
-   assert.equal(await p.getAttribute('#performanceTab','aria-pressed'),'true');
-   await sub('close');
+   await card('unit:irt');await card('tab:performance');await p.click('#scoreEffects');await p.click('#backReport');
+   assert.equal(await p.getAttribute('[data-action="tab:performance"]','aria-pressed'),'true');
+   await card('exit');
    for(const k of ['finance','exchange','property']){
-    await action('page:'+k);await action('report');assert.equal(await p.inputValue('#scoreScope'),k);
-    await p.selectOption('#scoreScope','home');
-    assert.equal(await p.textContent('.scoreHero strong'),await p.evaluate(()=>money(all.summary.net)));
-    await sub('close');
+    await action('page:'+k);await action('report');assert.equal(await p.getAttribute('.scope','data-scope'),k);
+    await card('filter');await card('scope:home');
+    assert.equal(await p.textContent('.big bdi'),await net());
+    await card('exit');
    }
-   await action('page:home');await action('report');await p.click('#USD');await p.waitForSelector('#scoreDay');
+   await action('page:home');await action('report');await card('unit:usd');await p.waitForSelector('#plot svg');
    assert.equal(requests.length,2);
    for(const width of [320,390,1366]){
     await p.setViewportSize({width,height:750});
-    for(const tab of ['assetsTab','performanceTab']){
-     await p.click('#'+tab);
+    for(const tab of ['assets','performance']){
+     await card('tab:'+tab);
      assert.ok(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth+1));
     }
    }
-   await sub('close');assert.equal(await snapshot(),before);
-   await action('eye');await action('report');assert.equal(await p.locator('#scoreDay,.scoreRing').count(),0);
-   assert.equal(await p.textContent('.scoreHero strong'),'••••••');
-   await p.context().close();console.log('PASS 18.2 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await card('exit');assert.equal(await snapshot(),before);
+   await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
+   assert.match(await p.textContent('.big'),/••••••/);
+   await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
+   await p.context().close();console.log('PASS 19.0 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -381,23 +386,23 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۸٫۲/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۱۹٫۰/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
-  await action('report');assert.equal(await p.locator('.meter').count(),0);await sub('close');await action('eye');
+  await action('report');assert.equal(await p.locator('.meter').count(),0);await card('exit');await action('eye');
   await action('form:expense');assert.ok(await p.locator('#entry [name=amount]').evaluate(e=>e===document.activeElement));
   await fill({amount:'۲۵۰۰۰٫۵',category:'خوراک'});await submit();await closed();
-  await action('report');await p.click('#last30');await p.click('#performanceTab');
+  await action('report');await card('custom');await card('quick:last30');await card('tab:performance');
   await p.locator('.reportCategory').filter({hasText:'خوراک'}).click();
   assert.equal(await p.locator('#results .item').count(),1);
   await p.waitForSelector('#results .value:visible');
   assert.equal(await p.textContent('#results .value'),await p.evaluate(()=>money(25000.5)));
   await p.click('#results .item');await p.click('#backResults');await p.click('#backReport');
-  assert.equal(await p.getAttribute('#last30','aria-pressed'),'true');
-  await p.click('#customPeriod');await p.fill('[name=since]','1400/13/01');await p.locator('[name=until]').focus();
-  await p.waitForFunction(()=>document.querySelector('#reportBody').textContent.includes('نامعتبر'));
-  await sub('close');
+  assert.equal(await p.getAttribute('.periods [data-action="custom"]','aria-pressed'),'true');
+  await card('custom');await p.fill('#dates [name=from]','1400/13/01');await card('submit');
+  assert.match(await p.innerText('#dates #error'),/نامعتبر/);await card('close');
+  await card('exit');
   await action('list:home');await p.click('#historyOptions summary');await p.selectOption('[name=pickKind]','expense');
   await p.fill('#query','خوراك');await p.waitForFunction(()=>document.querySelectorAll('#results .item').length===1);
   await p.click('#results .item');await p.click('#backResults');assert.equal(await p.inputValue('#query'),'خوراك');
@@ -420,7 +425,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 18.2 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 19.0 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -478,7 +483,7 @@ const server=http.createServer((req,res)=>{
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),w+' '+k);
    }
   }
-  await action('report');await p.click('#last30');await p.waitForSelector('#reportBody .line');await sub('close');
+  await action('report');await card('custom');await card('quick:last30');await p.waitForSelector('#plot svg');await card('exit');
   await action('list:home');await p.fill('#query','خرید');await p.waitForTimeout(200);assert.ok(await p.locator('#results button').count());await sub('close');
   await action('offline');await p.click('#prepareOffline');await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);
   // Wait for all three package probes before intentionally killing the origin.
@@ -492,6 +497,7 @@ const server=http.createServer((req,res)=>{
   if(b.browserType()===chromium)await p.context().setOffline(true);
   await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#view:visible');
   assert.equal(await snapshot(),before);
+  await action('report');await p.waitForSelector('#plot svg');await card('exit');
   await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));
   if(b.browserType()===chromium)await p.context().setOffline(false);
   await action('page:more');await action('backups');await p.click('#previousDevice');await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0');await sub('close');

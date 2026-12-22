@@ -495,13 +495,61 @@ function dayNumber(at){
 }
 // Only replay already resolved rows. Filtering the raw journal before
 // reversals and corrections would bring cancelled transactions back to life.
-function closing(rows,blank,end){
+function closing(rows,blank,end,visit){
  const state=initial(blank);
- for(const r of rows){
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i];
   if(dayNumber(r.at)>end)break;
   apply(state,r);
+  if(visit)visit(state,r,rows[i+1]);
  }
  return state;
+}
+// Correct imported balances only in projections. A definition needed early
+// by a lease can carry a later appraisal. Keep its journal entry immutable.
+function propertySchedule(rows){
+ const homes=new Map(),events=new Map(),opener=new Map();
+ const add=(table,d,n)=>table.set(d,cashAdd(table.get(d)||0,n));
+ for(const r of rows){
+  const d=dayNumber(r.at);
+  if(r.kind==='newPlace'){
+   const share=r.owner?.share??100,points=new Map();
+   const purchase=r.purchase&&dayNumber(r.purchase.at);
+   if(purchase!=null)points.set(purchase,Math.round(r.purchase.value*share/100));
+   for(const p of r.prices||[]){
+    const at=dayNumber(p.at);
+    if(purchase==null||at>=purchase)points.set(at,Math.round(p.value*share/100));
+   }
+   if(!r.prices?.length)points.set(Math.max(d,purchase??d),r.amount);
+   if(!points.size)points.set(Math.max(d,purchase??d),r.amount);
+   homes.set(r.id,{name:r.name,points,share,defined:d,acquired:purchase});
+   add(opener,d,-r.amount);
+   add(events,d,-r.amount);
+  }else if(r.kind==='mark'){
+   const home=homes.get(r.property);
+   if(!home)continue;
+   home.points.set(d,Math.round(r.amount*home.share/100));
+   add(events,d,-r.diff.property);
+  }
+ }
+ for(const h of homes.values()){
+  h.list=[...h.points].sort((a,b)=>a[0]-b[0]);
+  let last=0;
+  for(const [d,v] of h.list){add(events,d,v-last);last=v}
+  add(opener,...h.list[0]);
+ }
+ const offsets=[...events].sort((a,b)=>a[0]-b[0]);
+ let total=0;
+ for(const pair of offsets){total=cashAdd(total,pair[1]);pair[1]=total}
+ function value(h,d,estimate=false){
+  const k=h.list.findLastIndex(([date])=>date<=d);
+  if(k<0)return {price:0,missing:d>=h.defined&&h.acquired==null};
+  const [day,price]=h.list[k],next=h.list[k+1];
+  if(estimate&&day<d&&next&&price>0&&next[1]>0)
+   return {day,price:Math.round(price*(next[1]/price)**((d-day)/(next[0]-day))),estimated:true};
+  return {day,price};
+ }
+ return {homes,opener,value,offset:d=>offsets.findLast(([at])=>at<=d)?.[1]||0};
 }
 function reportTotals(rows){
  const out={income:0,expense:0,opening:0,gain:0,net:0,installments:0,proceeds:0};
@@ -602,7 +650,16 @@ function performance(rows,now,period){
    buckets[i]=cashAdd(buckets[i],cashAdd(d.net,-d.opening));
    income=cashAdd(income,d.income);expense=cashAdd(expense,d.expense);openings=cashAdd(openings,d.opening);
  }
- for(let i=1;i<buckets.length;i++)buckets[i]=cashAdd(buckets[i],buckets[i-1]);
+ const history=propertySchedule(rows);
+ let adjustment=history.offset(start);
+ for(let i=1;i<buckets.length;i++){
+   const o=history.opener.get(start+i)||0;
+   openings=cashAdd(openings,o);
+   buckets[i]=cashAdd(buckets[i],buckets[i-1]);
+   const next=history.offset(start+i);
+   buckets[i]=cashAdd(buckets[i],cashAdd(cashAdd(next,-adjustment),-o));
+   adjustment=next;
+ }
  return {series:buckets,change:buckets.at(-1),income,expense,openings};
 }
 function demo(now){
@@ -622,6 +679,6 @@ function demo(now){
  at(0,'expense',1250000,{note:'خرید روزانه',account:'wallet'});
  return events;
 }
-return {closing,fxValue,reportTotals,dayNumber,historyKinds,rialProposal,cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
+return {propertySchedule,closing,fxValue,reportTotals,dayNumber,historyKinds,rialProposal,cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
 })();
 if(typeof module!=='undefined')module.exports=Book;

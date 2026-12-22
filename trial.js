@@ -350,7 +350,7 @@ const Trial=(()=>{
        }
      }
      const prices=(x.prices||[]).map(r=>({at:dateOf(r.date),value:r.value})).sort((a,b)=>a.at-b.at);
-     if(prices.length&&prices.at(-1).at<dateOf(x.valueDate))prices.push({at:dateOf(x.valueDate),value:x.value});
+     if(!prices.length||prices.at(-1).at<dateOf(x.valueDate))prices.push({at:dateOf(x.valueDate),value:x.value});
      if(partial)partners.set(id,0);
      insert('p_'+id,Math.min(first,dateOf(x.valueDate)),'newPlace',partial?Math.round(x.value*share/100):x.value,
       {name:x.name,type:propertyMap[x.type],...(prices.length?{prices}:{}),...(x.purchase?{purchase:{at:dateOf(x.purchase.date),value:x.purchase.value,fees:x.purchase.fees??0}}:{}),...(partial?{owner:{share,partner:x.partner?.trim(),total:x.value,...(x.collector==='partner'?{collector:'partner'}:{})}}:{})});
