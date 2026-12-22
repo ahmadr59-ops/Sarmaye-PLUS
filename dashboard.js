@@ -44,7 +44,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 18.0</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 18.1</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -88,7 +88,7 @@ function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
  const reports=[['report','chart','گزارش مالی'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
  if(trial||saved)reports.push([trial?'migrationReport':'plusReport','import','گزارش انتقال']);
- const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۱۸٫۰']];
+ const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۱۸٫۱']];
  const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  const storage=[['backups','backup','پشتیبان و بازیابی'],['security','lock','قفل و ورود سریع']];
@@ -97,12 +97,12 @@ function morePage(){
  return '<div class="menuGroups">'+(!trial&&!saved?savedLinks():'')+
  (!trial?menuGroup('اطلاعات و امنیت',storage):'')+menuGroup('گزارش و سوابق',reports)+
  menuGroup(trial?'دفتر موقت':saved?'دفتر منتقل‌شده':bookLabel(),books)+(!trial?menuGroup('برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':'نسخهٔ آزمایشی ۱۸٫۰ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.')+'</p>';
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':'نسخهٔ آزمایشی ۱۸٫۱ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.')+'</p>';
 }
 function whatsNew(){
- show('تازه‌های نسخهٔ ۱۸٫۰',[
- ['sms','از پیامک تا قرارداد','اجاره، ودیعه، هزینهٔ ملک، وام و معاملهٔ ارز را از پیامک ثبت کنید. برای دریافت قبلی، تطبیق را بزنید.'],
- ['property','اجاره و سهم شریک','چک را به اجارهٔ ثبت‌شده وصل کنید. در هزینهٔ مشترک، سهم شریک را جدا بگیرید.'],
- ['finance','کنترل مانده','اگر قبلاً املاک را منتقل کرده‌اید، در حساب‌ها بررسی کنید که ارزش همان ملک در حساب سرمایه‌گذاری هم تکرار نشده باشد.']
+ show('تازه‌های نسخهٔ ۱۸٫۱',[
+ ['chart','تابلوی بازار','در صرافی، نرخ هفت ارز، هر گرم طلای ۱۸ عیار، سکه امامی، اونس و بیت‌کوین را ببینید. قیمت‌های دلخواه را از «همه و تنظیمات» انتخاب کنید.'],
+ ['exchange','ارزش روز دارایی ارزی','برای ثبت خودکار نرخ در دفتر، گزینهٔ دوم تابلو را روشن کنید. نرخ دستی امروز حفظ می‌شود. اختلاف زیاد به تأیید شما نیاز دارد.'],
+ ['device','مشاهدهٔ آفلاین','زمان هر قیمت جداست. قیمت قدیمی فقط برای مشاهده می‌ماند.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

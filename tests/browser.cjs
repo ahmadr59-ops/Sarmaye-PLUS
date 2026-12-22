@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫۰|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,13 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=17.6');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=18.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۸٫۰/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۸٫۱/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 18.0 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 18.1 service worker and encrypted journal upgrade');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -260,9 +260,71 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(await p.evaluate(()=>[all.summary.cash,all.state.expense,Object.values(all.state.cash)[1]]),[606950,6050,15000]);
    await p.context().close();console.log('PASS SMS rent, cheque attachment, deposit correction, cost recovery, FX match, loan and encrypted reload');
   }
+  {
+   p=await fresh(360);await action('security');await secure();
+   await add('fxStart',{quantity:10,amount:1000000});
+   let hits=0,price=110000;
+   const routePrice=async route=>{
+    hits++;
+    // The real feed keeps milliseconds in updatedMs but truncates updatedAt to seconds.
+    const t=Date.now();
+    const day=await p.evaluate(t=>Book.localDay(t),t);
+    const row=x=>({source:'TGJU',stale:false,proxy:false,fetchedMs:t,...x});
+    const json={v:2,updatedMs:t,updatedAt:new Date(Math.floor(t/1000)*1000).toISOString(),jalali:{...day,m:day.m-1},rates:{
+     USD:row({toman:price}),EUR:row({toman:120000}),GOLD18:row({toman:24187000}),SEKE:row({toman:240000000}),BTC:row({usd:65000}),ONS:row({usd:3072.15})}};
+    await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
+   };
+   await p.route('https://raw.githubusercontent.com/ahmadr59-ops/Sarafi-APP/rates/rates.json',routePrice);
+   await action('page:exchange');
+   const shown=()=>p.waitForFunction(()=>document.querySelector('#marketBoard')?.innerText.includes('۲۴٬۱۸۷٬۰۰۰'));
+   await shown();
+   const metrics=()=>p.evaluate(()=>[all.state.rates.USD,all.summary.net,all.summary.cash,all.state.basis.USD,all.state.realized.USD,all.rows.filter(x=>x.kind==='rate').length]);
+   assert.deepEqual(await metrics(),[0,1000000,0,1000000,0,0]);
+   assert.equal(hits,1);
+   await action('market');await p.waitForSelector('#autoLedger');
+   assert.equal(await p.locator('.marketLine').count(),11);
+   await p.locator('dialog details').filter({hasText:'انتخاب قیمت'}).locator('summary').click();
+   await p.check('#watchList input[value=BTC]');
+   await p.check('#autoLedger');await p.waitForSelector('#applyPrices');await sub('close');
+   await p.waitForFunction(()=>all.state.rates.USD===110000);
+   assert.deepEqual(await metrics(),[110000,1100000,0,1000000,0,1]);
+   assert.equal(await p.locator('.marketTile').count(),5);
+   const refreshed=p.waitForResponse(r=>r.url().endsWith('/rates/rates.json'));
+   await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await refreshed;
+   await p.waitForFunction(()=>!document.querySelector('#marketBoard').innerText.includes('در حال دریافت'));
+   assert.equal((await metrics())[5],1);
+   // A fresh launch must wait for unlock, then value the holding even on Home.
+   price=112000;
+   const beforeUnlock=hits;
+   await p.reload();await p.waitForSelector('#loginPass');assert.equal(hits,beforeUnlock);
+   await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.waitForFunction(()=>!studioLocked&&all.state.rates.USD===112000);
+   assert.deepEqual(await metrics(),[112000,1120000,0,1000000,0,2]);
+   price=150000;
+   await action('page:exchange');await action('market');await p.click('#readPrices');
+   await p.waitForFunction(()=>document.querySelector('#marketResult').innerText.includes('۱۵٪'));
+   assert.equal(await p.isChecked('#marketResult input[value=USD]'),false);
+   await sub('close');await p.waitForFunction(()=>document.querySelector('#marketBoard').innerText.includes('نیازمند تأیید'));
+   assert.equal((await metrics())[0],112000);
+   await add('rate',{amount:105000});
+   await action('market');await p.click('#readPrices');
+   await p.waitForFunction(()=>document.querySelector('#marketResult').textContent.includes('دستی امروز'));
+   assert.ok(await p.isDisabled('#marketResult input[value=USD]'));
+   await p.uncheck('#autoBoard');await sub('close');
+   const total=hits;await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await action('page:exchange');
+   await shown();assert.equal(await p.locator('.marketTile').count(),5);assert.equal(hits,total);
+   assert.equal((await metrics())[0],105000);
+   for(const width of [320,390,1200]){
+    await p.setViewportSize({width,height:844});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   }
+   await action('market');assert.equal(await p.isChecked('#autoBoard'),false);await sub('close');
+   await p.context().close();console.log('PASS market board, watch list, explicit auto valuation, deduplication, jump and manual-rate guards, cached reload');
+  }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۸٫۰/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۱۸٫۱/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -301,7 +363,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 18.0 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 18.1 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();

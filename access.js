@@ -51,7 +51,7 @@ function cover(){
  clearAway();
  shell.hidden=true;
  leaveMigration(false);
- studioLocked=true;SmsBox.clear();pending?.abort();pending=null;vault?.drop();
+ studioLocked=true;MarketBoard.pause();SmsBox.clear();pending?.abort();pending=null;vault?.drop();
  gate.hidden=false;
  if(modal.open)modal.close();
  modal.replaceChildren();releaseFile();
