@@ -1,6 +1,14 @@
 # Sarmaye PLUS
 
-نسخهٔ آزمایشی ۱۸٫۱ برای مدیریت یکپارچهٔ مالی، صرافی و املاک با رابط فارسی.
+نسخهٔ آزمایشی ۱۸٫۲ برای مدیریت یکپارچهٔ مالی، صرافی و املاک با رابط فارسی.
+
+## کارنامه مالی در ۱۸٫۲
+
+روی آیکون نمودار بالای صفحه بزنید یا از «بیشتر» وارد «کارنامه مالی» شوید. در صفحه‌های مالی، صرافی و املاک همان بخش انتخاب می‌شود. از فهرست بالای کارنامه می‌توانید به «همهٔ بخش‌ها» برگردید. در نمودار، انگشت را روی روزهای مختلف حرکت دهید. برای جزئیات، قسمت‌های حلقه، ردیف دارایی یا مبلغ درآمد و هزینه را لمس کنید.
+
+وضعیت دارایی از ثبت‌های معتبر دفتر، پس از اعمال برگشت‌ها و اصلاحات و به تاریخ اقتصادی هر ثبت بازسازی می‌شود. ارزش املاک و دیگر دارایی‌ها آخرین ارزش ثبت‌شده تا پایان هر روز است. تغییر مانده تفاوت با پایان روز پیش از شروع بازه است و مانده‌های اولیه را هم در بر می‌گیرد. عملکرد مالی رویدادها را بر اساس بخش ثبت آن‌ها دسته‌بندی می‌کند. اجاره و هزینهٔ ملک به سهم مالک در جمع درآمد و هزینه منظور می‌شوند. برای مقایسه با دورهٔ قبل، بازه‌ای هم‌طول بلافاصله پیش از بازهٔ انتخابی لازم است.
+
+با انتخاب دلار یا طلای ۱۸ عیار، فقط فایل‌های عمومی قیمت از GitHub خوانده می‌شوند. سابقه از [Iran Market](https://github.com/iran-market/iran-market.github.io) با منبع TGJU و واحد تومان است. برای امروز از نرخ همان روز تابلوی بازار استفاده می‌شود. روزهای بدون قیمت معتبر، نرخ‌های متعارض و موارد دارای هشدار کیفیت با قیمت امروز پر نمی‌شوند. تغییر معادل دلاری یا طلایی دارایی بازده سرمایه‌گذاری نیست. کارنامه ثبت مالی ایجاد نمی‌کند. قیمت‌های عمومی ذخیره‌شده در مرورگر، بسته به فضای دستگاه، آفلاین هم در دسترس‌اند.
 
 ## تابلوی بازار در ۱۸٫۱
 
@@ -95,6 +103,6 @@
 
 Serve the release directory as-is over HTTPS. The manifest and service worker use relative paths. The offline worker embeds a matching copy of the runtime files. Rebuild it before publishing any changes to those files.
 
-Rebuild with `node build-offline.cjs`. Verify with `node build-offline.cjs --check` and `node --test tests/*.test.cjs`. For the two browser suites, make Playwright and Chromium available and run `node tests/browser.cjs` and `node tests/device-browser.cjs`. Set `CHROME` to an alternate Chromium executable if needed. Set `BROWSER=webkit` to run the same suites with Playwright WebKit. Set `PREVIOUS_RELEASE` to the directory of an extracted 16.0, 16.1, 16.2 or 16.3 build to exercise an upgrade before the regular browser suite. The suites use synthetic records, simulate the directory picker and public quotes, and check encrypted file recovery using OPFS when available. They do not exercise an iPhone's native file picker.
+Rebuild with `node build-offline.cjs`. Verify with `node build-offline.cjs --check` and `node --test tests/*.test.cjs`. For the two browser suites, make Playwright and Chromium available and run `node tests/browser.cjs` and `node tests/device-browser.cjs`. Set `CHROME` to an alternate Chromium executable if needed. Set `BROWSER=webkit` to run the same suites with Playwright WebKit. Set `PREVIOUS_RELEASE` to the directory of an extracted previous release such as 18.1 to exercise an upgrade before the regular browser suite. The suites use synthetic records, simulate the directory picker and public quotes, and check encrypted file recovery using OPFS when available. They do not exercise an iPhone's native file picker.
 
 Vazirmatn is distributed under the SIL Open Font License 1.1. See [OFL.txt](OFL.txt).

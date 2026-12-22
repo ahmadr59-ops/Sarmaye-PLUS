@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫۰|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱]|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,70 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=18.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=18.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۸٫۱/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۸٫۲/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 18.1 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 18.2 service worker and encrypted journal upgrade');
+  }
+  {
+   p=await fresh(360);await action('switch');
+   const before=await snapshot(), requests=[];
+   await p.route('**/data/history/**',async route=>{
+    const req=route.request();requests.push(req.url());
+    const file=new URL(req.url()).pathname.split('/').pop();
+    const symbol=file.slice(0,-5);
+    const payload=await p.evaluate(symbol=>{
+     const data=[];
+     for(let ago=36;ago>0;ago--){
+      const at=Date.now()-ago*86400000,{y,m,d}=Book.localDay(at);
+      const close=symbol==='USD_IRR_FREE'?100000:25000000;
+      data.push({t:new Date(at).toISOString(),date_jalali:[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('/'),quality:ago===2?['stale']:[],close,low:close,high:close});
+     }
+     return {meta:{symbol,interval:'1d',source:'TGJU',unit:'toman',currency:'IRT',count:data.length},data};
+    },symbol);
+    await route.fulfill({json:payload});
+   });
+   await action('report');assert.equal(await p.inputValue('#scoreScope'),'home');
+   assert.equal(await p.textContent('.scoreHero strong'),await p.evaluate(()=>money(all.summary.net)));
+   assert.equal(requests.length,0);await p.click('#part-property summary');
+   assert.ok(await p.isVisible('#part-property .line'));
+   for(const id of ['month3','month6','month12','previousMonth','nowMonth','last30']){
+    await p.click('#'+id);await p.waitForSelector('#scoreDay');
+   }
+   assert.equal(await p.getAttribute('#scoreDay','max'),'29');
+   await p.locator('#scoreDay').tap({position:{x:10,y:60}});
+   assert.ok(Number(await p.inputValue('#scoreDay'))<5);
+   for(const code of ['USD','GOLD18']){
+    await p.click('#'+code);await p.waitForSelector('#scoreDay');
+    assert.equal(await p.textContent('.scoreHero strong'),'—');
+    assert.match(await p.innerText('#reportBody'),/۲ روز بدون نرخ/);
+   }
+   assert.equal(requests.length,2);assert.ok(requests.every(url=>/^https:\/\/raw\.githubusercontent\.com\/iran-market\/iran-market\.github\.io\/main\/data\/history\/(USD_IRR_FREE|GOLD_18K_IRR)\.json$/.test(url)));
+   await p.click('#IRT');await p.click('#performanceTab');await p.click('#scoreEffects');await p.click('#backReport');
+   assert.equal(await p.getAttribute('#performanceTab','aria-pressed'),'true');
+   await sub('close');
+   for(const k of ['finance','exchange','property']){
+    await action('page:'+k);await action('report');assert.equal(await p.inputValue('#scoreScope'),k);
+    await p.selectOption('#scoreScope','home');
+    assert.equal(await p.textContent('.scoreHero strong'),await p.evaluate(()=>money(all.summary.net)));
+    await sub('close');
+   }
+   await action('page:home');await action('report');await p.click('#USD');await p.waitForSelector('#scoreDay');
+   assert.equal(requests.length,2);
+   for(const width of [320,390,1366]){
+    await p.setViewportSize({width,height:750});
+    for(const tab of ['assetsTab','performanceTab']){
+     await p.click('#'+tab);
+     assert.ok(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth+1));
+    }
+   }
+   await sub('close');assert.equal(await snapshot(),before);
+   await action('eye');await action('report');assert.equal(await p.locator('#scoreDay,.scoreRing').count(),0);
+   assert.equal(await p.textContent('.scoreHero strong'),'••••••');
+   await p.context().close();console.log('PASS 18.2 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -324,14 +381,14 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۸٫۱/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۱۸٫۲/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
   await action('report');assert.equal(await p.locator('.meter').count(),0);await sub('close');await action('eye');
   await action('form:expense');assert.ok(await p.locator('#entry [name=amount]').evaluate(e=>e===document.activeElement));
   await fill({amount:'۲۵۰۰۰٫۵',category:'خوراک'});await submit();await closed();
-  await action('report');await p.click('#last30');
+  await action('report');await p.click('#last30');await p.click('#performanceTab');
   await p.locator('.reportCategory').filter({hasText:'خوراک'}).click();
   assert.equal(await p.locator('#results .item').count(),1);
   await p.waitForSelector('#results .value:visible');
@@ -363,7 +420,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 18.1 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 18.2 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
