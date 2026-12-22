@@ -1,4 +1,4 @@
-/* Local recognition. Keep only the fields needed for review, never the original text. */
+/* Recognition returns only structured fields. Pending texts live separately in the device inbox. */
 const Messages=(()=>{
  'use strict';
  const plain=s=>s.normalize('NFKC').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))
@@ -6,8 +6,10 @@ const Messages=(()=>{
   .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[\u200c\u00a0\t]/g,' ').trim();
  function extract(text){
   const raw=plain(text);
-  if(!raw||raw.length>1500)throw Error('یک پیامک کوتاه وارد کنید.');
-  if(/رمز|یک\s*بار\s*مصرف|کد تأیید|کد تایید|کد فعال|کد ورود|کد امنیت|پویا|تاییدیه|تأییدیه|نا موفق|عدم موفقیت|انجام نشده|نشد|ناموفق|لغو|برگشت|انجام نشد|مسدود|otp|password/i.test(raw.replaceAll('کارمزد','')))throw Error('پیام رمز، لغو یا عملیات ناموفق قابل ثبت نیست.');
+  if(!raw||raw.length>1500||text.length>1500)throw Error('یک پیامک کوتاه وارد کنید.');
+  const sensitive=raw.replace(/[\s\u200b-\u200d\ufeffـ\u064b-\u065f]+/g,'').replaceAll('کارمزد','');
+  if(/کد(?:تایید|تأیید|ورود|احراز|اعتبارسنجی|فعال|امنیت|یکبار)|احرازهویت|یکبارمصرف|verificationcode|securitycode|passcode|login(code|pin)|one[-]?time|cvv2?|رمز/i.test(sensitive)||
+     /رمز|یک\s*بار\s*مصرف|کد تأیید|کد تایید|کد فعال|کد ورود|کد امنیت|پویا|تاییدیه|تأییدیه|نا موفق|عدم موفقیت|انجام نشده|نشد|ناموفق|لغو|برگشت|انجام نشد|مسدود|otp|password/i.test(raw.replaceAll('کارمزد','')))throw Error('پیام رمز، لغو یا عملیات ناموفق قابل ثبت نیست.');
   const rows=raw.split(/\r?\n/).map(l=>l.split(/مانده|موجودی|کارمزد/)[0]).filter(Boolean);
   const body=rows.join('\n').replace(/(^|[\s:])(\d[\d,]*)([+-])(?=\s|$)/gm,'$1$3$2');
   // A purchase description and its debit sentence can refer to the same amount.
@@ -32,6 +34,26 @@ const Messages=(()=>{
   if(unit&&/ریال/.test(body)&&/تومان/.test(body))throw Error('واحدهای متناقض در پیامک.');
   const date=raw.match(/(?:^|\D)(1[34]\d{2}|\d{2})[/-](\d{1,2})[/-](\d{1,2})(?!\d)/);
   return {direction,value,unit,day:date?{y:date[1].length===2?(Number(date[1])>=80?1300:1400)+Number(date[1]):Number(date[1]),m:Number(date[2]),d:Number(date[3])}:null};
+ }
+ // Find an unambiguous amount in the original text, preserving its digits and layout.
+ // Never mark a balance, a fee or a different line just because the numbers agree.
+ function amountSpan(body,parsed){
+  const hits=[];
+  let offset=0;
+  for(const line of body.split('\n')){
+   const prefix=line.split(/مانده|موجود[یي]|کارمزد|كارمزد/)[0];
+   for(const hit of prefix.matchAll(/[0-9۰-۹٠-٩]+(?:[,٬،][0-9۰-۹٠-٩]+)*/g)){
+    if(Number(plain(hit[0]).replaceAll(',',''))!==parsed.value)continue;
+    const before=plain(prefix.slice(0,hit.index)),after=plain(prefix.slice(hit.index+hit[0].length));
+    const labeled=/(?:برداشت|خرید|کسر|واریز|پرداخت|وجه|بستانکار|بدهکار|مبلغ|قسط|تراکنش)\s*[:=]?\s*[+-]?$/.test(before);
+    const unit=/^[+-]?\s*(ریال|تومان)/.test(after);
+    const signed=/[+-]$/.test(before)||/^[+-]/.test(after);
+    if(!unit&&!labeled&&!signed)continue;
+    hits.push({start:offset+hit.index,end:offset+hit.index+hit[0].length});
+   }
+   offset+=line.length+1;
+  }
+  return hits.length===1?hits[0]:null;
  }
  function convert(info,unit){
   if(!['ریال','تومان'].includes(unit))throw Error('واحد مبلغ را مشخص کنید.');
@@ -125,6 +147,6 @@ const Messages=(()=>{
   if(eligible.length!==2||!other||!peer.clock||!item.clock)return {possible:true};
   return {possible:true,other,peer};
  }
- return {extract,convert,fingerprint,candidates,split,analyze,tomans,accountFor,transferPeer,bankName};
+ return {extract,amountSpan,convert,fingerprint,candidates,split,analyze,tomans,accountFor,transferPeer,bankName};
 })();
 if(typeof module!=='undefined')module.exports=Messages;

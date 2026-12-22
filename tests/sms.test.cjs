@@ -95,3 +95,20 @@ test('pair only unique opposite amounts in a narrow window, without fees or inst
  a.equal(pair(dest).other,'b');a.equal(pair(dest,[dest]).other,undefined);
  for(const candidate of [{clock:'10:19'},{installment:true},{hint:'1234'},{parsed:{...dest.parsed,fee:true}},{parsed:{...dest.parsed,value:100}},{parsed:{...dest.parsed,direction:-1}}])a.equal(pair({...dest,...candidate}),null);
 });
+test('19.1 highlights only the transaction span in original SMS digits and preserves line breaks',()=>{
+ for(const [body,digits] of [
+  ['بانک نمونه\nبرداشت ۱۲٬۳۴۵ ریال\nمانده ۱۲٬۳۴۵ ریال\nکارمزد ۱۲٬۳۴۵ ریال','۱۲٬۳۴۵'],
+  ['پرداخت قسط ١٢٣ تومان\nحساب **۱۲۳۴','١٢٣'],
+  ['واریز به سپرده: 111111111\nمبلغ: 15,000,000 ریال\nواریزکننده: نمونه','15,000,000'],
+  ['خرید از فروشگاه\n۱,۲۵۰,۰۰۰ ریال از حساب شما کسر شد.\nموجودی: ۸,۵۰۰,۰۰۰ ریال','۱,۲۵۰,۰۰۰'],
+  ['حساب **۱۲۳۴\n۲,۵۰۰+ ریال','۲,۵۰۰'],['برداشت3,512,470 ریال','3,512,470']
+ ]){
+  const {start,end}=M.amountSpan(body,M.extract(body));
+  a.equal(body.slice(start,end),digits);a.equal(start,body.indexOf(digits));
+ }
+ a.equal(M.amountSpan('مانده ۱۰۰ تومان\nکارمزد ۱۰۰ تومان',{value:100}),null);
+});
+test('19.1 rejects authentication texts before they can enter pending storage',async()=>{
+ for(const secret of ['رمز پویا','کد‌ ورود','کد احراز هویت','کد اعتبارسنجی','کد تایید','CVV2','verification code','passcode','OTP'])
+  await a.rejects(parse('واریز ۱۲۳۴ ریال\n'+secret+' 123456'));
+});

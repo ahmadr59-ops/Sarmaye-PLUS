@@ -491,6 +491,13 @@ summary:focus-visible{outline-offset:0}
 .smsQueue .choice{width:100%;display:flex;justify-content:space-between;text-align:start;line-height:1.8;margin-block:5px}
 .smsQueue small{font-size:.82em;color:inherit}
 #smsState{line-height:1.9}
+.smsOriginal{margin:8px 0;background:#f3f6ff;border-radius:13px}
+.smsOriginal button{color:var(--blue);width:100%;padding:0 13px;min-height:46px;font-size:.93rem}
+.smsOriginal button svg:last-child{margin-inline-start:auto;transform:rotate(-90deg)}
+.smsOriginal button[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.smsOriginal>div{border-top:1px solid #dfe6fb;margin:0 13px;padding:10px 0 13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;font-size:.96rem;user-select:text;-webkit-user-select:text}
+.smsOriginal mark{background:#caf2e6;color:#075545;border-radius:5px;font-weight:800;padding:0 3px}
+.smsMissing{margin-top:8px;color:var(--muted);font-size:.87rem}
 #messageForm textarea{display:block;width:100%;min-height:5em;resize:vertical}
 
 /* Cover both the app and the modal top layer without discarding drafts. */

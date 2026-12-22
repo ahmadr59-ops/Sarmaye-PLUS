@@ -10,6 +10,25 @@ const SmsBox=(()=>{
  function remaining(s){
   return s.data.queue.filter(x=>!all.receipts.has(x.receipt));
  }
+ // Only pending entries may retain a body. Never put it on an item passed to a form.
+ function prune(data){
+  if(!data.texts)return false;
+  const ids=new Set(data.queue.filter(x=>!all.receipts.has(x.receipt)).map(x=>x.receipt));
+  let changed=false;
+  for(const id of Object.keys(data.texts))if(!ids.has(id)){delete data.texts[id];changed=true}
+  return changed;
+ }
+ async function settled(){
+  const s=active;
+  if(!s||!live(s)||s.invalid)return;
+  if(s.busy){s.cleanup=true;return}
+  if(!s.dirty&&!prune(s.data))return;
+  s.dirty=true;
+  if(!await change(s,()=>true)&&live(s)){
+   s.error='پاک‌سازی متن‌های بررسی‌شده کامل نشد. صندوق را دوباره باز کنید.';
+   notify(s);
+  }
+ }
  function notify(s){
   if(!live(s))return;
   const items=remaining(s),count=items.length;
@@ -45,8 +64,9 @@ const SmsBox=(()=>{
    if(s.raw)s.data=await vault.inbox(s.id,JSON.parse(s.raw),false);
   }catch{s.error='صندوق رمزدار باز نشد. دفتر مالی تغییری نکرد. دریافت را دوباره تنظیم کنید.';s.invalid=true}
   if(!live(s))return;
-  s.busy=false;notify(s);
-  if(s.data.config)pull();
+  s.busy=false;s.cleanup=false;await settled();
+  if(!live(s))return;
+  notify(s);if(s.data.config)pull();
  }
  async function change(s,fn){
   if(!live(s)||s.busy)return false;
@@ -58,20 +78,22 @@ const SmsBox=(()=>{
    data.queue=[...data.queue.filter(x=>all.receipts.has(x.receipt)).slice(-500),...remaining(s)];
    const modified=await fn(data);
    if(!live(s))return false;
-   if(modified===false)return true;
+   if(!prune(data)&&modified===false&&!s.dirty)return true;
    if(s.store){
     const raw=JSON.stringify(await vault.inbox(s.id,data,true));
     if(!live(s))return false;
     if(localStorage.getItem(s.store)!==s.raw)throw Error('صندوق در صفحهٔ دیگری تغییر کرد. برنامه را دوباره باز کنید.');
     localStorage.setItem(s.store,raw);s.raw=raw;
    }
-   s.data=data;return true;
+   s.data=data;s.dirty=false;return true;
   }catch(e){s.error=e.name==='Error'?e.message:'ذخیرهٔ صندوق انجام نشد. فضای دستگاه را بررسی و دوباره تلاش کنید.';return false}
-  finally{s.busy=false;notify(s)}
+  finally{s.busy=false;notify(s);if(s.cleanup&&live(s)){s.cleanup=false;await settled()}}
  }
  async function ingest(s,local,config){
-  let added=0,skip=0,dup=0,total=0,first,reason,prior;
+  let added=0,recovered=0,skip=0,dup=0,total=0,first,reason,prior;
   const ok=await change(s,async d=>{
+   d.texts??={};
+   const missing=new Map(d.queue.filter(x=>!all.receipts.has(x.receipt)&&!d.texts[x.receipt]).map(x=>[x.receipt,x.bodyId||x.receipt]));
    const seen=new Set([...d.ignored,...all.receipts.keys(),...d.queue.map(x=>x.receipt)]);
    let pending=d.queue.filter(x=>!all.receipts.has(x.receipt)).length;
    const bodies=new Map(d.queue.map(x=>[x.bodyId||x.receipt,x.receipt]));
@@ -90,18 +112,23 @@ const SmsBox=(()=>{
      entry.bodyId=body;entry.receipt=r;delete entry.delivery;
      bodies.set(body,r);
      ids.push(r);
-     if(seen.has(r)){dup++;prior=all.receipts.get(r);first=r;continue}
+     if(seen.has(r)){
+      if(missing.get(r)===body&&!all.receipts.has(r)){
+       d.texts[r]=item.body;missing.delete(r);recovered++;
+      }else dup++;
+      prior=all.receipts.get(r);first=r;continue;
+     }
      if(pending++>=500)throw Error('صندوق بیش از ۵۰۰ مورد می‌شود. ابتدا موارد قبلی را بررسی کنید.');
-     seen.add(r);d.queue.push(entry);added++;first=r;
+     seen.add(r);d.texts[r]=item.body;d.queue.push(entry);added++;first=r;
     }
     if(id)d.files[id]=ids;
    };
-   let warning='';
+   let warning='',result;
    if(local){
     for(const f of await local())await accept(f);
    }else{
     if(config){d.config=config;d.files={};d.retry=[]}
-    const result=await SmsRelay.read(d.config,id=>d.files[id]?.every(r=>seen.has(r)),s.stop.signal,accept,d.retry);
+    result=await SmsRelay.read(d.config,id=>d.files[id]?.every(r=>seen.has(r)&&!missing.has(r)),s.stop.signal,accept,d.retry);
     d.retry=result.retry||[];
     for(const id of Object.keys(d.files))if(!result.live.has(id))delete d.files[id];
     if(result.absent)warning='اتصال برقرار است. پوشهٔ sms هنوز پیدا نشد. مسیر میان‌بر را بررسی کنید.';
@@ -109,7 +136,7 @@ const SmsBox=(()=>{
     if(result.more)warning+=fa(result.more)+' فایل مانده. دوباره دریافت کنید.';
     if(config&&!total&&result.failed)throw Error('فایل‌ها خوانده نشدند. اندازه و مجوز خواندن را بررسی کنید.');
    }
-   const summary=[added?fa(added)+' تازه':'',dup?fa(dup)+' مشابه':'',skip?fa(skip)+' نامعتبر یا حساس':''].filter(Boolean).join(' · ')||'پیامک تازه‌ای نیست';
+   const summary=[added?fa(added)+' تازه':'',recovered?fa(recovered)+' متن بازیابی شد':'',dup?fa(dup)+' مشابه':'',skip?fa(skip)+' نامعتبر یا حساس':''].filter(Boolean).join(' · ')||'پیامک تازه‌ای نیست';
    s.info=(local?'':'دریافت خودکار · ')+summary+(skip?' · فایل اصلی را نگه دارید.':'');
    if(warning)s.error=warning;
    // A quick app switch often finds an unchanged inbox. Avoid another encryption and
@@ -138,6 +165,35 @@ const SmsBox=(()=>{
  }
  window.addEventListener('online',pull);
  window.addEventListener('storage',e=>{if(active?.store&&e.key===active.store){if($('#smsList')||$('#smsConfig')||$('#ignoreSms'))modal.close();clear();if(!studioLocked)renderBox()}});
+ function preview(host,item,second=false){
+  const s=active,id=item.receipt;
+  const body=()=>live(s)&&!all.receipts.has(id)&&s.data.texts?.[id];
+  if(!body()){
+   host.className='rt smsMissing';
+   host.textContent=(second?'متن پیامک دوم':'متن این پیامک')+' در دسترس نیست. اگر فایل اصلی را دارید، دوباره وارد کنید.';
+   return;
+  }
+  host.className='smsOriginal';
+  const button=document.createElement('button'),content=document.createElement('div');
+  button.type='button';content.hidden=true;content.id=host.id+'Body';content.dir='rtl';
+  button.setAttribute('aria-controls',content.id);
+  const title=second?'متن پیامک دوم':'متن کامل پیامک';
+  function expand(open){
+   content.replaceChildren();
+   const text=open&&body();
+   content.hidden=!text;
+   button.setAttribute('aria-expanded',String(!!text));
+   button.innerHTML=I('list',18)+(text?'بستن ':'مشاهده ')+title+I('next',17);
+   if(!text)return;
+   const span=Messages.amountSpan(text,item.parsed);
+   if(!span){content.textContent=text;return}
+   const mark=document.createElement('mark');
+   mark.textContent=text.slice(span.start,span.end);
+   content.append(text.slice(0,span.start),mark,text.slice(span.end));
+  }
+  button.onclick=()=>expand(content.hidden);
+  expand(false);host.replaceChildren(button,content);
+ }
  function review(s,r){
   const x=remaining(s).find(x=>x.receipt===r);
   if(!x)return;
@@ -158,7 +214,8 @@ const SmsBox=(()=>{
  function start(){
   if(!Object.keys(accounts).length)return needs('newAccount','ابتدا حساب مربوط به پیامک را بسازید.');
   const s=active;
-  show('پیامک بانکی','<p class="rt">تا تأیید شما مانده تغییر نمی‌کند. '+(s.store?'صندوق رمزدار روی همین دستگاه است.':'فقط برای تمرین با دادهٔ ساختگی.')+'</p>'+
+  if(s.dirty)settled();
+  show('پیامک بانکی','<p class="rt">تا تأیید شما مانده تغییر نمی‌کند. '+(s.store?'متن پیامک تا بررسی در صندوق رمزدار این دستگاه می‌ماند.':'فقط برای تمرین با دادهٔ ساختگی.')+'</p>'+
    '<h3 id="smsCount" class="mt"></h3><div role="status" id="smsState" class="rt"></div><div id="smsList" class="smsQueue"></div>'+
    (s.store?'<button id="smsPull" data-inbox class="primary full mt">دریافت دوباره</button>':'')+
    '<details '+(remaining(s).length?'':'open')+'><summary>ورود دستی یا فایل میان‌بر</summary><form id="messageForm"><textarea id="pasteText" class="mt" aria-label="متن پیامک" maxlength="131072" autocomplete="off" spellcheck="false" placeholder="یک یا چند پیامک را اینجا بچسبانید"></textarea>'+
@@ -233,5 +290,5 @@ const SmsBox=(()=>{
    });
   };
  }
- return {clear,renderBox,start,learned,pull};
+ return {clear,renderBox,start,learned,pull,settled,preview};
 })();
