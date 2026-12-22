@@ -118,6 +118,7 @@ async function enterApp(pw){
  }
 }
 function background(leaving=false){
+ for(const button of modal.querySelectorAll('.smsOriginal [aria-expanded="true"]'))button.click();
  document.documentElement.classList.add('plusAway');
  for(const field of document.querySelectorAll('input[type=password]'))field.value='';
  if(migrationSession)leaveMigration(true);
