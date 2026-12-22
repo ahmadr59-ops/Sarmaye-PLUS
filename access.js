@@ -16,9 +16,9 @@ function lockMinutes(){
  }catch{}
  return 0;
 }
-function delayField(){
+function delayField(initial=lockMinutes()){
  return '<label class="lockDelay">قفل پس از رفتن به برنامهٔ دیگر<select id="lockDelay">'+
-  Object.entries(delays).map(([key,title])=>'<option value="'+key+'" '+(Number(key)===lockMinutes()?'selected':'')+'>'+title+'</option>').join('')+
+  Object.entries(delays).map(([key,title])=>'<option value="'+key+'" '+(Number(key)===initial?'selected':'')+'>'+title+'</option>').join('')+
   '</select></label><p class="rt delayHint" id="delayHint" hidden>تا پایان این زمان، هرکس به گوشیِ باز دسترسی داشته باشد می‌تواند بدون رمز به دفتر برگردد.</p>';
 }
 function delayHint(){
@@ -73,8 +73,9 @@ function launch(){
 function lockScreen(auto=false){
  cover();returnAuto=auto;
  gate.innerHTML='<form class="panel" id="login"><div class="lockSymbol">'+I('hidden',28)+'</div><h1>سرمایه قفل است</h1>'+
- pwField('loginPass','رمز برنامه')+delayField()+issueBox+'<button class="primary full">ورود با رمز</button>'+
- (vault.paired()?actionBtn('deviceLogin','ورود با کلید دستگاه'):'')+actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
+ (vault.paired()?actionBtn('deviceLogin','ورود با کلید دستگاه','primary'):'')+
+ pwField('loginPass','رمز برنامه')+delayField()+issueBox+'<button type="submit" class="full '+(vault.paired()?'secondary':'primary')+'">ورود با رمز</button>'+
+ actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
  delayHint();
  $('#lockDelay').onchange=delayHint;
  $('#lockInstall').onclick=()=>PlusOffline.panel();
@@ -91,7 +92,6 @@ function attemptAuto(){
 }
 async function enterApp(pw){
  if(pw===null&&pending)return;
- if(pending&&pw!==null)try{localStorage.removeItem(autoKey)}catch{}
  const choice=$('#lockDelay').value;
  $('#lockDelay').disabled=true;
  pending?.abort();const ctrl=pending=new AbortController();
@@ -111,13 +111,13 @@ async function enterApp(pw){
    pending=null;
    $('#lockDelay').disabled=false;
    if(pw===null){
-     try{localStorage.removeItem(autoKey)}catch{}
-     $('#accessIssue').textContent='ورود تأیید نشد. دوباره کلید دستگاه را امتحان کنید یا با رمز وارد شوید. درخواست خودکار خاموش است.';
+      $('#accessIssue').textContent='ورود تأیید نشد. دوباره کلید دستگاه را امتحان کنید یا با رمز وارد شوید.';
    }else $('#accessIssue').textContent='رمز نادرست است یا دفتر خوانده نشد.';
    if($('#deviceLogin'))$('#deviceLogin').disabled=false;
  }
 }
 function background(leaving=false){
+ SmsBox.forgetUndo();
  for(const button of modal.querySelectorAll('.smsOriginal [aria-expanded="true"]'))button.click();
  document.documentElement.classList.add('plusAway');
  for(const field of document.querySelectorAll('input[type=password]'))field.value='';
@@ -129,7 +129,6 @@ function background(leaving=false){
  }
  if(studioLocked){
    if(pending){
-    try{localStorage.removeItem(autoKey)}catch{}
     lockScreen(false);
    }
    if($('#lockDelay')){$('#lockDelay').value=String(lockMinutes());delayHint()}
@@ -189,18 +188,21 @@ function accessForm(title,html,label,callback,error){
 }
 function securityPage(){
  if(!vault.secured()){
-   return accessForm('قفل مشترک','<p class="rt hint">هر دو دفتر روی این مرورگر رمزگذاری می‌شوند و با خروج از صفحه قفل می‌شوند. رمز فراموش‌شده قابل بازیابی نیست. ابتدا یک فایل پشتیبان بگیرید.</p>'+
-   freshPass('رمز برنامه · حداقل ۱۰ نویسه'),'فعال‌سازی قفل',async({pw,active,signal})=>{
+   accessForm('قفل مشترک','<p class="rt hint">هر دو دفتر روی این مرورگر رمزگذاری می‌شوند و پس از بستن کامل برنامه قفل می‌شوند. رمز فراموش‌شده قابل بازیابی نیست. ابتدا یک فایل پشتیبان بگیرید.</p>'+
+   freshPass('رمز برنامه · حداقل ۱۰ نویسه')+delayField(localStorage.getItem(delayKey)===null?5:lockMinutes()),'فعال‌سازی قفل',async({pw,active,signal})=>{
+     const delay=$('#lockDelay').value;
      await vault.enable(pw,key,raw,record,signal);
+     rememberDelay(delay);
      if(document.hidden)return lockScreen(false);
      if(!studioLocked){localStorage.setItem(preference,blank?'blank':'sample');load();render();if(active())modal.close();toast('قفل هر سه بخش فعال شد.')}
    },'فعال‌سازی انجام نشد.');
+   delayHint();$('#lockDelay').onchange=delayHint;return;
  }
  const paired=vault.paired();
  show('قفل و ورود سریع','<div class="preview">'+row('قفل هر سه بخش','فعال')+row('کلید دستگاه',paired?'فعال':'تنظیم نشده')+'</div>'+
  delayField()+'<p class="rt">بستن کامل یا بارگذاری مجدد برنامه همیشه به ورود نیاز دارد.</p>'+
  actionBtn('now','قفل کردن','primary')+
- (paired?'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار ورود هنگام باز کردن</label><p class="rt">ممکن است آیفون تأیید «Use Passkey» بخواهد. با لغو یا خطا، درخواست خودکار خاموش می‌شود.</p>'+actionBtn('removeKey','قطع ورود با کلید دستگاه','danger'):
+ (paired?'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار ورود هنگام باز کردن</label><p class="rt">ممکن است آیفون تأیید «Use Passkey» بخواهد. لغو ورود فقط برای همین نوبت است.</p>'+actionBtn('removeKey','قطع ورود با کلید دستگاه','danger'):
  actionBtn('register','تنظیم ورود با Face ID یا اثر انگشت')+'<p class="rt mt">برای ورود سریع، دستگاه باید از کلید عبور با قابلیت PRF پشتیبانی کند. ورود با رمز همیشه در دسترس است.</p>')+
  actionBtn('rekey','تغییر رمز برنامه'));
  delayHint();

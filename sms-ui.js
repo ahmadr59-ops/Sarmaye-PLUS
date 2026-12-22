@@ -5,7 +5,7 @@ const SmsBox=(()=>{
  const name=()=>personal()?'plus.sms.1.'+key:'';
  const live=s=>s===active&&!studioLocked&&!s.stop.signal.aborted&&s.id===key&&s.trial===migrationSession;
  function clear(){
-  active?.stop.abort();active=null;
+  forgetUndo();active?.stop.abort();active=null;
  }
  function remaining(s){
   return s.data.queue.filter(x=>!all.receipts.has(x.receipt));
@@ -38,14 +38,75 @@ const SmsBox=(()=>{
   if(!$('#smsList'))return;
   $('#smsState').textContent=s.busy?'در حال بررسی…':s.error||s.info||s.data.last||'';
   $('#smsCount').textContent=count?fa(count)+' پیامک در انتظار بررسی':'صندوق خالی است';
-  $('#smsList').innerHTML=items.sort((a,b)=>order(b)-order(a)||(b.clock||'').localeCompare(a.clock||'')).map(x=>{
-   const p=x.parsed,n=Messages.tomans(p);
-   return '<button class="choice" type="button" data-sms="'+x.receipt+'"><span>'+(p.direction>0?'واریز':'برداشت')+' '+(n===null?fa(p.value)+' · بررسی واحد':fa(n)+' تومان')+
-    '<br><small>'+(p.day?stamp(p.day):'بدون تاریخ')+' '+esc(x.clock)+(x.label?' · '+esc(x.label.replaceAll('*','')):'')+(x.hint?' · پایان '+esc(x.hint):'')+(x.installment?' · قسط':'')+'</small></span>'+I('next',17)+'</button>';
-  }).join('');
+  drawList(s);
   for(const el of modal.querySelectorAll('[data-inbox]'))el.disabled=s.busy;
   if($('#smsPull'))$('#smsPull').hidden=!s.data.config;
   if($('#smsSetup'))$('#smsSetup').textContent=s.data.config?'مدیریت دریافت خودکار':'راه‌اندازی دریافت خودکار';
+ }
+ function normalized(v){return digits(String(v)).replace(/[,،٬\s*]/g,'').replaceAll('ي','ی').replaceAll('ك','ک').toLowerCase()}
+ function visible(s){
+  const q=normalized(s.search||'');
+  return remaining(s).filter(x=>{
+   if(s.direction&&x.parsed.direction!==s.direction)return false;
+   if(!q)return true;
+   const a=Messages.accountFor(x,accounts,s.data.rules);
+   return [x.label,x.hint,all.state.accounts[a],x.parsed.value,Messages.tomans(x.parsed)].some(v=>v!=null&&normalized(v).includes(q));
+  }).sort((a,b)=>order(b)-order(a)||(b.clock||'').localeCompare(a.clock||''));
+ }
+ function drawList(s){
+  const items=visible(s),count=remaining(s).length;
+  $('#smsFilters').hidden=!count;
+  const grouped=new Map();
+  for(const x of remaining(s)){
+   const n=Messages.tomans(x.parsed);
+   if(n==null||!x.parsed.day||x.parsed.fee||x.installment)continue;
+   const id=order(x)+'/'+n;
+   if(!grouped.has(id))grouped.set(id,[]);
+   grouped.get(id).push(x);
+  }
+  $('#smsList').innerHTML=items.map(x=>{
+   const p=x.parsed,n=Messages.tomans(p),credit=p.direction>0;
+   const same=grouped.get(order(x)+'/'+n);
+   const id=Messages.accountFor(x,accounts,s.data.rules);
+   const pair=id&&same?.length===2&&!same.some(y=>y.parsed.inferred||y.parsed.received)&&same.includes(x)&&Messages.transferPeer(x,same,accounts,s.data.rules,id,n,p.day)?.other;
+   const label=[x.label?.replaceAll('*',''),x.hint].filter(Boolean).join(' · ');
+   const status=!p.day||p.inferred||n==null?'تاریخ یا واحد را بررسی کنید':p.fee?'کارمزد':x.installment?'قسط':pair?'انتقال احتمالی':'';
+   return '<button class="smsItem '+(credit?'credit':'debit')+'" type="button" data-sms="'+x.receipt+'">'+
+    '<span class="smsArrow" aria-hidden="true">'+(credit?'↙':'↗')+'</span><span class="smsInfo"><b>'+(credit?'واریز':'برداشت')+'</b>'+
+    '<small>'+esc(label||all.state.accounts[id]||'انتخاب حساب')+'</small></span>'+
+    '<span class="smsValue"><b><bdi dir="ltr">'+(credit?'+':'−')+fa(n??p.value)+'</bdi>'+(n===null?' ؟':' تومان')+'</b><small>'+(p.day?stamp(p.day):'بدون تاریخ')+' · '+esc(x.clock)+'</small></span>'+
+    (status?'<small class="smsTag '+(pair?'blueTag':'')+'">'+status+'</small>':'')+'</button>';
+  }).join('')||(count?'<p class="rt">موردی پیدا نشد.</p>':'');
+ }
+ function next(){
+  const s=active;
+  if(!s||!live(s))return;
+  const item=visible(s)[0];
+  if(item)review(s,item.receipt);
+  else start();
+ }
+ function forgetUndo(){
+  if(!active?.undo)return;
+  clearTimeout(active.undo.timer);delete active.undo;
+  $('#smsUndo')?.remove();
+ }
+ function undoBar(s){
+  if(!s.undo)return;
+  const bar=$('#smsUndo');
+  bar.innerHTML='پیامک نادیده گرفته شد.<button type="button" class="plain">بازگردانی</button>';
+  bar.querySelector('button').onclick=async()=>{
+   if(!s.undo||s.busy||!live(s))return;
+   const {item,body,until}=s.undo;
+   if(Date.now()>until)return forgetUndo();
+   const ok=await change(s,d=>{
+    const id=item.receipt;
+    if(all.receipts.has(id)||d.queue.some(x=>x.receipt===id))return false;
+    if(remaining(s).length>=500)throw Error('صندوق پر است.');
+    d.ignored=d.ignored.filter(r=>r!==id);d.queue.push(item);
+    if(body)(d.texts??={})[id]=body;
+   });
+   if(ok&&live(s))forgetUndo();
+  };
  }
  function order(x){const d=x.parsed.day;return d?d.y*10000+d.m*100+d.d:0}
  function renderBox(){
@@ -152,7 +213,7 @@ const SmsBox=(()=>{
   if(config&&$('#smsConfig'))return start();
   if(local&&$('#smsList')&&total===1){
    if(prior)return show('پیامک تکراری','<p>قبلاً با یک ثبت تطبیق داده شده است.</p>'+link('detail:'+prior,'مشاهدهٔ ثبت','secondary full mt'));
-   if(first&&remaining(s).some(x=>x.receipt===first))return review(s,first);
+   if(first&&remaining(s).some(x=>x.receipt===first)){s.direction=0;s.search='';return review(s,first)}
    if(first){s.info='این پیامک قبلاً کنار گذاشته شده است. در تنظیمات دریافت امکان بررسی دوباره وجود دارد.';return notify(s)}
    if(reason){s.info=reason;notify(s)}
   }
@@ -197,13 +258,20 @@ const SmsBox=(()=>{
  function review(s,r){
   const x=remaining(s).find(x=>x.receipt===r);
   if(!x)return;
-  smsReview(x,s.data.rules,remaining(s));
-  $('#ignoreSms').onclick=async()=>{
-   await change(s,d=>{
+  forgetUndo();
+  smsReview(x,s.data.rules,remaining(s),visible(s).length);
+  $('#ignoreSms').onclick=async ev=>{
+   if(s.busy||writing)return;
+   const b=ev.currentTarget,body=s.data.texts?.[r];
+   b.disabled=true;
+   const ok=await change(s,d=>{
     d.ignored=[...d.ignored,r].slice(-2000);
     d.queue=d.queue.filter(x=>x.receipt!==r);
    });
-   if(live(s)&&$('#ignoreSms'))start();
+   if(!live(s)||!b.isConnected||!modal.open)return;
+   if(!ok){b.disabled=false;$('#problem').textContent=s.error;return}
+   if(!document.hidden)s.undo={item:x,body,until:Date.now()+6000,timer:setTimeout(forgetUndo,6000)};
+   start();
   };
  }
  async function learned(x,account){
@@ -215,8 +283,11 @@ const SmsBox=(()=>{
   if(!Object.keys(accounts).length)return needs('newAccount','ابتدا حساب مربوط به پیامک را بسازید.');
   const s=active;
   if(s.dirty)settled();
-  show('پیامک بانکی','<p class="rt">تا تأیید شما مانده تغییر نمی‌کند. '+(s.store?'متن پیامک تا بررسی در صندوق رمزدار این دستگاه می‌ماند.':'فقط برای تمرین با دادهٔ ساختگی.')+'</p>'+
-   '<h3 id="smsCount" class="mt"></h3><div role="status" id="smsState" class="rt"></div><div id="smsList" class="smsQueue"></div>'+
+  if(!remaining(s).length){s.direction=0;s.search=''}
+  show('پیامک بانکی','<div id="smsUndo"></div><small>'+(s.store?'تا تأیید شما مانده تغییر نمی‌کند.':'فقط برای تمرین با دادهٔ ساختگی.')+'</small>'+
+   '<h3 id="smsCount" class="mt"></h3><div role="status" id="smsState" class="rt"></div><div id="smsFilters"><div class="smsTabs">'+
+    ['همه','برداشت','واریز'].map((t,i)=>'<button type="button" data-dir="'+[0,-1,1][i]+'">'+t+'</button>').join('')+
+   '</div><input id="smsFind" type="search" autocomplete="off" placeholder="مبلغ، بانک یا حساب" aria-label="جست‌وجوی پیامک با مبلغ، بانک یا حساب"></div><div id="smsList" class="smsQueue"></div>'+
    (s.store?'<button id="smsPull" data-inbox class="primary full mt">دریافت دوباره</button>':'')+
    '<details '+(remaining(s).length?'':'open')+'><summary>ورود دستی یا فایل میان‌بر</summary><form id="messageForm"><textarea id="pasteText" class="mt" aria-label="متن پیامک" maxlength="131072" autocomplete="off" spellcheck="false" placeholder="یک یا چند پیامک را اینجا بچسبانید"></textarea>'+
    '<div class="between"><button type="button" id="tryMessage" class="plain">نمونه</button><button data-inbox class="primary">بررسی متن</button></div></form>'+
@@ -225,7 +296,15 @@ const SmsBox=(()=>{
    '<details class="mt"><summary>میان‌بر محلی آیفون</summary><p class="rt">در Shortcuts از Automation، گزینهٔ Message را با فرستندهٔ بانک و Run Immediately بسازید. پیام‌های رمز را ابتدا کنار بگذارید. در Text چهار خط زیر را با متغیرهای تاریخ، فرستنده و محتوا بسازید.</p>'+
    '<p dir="ltr">###SMS<br>Current Date (ISO 8601)<br>Shortcut Input → Sender<br>Shortcut Input → Content</p>'+
    '<p class="rt">با Append to Text File و خط جدید در sarmaye-sms.txt روی آیفون ذخیره کنید. سپس فایل را از همین‌جا انتخاب کنید. فایل خام را خصوصی نگه دارید. از ارسال رمز و متن به مخزن عمومی بپرهیزید.</p></details>');
-  notify(s);
+  const tabs=modal.querySelectorAll('[data-dir]');
+  const filter=()=>{
+   for(const t of tabs)t.setAttribute('aria-pressed',String(+t.dataset.dir===(s.direction||0)));
+   drawList(s);$('#smsList').scrollTop=0;
+  };
+  $('#smsFind').value=s.search||'';
+  $('#smsFind').oninput=e=>{s.search=e.target.value;filter()};
+  for(const t of tabs)t.onclick=()=>{s.direction=+t.dataset.dir;filter()};
+  filter();notify(s);undoBar(s);
   const input=$('#pasteText'),files=$('#smsFiles');
   $('#tryMessage').onclick=()=>{input.value='برداشت ۲۵۰٬۰۰۰ تومان\nمانده ۹۰۰٬۰۰۰ تومان'};
   $('#messageForm').onsubmit=ev=>{
@@ -290,5 +369,5 @@ const SmsBox=(()=>{
    });
   };
  }
- return {clear,renderBox,start,learned,pull,settled,preview};
+ return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview};
 })();
