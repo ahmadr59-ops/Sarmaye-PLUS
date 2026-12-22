@@ -497,3 +497,25 @@ summary:focus-visible{outline-offset:0}
 html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibility:hidden!important}
 #gate label.lockDelay,.lockDelay{margin-block:12px 8px}
 .delayHint,#gate .delayHint{text-align:start;font-size:.83rem;line-height:1.8;margin-block:6px 12px}
+
+/* Market board. Each instrument carries its own unit and Tehran timestamp. */
+#marketBoard:empty{display:none}
+.quotePanel .plain{font-size:.86rem;color:var(--blue);gap:3px}
+.quoteGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:8px;margin-block:8px}
+.marketTile{border-radius:13px;padding:13px;background:#f4f6fc;display:flex;flex-direction:column;gap:5px;min-width:0}
+.marketTile small{margin-top:auto}
+.marketTile span,.marketLine small,.marketTile small,.marketNote{font-size:.8rem;color:var(--muted);line-height:1.75}
+.marketTile b,.marketLine b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.marketTile small.neg,.marketLine small.neg{color:var(--red)}
+.marketLine{border-bottom:1px solid var(--line);padding-block:11px}
+.marketLine small{display:block}
+#marketResult{font-size:.89rem;margin-top:10px;line-height:1.8}
+#watchList .checkLine{padding:8px;font-size:.85rem}
+@media(max-width:560px){
+ .quoteGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .marketTile{padding:10px;gap:2px}
+ .marketTile b,.marketLine b{font-size:.85rem}
+ .marketTile b .quoteUnit{font-size:.7rem}
+ .marketTile small{font-size:.71rem}
+ .quotePanel h2{font-size:1rem}
+}
