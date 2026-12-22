@@ -162,9 +162,9 @@ const Migration=(()=>{
    }else if(kind==='investDelta')add({...e},[tx.get(id.slice(2))]);
    else if(kind==='fxMark')add({...e},[tx.get(id.slice(3))]);
    else if(kind==='transfer')add({...e},groups.get(id));
-   else if(kind==='income'||kind==='expense')add({...e},[tx.get(id.slice(2))]);
+   else if(kind==='repair'||kind==='income'||kind==='expense')add({...e},[tx.get(id.slice(2))]);
    else if(kind==='payPartner')add({...e},e.external?[]:[tx.get(source.paidByBank.get(id))]);
-   else{check(['cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
+   else{check(['propertyMirror','cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
   }
   check(seen.size===s.tx.length+openings.size);
   addBudgets(s,input.asOf,add);
@@ -233,6 +233,12 @@ const Migration=(()=>{
    if(source.pending)output.pending=source.pending;
    if(source.issues.length){issues.push(...source.issues);return output}
    const plan=convert(input,source,openings);
+   const mirror=plan.events.find(e=>e.kind==='propertyMirror');
+   if(mirror){
+     const i=src.accounts.findIndex(a=>'a_'+a.id===mirror.account);
+     check(i>=0&&report.finance[0].balances[i]?.before===mirror.amount,'ماندهٔ حساب نماینده با گردش سرمایه نمی‌خواند.');
+     omitted.push('ماندهٔ حساب نمایندهٔ املاک ('+mirror.amount.toLocaleString('fa-IR')+' تومان) از جمع حساب‌ها خارج شد. ارزش سهم ملک یک بار در املاک لحاظ می‌شود.');
+   }
    if(s.fxSnapshot){
     const mirror=s.accounts.find(x=>x.id===s.fxSnapshot.account);
     check(!mirror.initBalance,'حساب واسط ارز ماندهٔ اولیه دارد.');

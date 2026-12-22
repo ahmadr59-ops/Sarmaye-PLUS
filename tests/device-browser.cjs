@@ -9,7 +9,7 @@ const fs=require('node:fs'),path=require('node:path');
  try{
   const c=await b.newContext();
   await c.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8">'}));
-  const p=await c.newPage();await p.goto('https://test.invalid/');
+  const p=await c.newPage();await p.goto('http://127.0.0.1/');
   for(const name of ['book','storage','protection','device-store'])await p.addScriptTag({content:fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8')});
   const result=await p.evaluate(async()=>{
     const key='studio.practice.2',pw=crypto.randomUUID(),base=Date.now()-40000;
@@ -17,7 +17,12 @@ const fs=require('node:fs'),path=require('node:path');
     const legacy=journalStore(localStorage,Protection,Book);
     await legacy.enable(pw,key,null,{events});
     const old=localStorage.getItem(legacy.vaultKey);
-    const db=await deviceStore(localStorage),v=journalStore(db,Protection,Book);
+    let failMarker=false;
+    const storage={getItem:k=>localStorage.getItem(k),setItem(k,v){
+     if(failMarker&&k===legacy.vaultKey)throw new DOMException('quota','QuotaExceededError');
+     localStorage.setItem(k,v);
+    }};
+    const db=await deviceStore(storage),v=journalStore(db,Protection,Book);
     await v.enter(pw);
     if(db.getItem(v.vaultKey)!==old||!localStorage.getItem(v.vaultKey).startsWith('plus-idb-1:'))throw Error('migration');
     const other=await deviceStore(localStorage),stale=journalStore(other,Protection,Book);
@@ -30,7 +35,14 @@ const fs=require('node:fs'),path=require('node:path');
     await db.choose();
     const text=v.current(key);
     events.push({id:'s',at:base+1,kind:'expense',account:'bank',amount:42});
+    failMarker=true;
     await v.commit(key,text,{events});
+    const recoveredStore=await deviceStore(storage);
+    if(recoveredStore.getItem(legacy.vaultKey)!==db.getItem(legacy.vaultKey))throw Error('lost committed write');
+    let stopped=false;
+    try{await db.setItem(legacy.vaultKey,old)}catch{stopped=true}
+    if(!stopped)throw Error('unpublished write overwritten');
+    failMarker=false;
     let rejected=false;try{await stale.commit(key,staleText,{events:[]})}catch{rejected=true}
     if(!rejected)throw Error('stale writer');
     await new Promise(resolve=>setTimeout(resolve,50));

@@ -7,7 +7,7 @@ const SmsRelay=(()=>{
    throw Error('نام مخزن خصوصی جداگانه را به صورت owner/repository وارد کنید.');
   if(!/^github_pat_[a-zA-Z0-9_]{20,240}$/.test(token))throw Error('توکن محدود به همان مخزن (Fine-grained) لازم است.');
  }
- async function read(config,known,signal,consume){
+ async function read(config,known,signal,consume,retry=[]){
   validate(config);
   async function request(path){
    const ctl=new AbortController(),stop=()=>ctl.abort();
@@ -38,7 +38,9 @@ const SmsRelay=(()=>{
   const items=(await tree(folder.sha)).filter(f=>/\.txt$/i.test(f.path));
   const files=items.filter(f=>f.type==='blob'&&/^100(644|755)$/.test(f.mode)&&hash.test(f.sha)&&Number.isInteger(f.size)&&f.size>0&&f.size<=131072);
   const unique=[...new Map(files.map(f=>[f.sha,f])).values()].reverse();
-  const pending=unique.filter(f=>!known(f.sha));
+  // A run of unreadable files must not starve later deliveries.
+  const delayed=new Set(retry),missed=[];
+  const pending=unique.filter(f=>!known(f.sha)).sort((a,b)=>Number(delayed.has(a.sha))-Number(delayed.has(b.sha)));
   let failed=items.length-files.length;
   for(let i=0;i<Math.min(pending.length,40);i+=4){
    const batch=await Promise.all(pending.slice(i,i+4).map(async f=>{
@@ -48,12 +50,12 @@ const SmsRelay=(()=>{
      const bytes=Uint8Array.from(atob(g.content),c=>c.charCodeAt(0));
      if(bytes.length!==f.size)throw Error();
      return {id:f.sha,text:new TextDecoder('utf-8',{fatal:true}).decode(bytes)};
-    }catch{failed++;return null}
+    }catch{missed.push(f.sha);failed++;return null}
    }));
    signal.throwIfAborted();
    for(const file of batch)if(file)await consume(file);
   }
-  return {failed,more:Math.max(0,pending.length-40),live:new Set(unique.map(f=>f.sha))};
+  return {failed,retry:missed,more:Math.max(0,pending.length-40),live:new Set(unique.map(f=>f.sha))};
  }
  return {read,validate};
 })();

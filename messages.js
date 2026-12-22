@@ -88,7 +88,8 @@ const Messages=(()=>{
   const sender=plain(item.sender||'').toLowerCase();
   const rule=hint&&sender&&sender!=='دستی'&&sender.length<=64?await fingerprint(sender+'|'+ids[0][1]):'';
   const clock=raw.match(/(?:^|\D)((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)/)?.[1]||'';
-  return {parsed,receipt,hint,rule,label,clock,installment:/قسط|اقساط/.test(raw)};
+  const delivery=item.received?await fingerprint(receipt+'|'+sender+'|'+item.received):receipt;
+  return {parsed,receipt,delivery,hint,rule,label,clock,installment:/قسط|اقساط/.test(raw)};
  }
  function tomans(parsed){
   try{return convert(parsed,parsed.unit)}catch{return null}

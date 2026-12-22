@@ -54,7 +54,8 @@ const SmsBox=(()=>{
   try{
    if(s.invalid)throw Error('ابتدا از تنظیمات پیامک، صندوقِ بازنشدنی را کنار بگذارید.');
    const data=JSON.parse(JSON.stringify(s.data));
-   data.queue=remaining(s);
+   // Keep recent sanitized matches so undoing a link restores the inbox item.
+   data.queue=[...data.queue.filter(x=>all.receipts.has(x.receipt)).slice(-500),...remaining(s)];
    const modified=await fn(data);
    if(!live(s))return false;
    if(modified===false)return true;
@@ -72,6 +73,8 @@ const SmsBox=(()=>{
   let added=0,skip=0,dup=0,total=0,first,reason,prior;
   const ok=await change(s,async d=>{
    const seen=new Set([...d.ignored,...all.receipts.keys(),...d.queue.map(x=>x.receipt)]);
+   let pending=d.queue.filter(x=>!all.receipts.has(x.receipt)).length;
+   const bodies=new Map(d.queue.map(x=>[x.bodyId||x.receipt,x.receipt]));
    const accept=async({text,id})=>{
     const records=Messages.split(text),ids=[];
     if(!records.length)skip++;
@@ -82,10 +85,13 @@ const SmsBox=(()=>{
      let entry;
      try{entry=await Messages.analyze(item,Book.localDay)}
      catch(e){skip++;reason=e.message;continue}
-     const r=entry.receipt;
+     const body=entry.receipt;
+     const r=seen.has(body)?body:item.received?entry.delivery:bodies.get(body)||body;
+     entry.bodyId=body;entry.receipt=r;delete entry.delivery;
+     bodies.set(body,r);
      ids.push(r);
      if(seen.has(r)){dup++;prior=all.receipts.get(r);first=r;continue}
-     if(d.queue.length>=500)throw Error('صندوق بیش از ۵۰۰ مورد می‌شود. ابتدا موارد قبلی را بررسی کنید.');
+     if(pending++>=500)throw Error('صندوق بیش از ۵۰۰ مورد می‌شود. ابتدا موارد قبلی را بررسی کنید.');
      seen.add(r);d.queue.push(entry);added++;first=r;
     }
     if(id)d.files[id]=ids;
@@ -94,8 +100,9 @@ const SmsBox=(()=>{
    if(local){
     for(const f of await local())await accept(f);
    }else{
-    if(config){d.config=config;d.files={}}
-    const result=await SmsRelay.read(d.config,id=>d.files[id]?.every(r=>seen.has(r)),s.stop.signal,accept);
+    if(config){d.config=config;d.files={};d.retry=[]}
+    const result=await SmsRelay.read(d.config,id=>d.files[id]?.every(r=>seen.has(r)),s.stop.signal,accept,d.retry);
+    d.retry=result.retry||[];
     for(const id of Object.keys(d.files))if(!result.live.has(id))delete d.files[id];
     if(result.absent)warning='اتصال برقرار است. پوشهٔ sms هنوز پیدا نشد. مسیر میان‌بر را بررسی کنید.';
     if(result.failed)warning+=fa(result.failed)+' فایل خوانده نشد. ';
@@ -109,7 +116,7 @@ const SmsBox=(()=>{
    // localStorage write (and a resulting storage event in every open tab).
    if(!local){
     d.last=fd(Date.now(),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+(s.error||s.info);
-    if(!config&&!total&&Object.keys(d.files).length===Object.keys(s.data.files).length){
+    if(!config&&!total&&!result.failed&&Object.keys(d.files).length===Object.keys(s.data.files).length){
      s.data.last=d.last;return false;
     }
    }

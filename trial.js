@@ -171,6 +171,11 @@ const Trial=(()=>{
    const bank=new Map(),links=new Map(),pairs=new Map(),refs=new Map(),expected=new Map(),events=[],matched=[];
    const candidates=new Map(),usedBank=new Set(),paidByBank=new Map();
    const mirror=s.fxSnapshot?.account;
+   const mapped=(s.wealth?.positions??[]).filter(x=>x?.code==='PROPERTY');
+   const propertyAccount=mapped[0]?.id;
+   if(mapped.length)check(mapped.length===1&&accounts.get(propertyAccount)?.kind==='invest'&&propertyAccount!==mirror&&
+     props.size>0&&s.amlakDep?.portfolio,'حساب نمایندهٔ املاک یکتا نیست یا گزارش متناظر ندارد. پشتیبان سرمایه و املاک را با هم بررسی کنید.');
+   const costs=[],costClaims=new Map();
    if(s.fxAccountId)check(s.fxAccountId===mirror,'گزارش متناظر حساب واسط ارز موجود نیست. گزارش صرافی را با سرمایه تطبیق دهید.');
    if(mirror)check(accounts.get(mirror)?.kind==='invest','حساب واسط ارز تأیید نشد.');
    const insert=(id,at,kind,amount,props={})=>{
@@ -209,6 +214,15 @@ const Trial=(()=>{
        pairs.get(t.transferId).push(t);continue;
      }
      check(t.accId!==mirror&&!t.fxRef&&!t.sarafiSent,'طرف بانکی معاملهٔ ارز مشخص نیست.');
+     if(['op','cap'].includes(t.home?.kind)){
+       const h=t.home,x=props.get(h.pid);
+       check(x&&t.tp==='expense'&&!t.nature&&!t.amlakSent&&!h.id&&!t.transferFeeFor&&
+         ['mine','ratio','custom'].includes(h.mode),'هزینهٔ ملک یا روش تقسیم قابل تطبیق نیست.');
+       const mine=h.mode==='mine'?t.a:h.mode==='ratio'?Math.round(t.a*x.myShare/100):h.mine;
+       check(Number.isSafeInteger(mine)&&mine>=0&&mine<=t.a&&(mine===t.a||x.myShare<100),'سهم هزینه با مالکیت ملک سازگار نیست.');
+       costClaims.set(h.pid,B.cashAdd(costClaims.get(h.pid)||0,t.a-mine));
+       costs.push(t);continue;
+     }
      if(t.home||t.amlakSent){
        check(ident(t.home?.id)&&!links.has(t.home.id),'شناسهٔ اتصال ملک تکراری یا ناقص است.');
        links.set(t.home.id,t);continue;
@@ -341,6 +355,10 @@ const Trial=(()=>{
      insert('p_'+id,Math.min(first,dateOf(x.valueDate)),'newPlace',partial?Math.round(x.value*share/100):x.value,
       {name:x.name,type:propertyMap[x.type],...(prices.length?{prices}:{}),...(x.purchase?{purchase:{at:dateOf(x.purchase.date),value:x.purchase.value,fees:x.purchase.fees??0}}:{}),...(partial?{owner:{share,partner:x.partner?.trim(),total:x.value,...(x.collector==='partner'?{collector:'partner'}:{})}}:{})});
      held.set(id,0);rent.set(id,0);
+   }
+   for(const t of costs){
+     const h=t.home;
+     insert('b_'+t.id,when(t),'repair',t.a,{account:'a_'+t.accId,property:'p_'+h.pid,shareMode:h.mode,costType:h.kind,...(h.mode==='custom'?{mine:h.mine}:{})});
    }
    const cheques=index(p.cheques||[],'چک‌ها');
    function linked(c,x,kind){
@@ -507,6 +525,12 @@ const Trial=(()=>{
      events.length=n;
    }
    check(links.size===seen.size,'رسید بانکی املاک بدون ثبت متناظر مانده است.');
+   const excluded=propertyAccount?bank.get(propertyAccount):0;
+   if(propertyAccount){
+     check(B.cashValue(excluded)&&excluded>=0,'ماندهٔ حساب نمایندهٔ املاک معتبر نیست.');
+     insert('property_offset',end,'propertyMirror',excluded,{account:'a_'+propertyAccount});
+     matched.push('حساب نمایندهٔ ملک فقط در ارزش املاک لحاظ شد');
+   }
    events.sort((a,b)=>a.at-b.at);
    // Preserve the exchange ledger's within-day ordering without reordering bank rows.
    const time=new Map([...sourceFx.map(x=>[x.id,x.time]),...f.moves.map(m=>['move_'+m.id,m.at??0])]);
@@ -533,7 +557,7 @@ const Trial=(()=>{
      check(Number.isFinite(before)&&Number.isFinite(after),'ماندهٔ مرجع نامعتبر است.');
      checks.push({label,before,after,unit,ok:before===after});
    }
-   for(const [id,n] of bank)balance('حساب '+accounts.get(id).name,n,st.cash['a_'+id]);
+   for(const [id,n] of bank)balance('حساب '+accounts.get(id).name,id===propertyAccount?0:n,st.cash['a_'+id]);
    let fxValue=0,propValue=0,deposit=0;
    for(const [code,q] of expected){
      balance(B.names[code],q/100,st.qty[code]/100,'واحد');
@@ -574,7 +598,10 @@ const Trial=(()=>{
      balance('گزارش قبلی املاک',a.value,propValue);
    }
    const extra=assess(st,loanReports,stages,plans,contracts,balance,end);
-   const net=B.cashAdd([...bank.values()].reduce(B.cashAdd,0),fxValue+propValue-deposit-extra.debt-[...partners.values()].reduce((a,b)=>a+b,0));
+   for(const [id,n] of costClaims)balance('طلب هزینهٔ '+props.get(id).name,n,st.costDue?.['p_'+id]||0);
+   const cash=[...bank].filter(([id])=>id!==propertyAccount).reduce((n,[,v])=>B.cashAdd(n,v),0);
+   balance('حساب‌ها بدون نمایندهٔ املاک',cash,result.summary.cash);
+   const net=B.cashAdd(cash,fxValue+propValue-deposit-extra.debt-[...partners.values()].reduce((a,b)=>a+b,0)+[...costClaims.values()].reduce(B.cashAdd,0));
    balance('خالص دارایی',net,result.summary.net);
    const issues=checks.filter(c=>!c.ok).map(c=>c.label+' با ماندهٔ بازسازی‌شده یکسان نیست.');
    return {checks,matched,diff,issues,net,extra,paidByBank,...(issues.length?{}:{events})};

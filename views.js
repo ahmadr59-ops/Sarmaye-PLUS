@@ -216,15 +216,37 @@ function handleCheque(action,id){
  }
  const clear=action==='clearCheque',byPartner=all.state.owners[p]?.collector==='partner';
  if(clear&&!byPartner&&!Object.keys(accounts).length)return needs('newAccount','برای وصول چک یک حساب انتخاب کنید.');
+ const candidates=clear?all.rows.filter(r=>r.kind==='rent'&&r.property===p&&r.amount===ch.amount&&l.periods.some(x=>x.id===r.lease)):[];
+ const incomes=clear&&!byPartner?all.rows.filter(r=>r.kind==='income'&&r.amount===ch.amount):[];
+ const available=candidates.filter(r=>!r.cheque&&!r.chequeLink);
+ const attach=available.length?'<h3>اجاره قبلاً ثبت شده؟</h3>'+available.map(r=>'<button class="secondary full mt" type="button" data-attach="'+r.id+'">اتصال بدون دریافت دوباره · '+fd(r.at,{dateStyle:'short'})+' · '+(accounts[r.account]||'شریک')+' · ماه '+r.diff.rentParts.map(x=>fa(x.index+1)).join('، ')+'</button>').join('')+'<h3 class="mt">دریافت جدید</h3>':'';
  show(clear?'وصول و ثبت اجاره':'ثبت چک','<form id="cheque">'+(clear?
-  row('مبلغ چک',money(ch.amount))+(byPartner?'<p>وصول توسط شریک · سهم شما به طلب اضافه می‌شود.</p>':select('account','حساب دریافت',accounts))+dueChoices(l,Book.period(l).index,'سررسید اجاره')+dateInput('when','تاریخ وصول'):
+  row('مبلغ چک',money(ch.amount))+attach+'<div id="chequeIncome"></div>'+('<label class="checkLine" id="distinctLabel" hidden><input type="checkbox" name="distinct">دریافت هم‌مبلغ قبلی مربوط به این چک نیست.</label>')+(byPartner?'<p>وصول توسط شریک · سهم شما به طلب اضافه می‌شود.</p>':select('account','حساب دریافت',accounts))+dueChoices(l,Book.period(l).index,'سررسید اجاره')+dateInput('when','تاریخ وصول'):
   select('purpose','نوع چک',{rent:'اجاره',guarantee:'ضمانت'})+number('amount','مبلغ به تومان')+dateInput('due','تاریخ چک')+'<label>شماره چک<input name="note" maxlength="72"></label>')+
   '<p class="rt">'+(clear?'فقط اگر این اجاره قبلاً ثبت نشده است، وصول را ثبت کنید.':'ثبت چک به‌تنهایی دریافت وجه نیست.')+'</p><p id="problem" role="alert"></p><button class="primary full mt">ثبت</button></form>');
  const f=$('#cheque');
+ function checkDuplicate(){
+  if(!clear)return false;
+  const when=f.elements.when.value;
+  let prior=[];
+  try{const day=Book.dayNumber(dated(when,atNow()));prior=incomes.filter(r=>r.account===f.elements.account?.value&&Book.dayNumber(r.at)===day)}catch{}
+  $('#chequeIncome').innerHTML=prior.length?'<p>درآمد هم‌مبلغ در این روز ثبت شده است. اگر همین چک است، نوع درآمد را به اجاره اصلاح و سپس چک را متصل کنید.</p>'+prior.map(r=>link('detail:'+r.id,describe(r)+' · '+money(r.amount),'secondary full')).join(''):'';
+  $('#distinctLabel').hidden=!(candidates.length||prior.length);
+  return !$('#distinctLabel').hidden;
+ }
+ f.oninput=ev=>{if(clear&&ev.target.name!=='distinct'){f.elements.distinct.checked=false;checkDuplicate()}};
+ checkDuplicate();
+ for(const btn of f.querySelectorAll('[data-attach]'))btn.onclick=async()=>{
+  try{
+   await save([...record.events,{kind:'chequeLink',cheque:id,id:crypto.randomUUID(),property:p,amount:ch.amount,target:btn.dataset.attach,at:atNow()}]);
+   render();propertyDetails(p);
+  }catch(err){$('#problem').textContent=err.message}
+ };
  f.onsubmit=async ev=>{
   ev.preventDefault();
   try{
    const v=Object.fromEntries(new FormData(f)),at=atNow();
+   if(checkDuplicate()&&!v.distinct)throw Error('ابتدا دریافت قبلی را بررسی کنید. برای همان دریافت از اتصال چک استفاده کنید.');
    const event={id:crypto.randomUUID(),property:p,at,lease:l.id,...(clear?
     {kind:'rent',...(byPartner?{external:true}:{account:v.account}),cheque:id,dueIndex:Number(v.dueIndex),amount:ch.amount,effective:dated(v.when,at)}:
     {kind:'cheque',purpose:v.purpose,note:v.note.trim(),status:v.purpose==='rent'?'pending':'held',due:parseDay(v.due),amount:parse(v.amount)})};
