@@ -43,11 +43,11 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫۰|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
-   const checkLegacy=(await p.title()).includes('۱۹٫۰'),legacy='واریز ۳۵٬۰۰۰ ریال\nشرح قدیمی';
+   const from191=(await p.title()).includes('۱۹٫۱'),checkLegacy=from191||(await p.title()).includes('۱۹٫۰'),legacy='واریز ۳۵٬۰۰۰ ریال\nشرح قدیمی';
    if(checkLegacy){
     await action('sms');await p.fill('#pasteText',legacy);await p.click('#messageForm button.primary');
     await p.waitForSelector('#ignoreSms');await sub('close');
@@ -70,14 +70,18 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=19.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۹٫۱/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۲۰٫۰/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
-    await action('sms');await p.click('#smsList button');await p.waitForSelector('#smsOriginal.smsMissing');
-    await sub('sms');await p.locator('dialog summary').first().click();await p.fill('#pasteText',legacy);
-    await p.click('#messageForm button.primary');await p.click('#smsOriginal button');
+    await action('sms');await p.click('#smsList button');
+    if(!from191){
+     await p.waitForSelector('#smsOriginal.smsMissing');
+     await sub('sms');await p.locator('dialog summary').first().click();await p.fill('#pasteText',legacy);
+     await p.click('#messageForm button.primary');
+    }
+    await p.click('#smsOriginal button');
     assert.equal(await p.textContent('#smsOriginalBody'),legacy);
     await sub('sms');assert.equal(await p.locator('#smsList button').count(),1);
     await p.click('#smsList button');await p.click('#ignoreSms');await p.waitForSelector('#smsCount');
@@ -85,7 +89,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 19.1 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 20.0 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -146,7 +150,68 @@ const server=http.createServer((req,res)=>{
    await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
    assert.match(await p.textContent('.big'),/••••••/);
    await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
-   await p.context().close();console.log('PASS 19.1 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await p.context().close();console.log('PASS 20.0 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+  }
+  {
+   p=await fresh(390);await action('security');await secure();
+   const day=await p.evaluate(async()=>{
+    const now=Date.now(),d=86400000;
+    await save([{id:'a',kind:'newAccount',amount:5000000,at:now-d*150,name:'تجارت ۱۱۱۱'},
+     {id:'b',kind:'newAccount',amount:200000,at:now-d*150,name:'ملی ۲۲۲۲'},
+     {id:'old',kind:'expense',account:'a',amount:65000,at:now-120*d,category:'خرید',note:'خرید قدیمی'}]);render();
+    return Object.values(Book.localDay()).join('/');
+   });
+   const header='###SMS\n'+new Date().toISOString()+'\nTESTBANK\n';
+   const lines=['برداشت ۶۵٬۰۰۰ تومان','برداشت ۳۰۰٬۰۰۰ تومان','واریز ۳۰۰٬۰۰۰ تومان','برداشت ۱۰۱٬۰۰۰ تومان','واریز ۱۰۰٬۰۰۰ تومان','برداشت ۷٬۰۰۰ تومان'];
+   const records=lines.map((l,i)=>header+(l.startsWith('واریز')?'*بانک ملی*\n':'*بانک تجارت*\n')+l+'\nحساب **'+(l.startsWith('واریز')?'۲۲۲۲':'۱۱۱۱')+'\n'+day+' 10:0'+i);
+   const inbox=p.locator('#smsList button'),open=async n=>inbox.filter({hasText:'10:0'+n}).click();
+   await action('page:finance');await action('sms');await p.fill('#pasteText',records.join('\n'));await p.click('#messageForm button.primary');await inbox.nth(5).waitFor();
+   const snap=async k=>{assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true)};
+   await snap('list');
+   await p.click('[data-dir="1"]');assert.equal(await inbox.count(),2);
+   await p.fill('#smsFind','100,000');assert.equal(await inbox.count(),1);
+   await p.fill('#smsFind','تجارت');assert.equal(await inbox.count(),0);
+   await p.click('[data-dir="0"]');assert.equal(await inbox.count(),4);await p.fill('#smsFind','');
+   await open(0);await snap('old');const before=await snapshot();
+   assert.equal(await p.isVisible('[data-match]'),false);
+   await p.click('#smsHistory summary');await p.click('[data-match]');await p.waitForSelector('#smsConfirm .secondary');
+   assert.match(await p.innerText('#smsConfirm'),/متفاوت/);assert.equal(await snapshot(),before);
+   await p.click('#smsConfirm .plain');await p.click('#ignoreSms');await p.waitForSelector('#smsUndo button');
+   assert.equal(await inbox.count(),5);assert.equal((await pendingBodies()).length,5);
+   await p.click('#smsUndo button');await inbox.nth(5).waitFor();assert.equal((await pendingBodies()).length,6);
+   await open(1);await snap('pair');await p.click('#quickPair');await sub('sms');
+   const state=()=>p.evaluate(()=>[all.state.cash,all.summary.net,all.state.expense,all.receipts.size,all.rows.filter(e=>e.kind==='transfer').length]);
+   assert.deepEqual(await state(),[{a:4635000,b:500000},5135000,65000,2,1]);
+   await open(3);await p.click('[data-purpose=transfer]');await p.selectOption('[name=other]','b');
+   await p.fill('[name=bankFee]','101000');assert.equal(await p.isDisabled('#smsSave'),true);
+   await p.fill('[name=bankFee]','1000');await p.fill('[name=when]','');await p.fill('[name=when]',day);
+   assert.match(await p.innerText('#transferEffect'),/۱۰۰٬۰۰۰/);await snap('fee');
+   await p.click('#smsSave');await sub('sms');await open(4);await p.click('[data-match]');await sub('sms');
+   assert.deepEqual(await state(),[{a:4534000,b:600000},5134000,66000,4,2]);
+   await open(5);await p.click('[data-purpose=expense]');await p.fill('[name=category]','رفت و آمد');await snap('cat');
+   await p.click('#smsNext');await p.waitForSelector('#smsHistory');
+   assert.equal(await p.evaluate(()=>all.rows.at(-1).category),'رفت و آمد');
+   assert.equal(await p.inputValue('[name=purpose]'),'');
+   await p.click('#smsHistory summary');await p.click('[data-match]');await p.click('#smsConfirm .secondary');await sub('sms');
+   assert.deepEqual(await state(),[{a:4527000,b:600000},5127000,73000,6,2]);
+   assert.equal(await inbox.count(),0);assert.deepEqual(await pendingBodies(),[]);
+   await sub('close');
+   await p.evaluate(()=>{
+    const real=vault;
+    window.calls=0;
+    vault={...real,paired:()=>true,enter:async (pw,signal)=>{
+      if(pw!==null)return real.enter(pw,signal);
+      window.calls++;throw new DOMException('cancelled','NotAllowedError');
+    }};
+    localStorage.setItem(autoKey,'1');lockScreen(true);
+   });
+   await p.waitForSelector('#deviceLogin:enabled');
+   assert.deepEqual(await p.evaluate(()=>[window.calls,studioLocked,localStorage.getItem(autoKey)]),[1,true,'1']);
+   await p.fill('#loginPass',pw);await p.click('#login [type=submit]');await p.waitForSelector('#view:visible');
+   await p.evaluate(()=>lockScreen(true));await p.waitForSelector('#deviceLogin:enabled');
+   assert.equal(await p.evaluate(()=>window.calls),2);
+   await p.context().close();
+   console.log('PASS 20.0 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -165,6 +230,9 @@ const server=http.createServer((req,res)=>{
    const login=async()=>{
     await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#view:visible');
    };
+   assert.equal(await p.evaluate(()=>lockMinutes()),5);
+   await visibility(true);await visibility(false,2000);assert.equal(await snapshot(),before);
+   await p.evaluate(()=>rememberDelay('0'));
    await visibility(true);await visibility(false);
    assert.equal(await p.inputValue('#lockDelay'),'0');
    await p.selectOption('#lockDelay','5');await p.fill('#loginPass',pw+'-wrong');await p.click('#login button.primary');
@@ -193,7 +261,7 @@ const server=http.createServer((req,res)=>{
    await p.waitForSelector('#loginPass');await login();await p.reload();await p.waitForSelector('#loginPass');
    assert.equal(await p.inputValue('#lockDelay'),'1');await login();assert.equal(await snapshot(),before);
    await p.context().close();
-   console.log('PASS instant default, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock and restart');
+   console.log('PASS five-minute default, instant lock, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock and restart');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -425,7 +493,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۹٫۱/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۰٫۰/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -464,7 +532,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 19.1 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 20.0 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
