@@ -493,6 +493,16 @@ function dayNumber(at){
  const [m,d,y]=gregorian.format(at).split('/').map(Number);
  return Date.UTC(y,m-1,d)/dayMs;
 }
+// Only replay already resolved rows. Filtering the raw journal before
+// reversals and corrections would bring cancelled transactions back to life.
+function closing(rows,blank,end){
+ const state=initial(blank);
+ for(const r of rows){
+  if(dayNumber(r.at)>end)break;
+  apply(state,r);
+ }
+ return state;
+}
 function reportTotals(rows){
  const out={income:0,expense:0,opening:0,gain:0,net:0,installments:0,proceeds:0};
  for(const r of rows){
@@ -612,6 +622,6 @@ function demo(now){
  at(0,'expense',1250000,{note:'خرید روزانه',account:'wallet'});
  return events;
 }
-return {fxValue,reportTotals,dayNumber,historyKinds,rialProposal,cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
+return {closing,fxValue,reportTotals,dayNumber,historyKinds,rialProposal,cashAdd,cashValue,bankAmount,toRials,fromRials,available,repeatedPayment,performance,localDay,days,period,dueAt,propertyTypes,names,rates,accounts,places,types,fx,estate,initial,totals,mul,read,demo}
 })();
 if(typeof module!=='undefined')module.exports=Book;
