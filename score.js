@@ -5,46 +5,6 @@ const Score=(()=>{
  const B=typeof module==='undefined'?Book:require('./book');
  const sum=(...v)=>v.reduce(B.cashAdd,0);
  const at=day=>day*86400000+32400000;
- const portion=(scope,x)=>{
-  const estate=sum(x.property,x.receivables||0,-x.deposits,-x.partners);
-  const exchange=sum(x.foreign,x.prepaid,-x.unpaid);
-  return scope==='property'?estate:scope==='exchange'?exchange:scope==='finance'?sum(x.net,-estate,-exchange):x.net;
- };
- function index(book,blank){
-  const days=[],initial=B.totals(B.initial(blank));
-  let property=portion('property',initial),exchange=portion('exchange',initial);
-  for(const r of book.rows){
-   const d=r.diff,day=B.dayNumber(r.at);
-   property=sum(property,d.property,d.receivable||0,-d.debt,-d.partner);
-   exchange=sum(exchange,d.fx,d.exposure);
-   if(days.at(-1)?.day===day)days.pop();
-   days.push({day,home:r.net,property,exchange,finance:sum(r.net,-property,-exchange),unknown:r.unknown});
-  }
-  let cached;
-  return (start,end,scope,belongs)=>{
-   const rows=[],previous=[],prior=start-(end-start+1);
-   for(const r of book.rows){
-    const day=B.dayNumber(r.at);
-    if(day>end)break;
-    if(day>=prior&&(scope==='home'||belongs(r)===scope))(day>=start?rows:previous).push(r);
-   }
-   if(cached?.end!==end){
-    const s=!days.length||end>=days.at(-1).day?book.state:B.closing(book.rows,blank,end);
-    cached={end,s,t:B.totals(s)};
-   }
-   const {s,t}=cached,first=days[0]?.day;
-   const line=[];
-   let pos=-1;
-   for(let day=Math.max(start-1,first??Infinity);day<=end;day++){
-    while(days[pos+1]?.day<=day)pos++;
-    line.push({day,value:days[pos][scope],unknown:days[pos].unknown});
-   }
-   const v=performance(rows),prev=prior>=first?performance(previous):null;
-   return {scope,start,end,s,t,first,rows,v,prev,line,net:portion(scope,t),
-    uncertain:(scope==='finance'||scope==='home')&&(line.some(p=>p.unknown)||rows.some(r=>r.unknown)),
-    unrealized:sum(t.foreign,-Object.values(s.basis).reduce(B.cashAdd,0))};
-  };
- }
  function performance(rows){
   const v=B.reportTotals(rows);
   let rent=0,repair=0,property=0,investment=0,fx=0;
@@ -111,23 +71,16 @@ const Score=(()=>{
     q=(await Market.load()).prices[code]||old;
    if(q&&B.dayNumber(q.at)===today){
     try{localStorage.setItem(id+'.current',JSON.stringify({[code]:q}))}catch{}
-    if(!q.conflict&&price(code,q.amount))return q;
+    if(q.conflict||price(code,q.amount))return q;
    }
   }
   const key=id+today;
   if(!flights.has(key))flights.set(key,Promise.all([past(),current()]).then(([,q])=>{
-   if(q)values[today]=q.amount;
-   return {values,time:q?.at};
+   if(q&&!q.conflict)values[today]=q.amount;
+   return {values,time:q?.at,conflict:!!q?.conflict};
   }).finally(()=>flights.delete(key)));
   return flights.get(key);
  }
- function series(report,rates){
-  const line=report.line.map(p=>({...p,value:!rates?p.value:rates[p.day]?p.value/rates[p.day]:null}));
-  const a=line[0],z=line.at(-1);
-  const change=a?.day===report.start-1&&a.value!=null&&z.value!=null&&!report.uncertain?
-   (rates?z.value-a.value:sum(z.value,-a.value)):null;
-  return {points:line.filter(p=>p.day>=report.start),change,percent:change!=null&&a.value>0?100*change/a.value:null};
- }
- return {index,at,archive,quotes,series,performance};
+ return {at,archive,quotes,performance};
 })();
 if(typeof module!=='undefined')module.exports=Score;

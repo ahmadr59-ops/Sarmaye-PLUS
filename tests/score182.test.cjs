@@ -4,7 +4,18 @@ const B=require('../book'),S=require('../score'),T=require('../trial'),M=require
 const now=Date.UTC(2026,11,21,11),today=B.dayNumber(now),day=86400000;
 const e=(id,kind,amount,extra={},ago=0)=>({id,kind,amount,at:now-ago*day,...extra});
 const bank=e('a','newAccount',10000000.1,{name:'حساب'},9),account='a';
-const project=events=>S.index(B.read(events,true),true);
+const W=require('../wealth');
+const project=events=>{
+ const book=B.read(events,true),idx=W.build(book,true,r=>scope(r));
+ return (start,end,section)=>{
+  const q=idx.range(start,end,section),r=W.summarize(q);
+  if(!r)return {line:[]};
+  const {b}=r,prev=idx.range(2*start-end-1,start-1,section);
+  return {...r,line:r.series.slice(r.start,end+1).map(p=>({value:p.net})),
+   net:b.net,t:b.pos.t,s:B.closing(book.rows,true,end),unrealized:b.raw.fx-b.pos.basis,
+   v:S.performance(r.rows),prev:S.performance(prev.rows)};
+ };
+};
 const scope=r=>['mark','newPlace','deposit','refund','repair','rent'].includes(r.kind)?'property':['buy','sell','rate'].includes(r.kind)?'exchange':'finance';
 test('opening balances, capital, bank changes and released FX gains reconcile to one rial',()=>{
  const usd={currency:'USD'},p=project([bank,e('b','buy',100000,{account,...usd,quantity:5000},5),
@@ -15,7 +26,7 @@ test('opening balances, capital, bank changes and released FX gains reconcile to
  a.equal(r.v.gain,599950);a.equal(r.v.fx,-400000);a.equal(r.unrealized,600000);
  a.equal(r.v.saved,95.2);a.equal(r.v.investment,100);a.equal(r.v.opening,900);
  a.equal(r.v.other,0);a.equal(r.v.delta,200145.2);a.equal(r.net,11201045.3);
- a.equal(S.series(r).change,r.v.net);a.equal(r.prev.net,1000000);
+ a.equal(r.change,r.v.delta);a.equal(B.cashAdd(r.change,r.parts.opening),r.v.net);a.equal(r.prev.net,1000000);
  a.equal(p(today-6,today-4,'home',scope).net,10000000.1);
  a.equal(p(today-9,today-5,'home',scope).s.rates.USD,0);
  a.equal(p(today-9,today,'exchange',scope).net,3600000);
@@ -48,10 +59,10 @@ test('reversal and replacement change the original day, unknown loans suppress c
  const before=p(today-5,today-3,'home',scope);
  a.equal(before.v.expense,11.1);a.equal(before.net,9999989);
  a.equal(p(today-13,today-10,'home',scope).line.length,0);
- const r=p(today-5,today,'home',scope);a.ok(r.uncertain);a.equal(S.series(r).change,null);
- a.equal(S.series(before).change,-11.1);
+ const r=p(today-5,today,'home',scope);a.ok(r.uncertain);a.equal(r.percent,null);
+ a.equal(before.change,-11.1);
 });
-test('conversion compares exact Tehran days without filling gaps, duplicate prices or converting tomans twice',()=>{
+test('conversion compares exact Tehran days and marks an interpolated interval after rejecting duplicate prices',()=>{
  const meta={count:6,source:'TGJU',unit:'toman',currency:'IRT',symbol:'USD_IRR_FREE',interval:'1d'};
  const data=[6,5,4,4,3,1].map(i=>{
   const t=new Date(now-i*day).toISOString(),{y,m,d}=B.localDay(Date.parse(t));
@@ -61,20 +72,26 @@ test('conversion compares exact Tehran days without filling gaps, duplicate pric
  a.deepEqual(Object.keys(values).map(Number),[today-6,today-5,today-1]);
  a.throws(()=>S.archive('USD',{meta:{...meta,unit:'rial'},data},today));
  a.throws(()=>S.archive('GOLD18',{meta,data},today));
- const p=project([bank]),r=S.series(p(today-5,today-1,'home',scope),values);
- a.equal(r.percent,-50);a.equal(r.points[1].value,null);a.equal(r.points[4].value,10000000.1/200000);
- a.equal(S.series(p(today-5,today,'home',scope),values).change,null);
- a.equal(S.series(p(today-1,today-1,'home',scope),values).change,null);
+ const idx=buildUSD([bank]);
+ function buildUSD(events){
+  const ix=W.build(B.read(events,true),true);
+  return (a,b)=>W.summarize(ix.range(a,b,'home','usd',{usd:{values}},false,today+1));
+ }
+ const r=idx(today-5,today-1);
+ a.equal(r.percent,-50);a.equal(r.series[today-4].usd.kind,"estimate");a.equal(r.b.net,10000000.1/200000);
+ a.equal(idx(today-5,today).change,null);
+ a.equal(idx(today-1,today-1).change,0);
+ a.equal(idx(today-5,today-5).percent,-50);
 });
 test('combined three-source migration matches daily snapshot and component totals',()=>{
  const {s,fx,property}=T.files('clean');
  s.schemaVersion=2;s.cats={income:[],expense:[]};property.state.schemaVersion=1;
  const result=M.review([s,fx,property].map(I.normalize),now);
  a.deepEqual(result.issues,[]);
- const book=B.read(result.plan.events,true),p=S.index(book,true);
+ const book=B.read(result.plan.events,true),p=project(result.plan.events);
  for(const d of new Set(book.rows.map(x=>B.dayNumber(x.at)))){
   const r=k=>p(d,d,k,scope),t=r('home').t;
   a.equal(t.net,book.rows.findLast(x=>B.dayNumber(x.at)===d).net);
-  a.equal(['finance','property','exchange'].reduce((n,k)=>B.cashAdd(n,r(k).net),0),t.net);
+  a.equal(['finance','property','exchange'].reduce((n,k)=>B.cashAdd(n,r(k).net),0),r('home').net);
  }
 });
