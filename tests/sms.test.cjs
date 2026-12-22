@@ -55,11 +55,12 @@ test('bounded read-only batches, unsafe paths ignored, gaps visible and revocati
  const cfg={repo:'a/private',token:'github_pat_'+'x'.repeat(30)};
  const stop=new AbortController(),dir='d'.repeat(40),sha=n=>n.toString(16).padStart(40,'0');
  const files=Array.from({length:42},(_,i)=>({sha:sha(i+1),type:'blob',path:i+'.txt',mode:'100644',size:1}));
- let truncated=false;
+ let truncated=false,failFirst=false;
  const requests=[];
  t.mock.method(globalThis,'fetch',async(url,opt)=>{
   requests.push([url,opt]);
   const path=url.split('/').at(-1);
+  if(failFirst&&files.slice(2).some(f=>f.sha===path))throw Error('offline');
   const json=path==='private'?{full_name:cfg.repo,private:true,default_branch:'main'}:path==='main'?{truncated,tree:[{path:'sms',type:'tree',sha:dir}]}:path===dir?{truncated:false,tree:[...files,{...files[0],mode:'120000'},{...files[0],size:131073}]}:{sha:path,size:1,encoding:'base64',content:'YQ=='};
   return {ok:true,json:async()=>json};
  });
@@ -67,6 +68,10 @@ test('bounded read-only batches, unsafe paths ignored, gaps visible and revocati
  const first=await read();a.equal(first.failed,2);a.equal(first.more,2);a.equal(seen.size,40);
  await read();a.equal(seen.size,42);
  a.ok(requests.every(([url,opt])=>url.startsWith('https://api.github.com/repos/a/private')&&opt.cache==='no-store'&&opt.redirect==='error'&&!opt.method));
+ seen.clear();failFirst=true;
+ const failed=await read();a.equal(failed.retry.length,40);
+ await R.read(cfg,id=>seen.has(id),stop.signal,async f=>seen.add(f.id),failed.retry);
+ a.equal(seen.size,2);
  truncated=true;await a.rejects(read());const n=requests.length;
  stop.abort();await a.rejects(read());a.equal(requests.length,n);
 });

@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -60,13 +60,13 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=17.5.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=17.6');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۱۷٫۶/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۱۸٫۰/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 17.6 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 18.0 service worker and encrypted journal upgrade');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -196,9 +196,73 @@ const server=http.createServer((req,res)=>{
    await p.context().close();
    console.log('PASS iPhone TXT, transfer pairing in rials, deduplication, protected relay, unlock, disconnect');
   }
+  {
+   p=await fresh(360);await action('security');await secure();
+   await action('form:newAccount');await fill({name:'بانک تست',amount:500000});await submit();await sub('close');
+   await action('page:property');await action('form:newPlace');await fill({name:'واحد یک',amount:2000000});
+   await p.locator('#setup summary').first().click();await fill({share:'60',partner:'همکار'});await submit();
+   await sub('form:lease');await fill({tenant:'مستأجر نمونه',amount:50000,term:3,deposit:30000});await submit();await sub('close');
+   const message=async text=>{
+    await action('page:finance');await action('sms');
+    if(!await p.isVisible('#pasteText'))await p.locator('dialog summary').first().click();
+    await p.fill('#pasteText',text);await p.click('#messageForm button.primary');
+   };
+   const purpose=async k=>{await p.selectOption('[name=purpose]',k);await p.click('#smsSave')};
+   const state=()=>p.evaluate(()=>[all.summary.cash,all.state.income,all.summary.partners,Object.values(all.state.leases)[0].paid,all.receipts.size]);
+   await message('واریز ۵۰۰۰۰۰ ریال');
+   await p.waitForSelector('#quickRent');assert.deepEqual(await state(),[500000,0,0,0,0]);
+   await p.click('#quickRent');await sub('close');
+   assert.deepEqual(await state(),[550000,30000,20000,50000,1]);
+   await message('واریز ۵۰۰۰۰۰ ریال');await p.waitForSelector('dialog [data-do^="detail:"]');await sub('close');
+   await action('page:property');await p.locator('#view [data-do^="place:"]').first().click();
+   const cheques=()=>p.locator('dialog details').filter({hasText:'چک‌ها'}).locator('summary').click();
+   await cheques();await sub('newCheque:');await fill({amount:50000,note:'۸۰'});await submit();
+   await cheques();await sub('clearCheque:');await submit();await p.waitForSelector('#problem:not(:empty)');
+   await p.click('[data-attach]');await p.waitForSelector('.leaseCard');await sub('close');
+   assert.deepEqual(await state(),[550000,30000,20000,50000,1]);
+   assert.equal(await p.evaluate(()=>Object.values(all.state.cheques)[0].status),'cleared');
+   const property=await p.evaluate(()=>Object.keys(places)[0]);
+   await message('واریز ۳۰۰۰۰ تومان');await purpose('income');await sub('convert:');
+   await p.selectOption('[name=reason]','deposit');await p.click('#convertBank');
+   await p.selectOption('[name=property]',property);await submit();await closed();
+   assert.deepEqual(await state(),[580000,30000,20000,50000,2]);
+   assert.equal(await p.evaluate(()=>all.summary.deposits),30000);
+   await message('برداشت ۱۰۰۰۰ تومان');await purpose('repair');await p.selectOption('[name=property]',property);
+   await p.selectOption('[name=shareMode]','ratio');await submit();await closed();
+   assert.deepEqual(await p.evaluate(()=>[all.summary.cash,all.state.expense,all.summary.receivables]),[570000,6000,4000]);
+   await message('واریز ۴۰۰۰ تومان');await purpose('recoverCost');
+   await p.selectOption('[name=object]',property);await p.click('#bankSubmit');await sub('close');
+   assert.deepEqual(await state(),[574000,30000,20000,50000,4]);
+   await message('برداشت ۱۲۰۰۰ تومان');await purpose('buy');await fill({quantity:2,amount:5000});await submit();
+   assert.match(await p.innerText('#effect'),/گردش بانک/);
+   await fill({amount:6000});await submit();await closed();
+   await message('واریز ۲۰۰۰۰ تومان');await purpose('loan');await fill({name:'وام تست',amount:11000,term:2});await submit();await sub('close');
+   assert.deepEqual(await p.evaluate(()=>[all.summary.cash,all.state.qty.USD,all.summary.principal,all.receipts.size]),[582000,200,20000,6]);
+   await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#nav .on');
+   assert.deepEqual(await state(),[582000,30000,20000,50000,6]);
+   for(const name of ['دوم','سوم']){
+    await action('page:property');await action('form:newPlace');await fill({name,amount:1000000});await submit();
+    await sub('form:lease');await fill({tenant:name,amount:25000,term:2});await submit();await sub('close');
+   }
+   await message('واریز ۲۵۰۰۰ تومان');await p.waitForSelector('[name=purpose]');
+   assert.equal(await p.locator('#quickRent').count(),0);
+   assert.match(await p.innerText('dialog'),/چند اجاره/);
+   await purpose('rent');assert.equal(await p.inputValue('[name=property]'),'');
+   await submit();assert.match(await p.innerText('#effect'),/ملک را انتخاب/);
+   const ids=await p.evaluate(()=>Object.keys(places));
+   await p.selectOption('[name=property]',ids[2]);await submit();await closed();
+   assert.deepEqual(await p.evaluate(()=>Object.values(all.state.leases).map(l=>l.paid)),[50000,0,25000]);
+   await action('page:finance');await action('form:newAccount');await fill({name:'بانک دوم',amount:0});await submit();await sub('close');
+   const banks=await p.evaluate(()=>Object.keys(accounts));
+   await message('برداشت ۱۵۰۵۰ تومان');await p.selectOption('[name=account]',banks[0]);
+   await p.selectOption('[name=purpose]','transfer');await p.selectOption('[name=other]',banks[1]);
+   await fill({bankFee:50});await p.click('#smsSave');await p.waitForSelector('dialog [data-do^="reverse:"]');await sub('close');
+   assert.deepEqual(await p.evaluate(()=>[all.summary.cash,all.state.expense,Object.values(all.state.cash)[1]]),[606950,6050,15000]);
+   await p.context().close();console.log('PASS SMS rent, cheque attachment, deposit correction, cost recovery, FX match, loan and encrypted reload');
+  }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۱۷٫۶/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۱۸٫۰/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -237,7 +301,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 17.6 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 18.0 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();

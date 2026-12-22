@@ -22,7 +22,9 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
  if(entry&&marker!==entry.marker){
    // Recovery after IDB committed but the page closed before publishing the marker.
    if(entry.parent!==marker&&marker!==null&&!(entry.legacy&&marker.startsWith('{')&&entry.legacy===await fingerprint(marker)))throw unavailable();
-   local.setItem(key,entry.marker);marker=entry.marker;
+   try{local.setItem(key,entry.marker);marker=entry.marker}catch{
+     if((await read('active'))?.marker!==entry.marker)throw unavailable();
+   }
  }
  if(!entry&&marker?.startsWith(prefix))throw unavailable();
  // Keep three prior active days plus the previous write. No timer or cloud is required.
@@ -51,6 +53,12 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
  }
  async function publish(text,rotate=true){
   if(local.getItem(key)!==marker)throw unavailable();
+  // Do not create a second unpublished generation if local storage is full.
+  if(entry&&marker!==entry.marker){
+    if((await read('active'))?.marker!==entry.marker||local.getItem(key)!==marker)throw unavailable();
+    try{local.setItem(key,entry.marker);marker=entry.marker}
+    catch{throw Error('ثبت جدید انجام نشد. فضای ذخیره‌سازی را بررسی کنید. آخرین ثبت محفوظ است.')}
+  }
   const next={text,marker:prefix+crypto.randomUUID(),parent:entry?.marker??null,time:Date.now()};
   const previous=entry,auth=security(text),same=lastSecurity===auth;
   const newDay=previous&&day(previous.time)<day(next.time);
@@ -85,8 +93,14 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    if(rotate&&same&&newDay)return publish(text,false);
    throw Error('ذخیره نشد. فضای دستگاه را بررسی کنید. داده‌های مرورگر را پاک نکنید.');
   }
-  lastSecurity=auth;entry=next;marker=next.marker;
-  local.setItem(key,marker);copy(next);
+  lastSecurity=auth;entry=next;
+  try{local.setItem(key,next.marker);marker=next.marker}
+  catch{
+    // The IDB transaction already committed. Reporting a failed save invites a duplicate.
+    const saved=await read('active');
+    if(saved?.marker!==next.marker||saved.text!==text)throw unavailable();
+  }
+  copy(next);
  }
  return {
   getItem(k){
