@@ -37,7 +37,7 @@ header{background:white;border-bottom:1px solid var(--line)}
 .label{gap:6px;color:#53687c;font-weight:550}
 .info{min-width:44px;min-height:44px;color:#77899b}
 .units{padding:3px;background:var(--shade)}
-.units button{padding:0 13px;min-height:44px;font-size:.87rem;gap:4px}
+.units button{padding:0 13px;min-width:44px;min-height:44px;font-size:.87rem;gap:4px}
 .big{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;font-size:clamp(1.9rem,3.3vw,2.65rem);font-weight:850;margin:6px 0 0;letter-spacing:-.025em;line-height:1.55}
 .big small{font-size:1rem}
 .growth{gap:9px;flex-wrap:wrap;font-size:.94rem;font-weight:680}
@@ -136,7 +136,7 @@ input{border:1px solid #cbd7df;border-radius:10px;width:100%;height:46px;padding
  .topActions{gap:2px}.top .square{width:44px;min-width:44px;min-height:44px}.brand span{display:none}.sample{padding:0 8px;font-size:.78rem}
  .date{font-size:.82rem;justify-content:flex-end;gap:4px}.date svg:last-child{display:none}
  .titlebar{gap:8px;padding:10px 3px 12px}.tabs{padding:3px}
- .label{font-size:.93rem;gap:1px}.units button{font-size:.83rem;padding:0 9px;min-height:44px;gap:3px}
+ .label{font-size:.93rem;gap:1px}.units button{font-size:.83rem;padding:0 9px;min-width:44px;min-height:44px;gap:3px}
  .units button svg{width:15px}.trendhead{gap:4px}
  .big{font-size:1.85rem;margin:7px 0 1px}.big small{font-size:.94rem}
  .growth{font-size:.86rem;gap:6px}.growth small{font-size:.81rem}.pill{font-size:.81rem}
