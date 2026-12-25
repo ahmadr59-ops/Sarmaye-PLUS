@@ -72,7 +72,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۲۱٫۸/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۲۱٫۹/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 21.8 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 21.9 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -150,7 +150,7 @@ const server=http.createServer((req,res)=>{
    await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
    assert.match(await p.textContent('.big'),/••••••/);
    await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
-   await p.context().close();console.log('PASS 21.8 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await p.context().close();console.log('PASS 21.9 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    p=await fresh(390);await action('security');await secure();
@@ -211,7 +211,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>lockScreen(true));await p.waitForSelector('#deviceLogin:enabled');
    assert.equal(await p.evaluate(()=>window.calls),2);
    await p.context().close();
-   console.log('PASS 21.8 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
+   console.log('PASS 21.9 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -515,7 +515,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۸/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۹/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -554,7 +554,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 21.8 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 21.9 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -1049,6 +1049,71 @@ const server=http.createServer((req,res)=>{
    assert.equal(await p.evaluate(()=>!vault.needsBioUpgrade()),true);
    assert.deepEqual(errors,[]);
    console.log('PASS 21.8 Persian/English PIN, eye toggle, multi-reload string Face ID, tab preservation, close-only lock, 1-tap repair & legacy upgrade');
+   await p.context().close();
+  }
+  {
+   // v21.9 E2E: 3-way installment triad, origin contract date, 0% Qarz-ul-Hasana, defaultAccount,
+   // resize loanEdit + bulk update, anytime balanceCheck, non-contiguous dueIndices, coupled part<->interestPart,
+   // early payoff (settleEarly) with forgiven interest, and safe loan deletion.
+   p=await fresh(320);await action('security');await secure();
+   await action('form:newAccount');await fill({name:'بانک اصلی',amount:'200000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
+   await action('form:newAccount');await fill({name:'بانک دوم',amount:'50000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
+   const acc2=await p.evaluate(()=>Object.keys(accounts)[1]);
+   await action('page:finance');await action('form:loan');
+   assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
+   await fill({name:'وام ۳۶ ماهه',amount:'1000000',totalCount:'36',paidBeforeCount:'14'});
+   assert.equal(await p.inputValue('#setup [name=term]'),'۲۲');
+   await p.click('[data-smode="origin"]');
+   await p.fill('#setup [name=start]','1404/8/5');
+   await p.click('[data-dmode="zero"]');
+   assert.equal(await p.inputValue('#setup [name=principal]'),await p.evaluate(()=>fa(22000000)));
+   await p.selectOption('#setup [name=defaultAccount]',acc2);
+   await submit();await p.waitForSelector('.loanRingWrap');
+   assert.match(await p.innerText('.loanHero'),/۱۴ از ۳۶ قسط/);
+   // Anytime balanceCheck on already-principaled loan (15M <= 19.2M resized schedule)
+   await sub('form:balanceCheck:');
+   await p.fill('#checkBalance [name=value]','15000000');
+   await submit();await p.waitForSelector('.loanRingWrap');
+   assert.match(await p.innerText('.loanHero'),/۱۵٬۰۰۰٬۰۰۰/);
+   // Check resize (36 -> 30 total, i.e., 22 -> 16 open) + 1-tap bulk update
+   await sub('loanEdit:');
+   assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
+   await p.fill('#loanEditForm [name=totalCount]','30');
+   assert.equal(await p.inputValue('#loanEditForm [name=openCount]'),'۱۶');
+   await p.fill('#loanEditForm [name=bulkAmount]','1200000');
+   await p.click('#applyBulkSched');
+   await submit();await p.waitForSelector('.loanRingWrap');
+   assert.match(await p.innerText('.loanHero'),/۱۴ از ۳۰ قسط/);
+   // Verify non-contiguous multi-due payment (#1 and #3 -> index 0 and 2) + defaultAccount preselect + coupled interestPart<->part
+   await p.check('[data-loan-due="0"]');
+   await p.check('[data-loan-due="2"]');
+   await p.click('#paySelectedDues');await p.waitForSelector('#pay');
+   assert.equal(await p.inputValue('#pay [name=account]'),acc2);
+   assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
+   await p.fill('#pay [name=interestPart]','400000');
+   assert.equal(await p.inputValue('#pay [name=part]'),await p.evaluate(()=>fa(2000000)));
+   await submit();await p.waitForSelector('.loanRingWrap');
+   assert.deepEqual(await p.evaluate(()=>{
+    const s=all.state.loans[Object.keys(all.state.loans)[0]].schedule;
+    return [s[0].paid,s[1].paid,s[2].paid,all.state.loans[Object.keys(all.state.loans)[0]].principal];
+   }),[1200000,0,1200000,13000000]);
+   // Early payoff with forgiven bank interest
+   await sub('settleLoan:');await p.waitForSelector('#pay');
+   await p.fill('#pay [name=amount]','13500000');
+   assert.match(await p.innerText('#settleQuickBox'),/بخشش سود/);
+   await submit();await p.waitForSelector('.loanRingWrap');
+   assert.deepEqual(await p.evaluate(()=>{
+    const l=all.state.loans[Object.keys(all.state.loans)[0]];
+    return [l.principal,Book.period(l).left,l.settledEarly];
+   }),[0,0,true]);
+   await sub('close');
+   // Create draft loan and delete it cleanly via #delLoanBtn
+   await action('form:loan');await fill({name:'وام اشتباهی',amount:'500000',term:'5'});
+   await submit();await p.waitForSelector('.loanRingWrap');
+   await sub('loanEdit:');await p.click('#delLoanBtn');await p.click('#yes');
+   await p.waitForFunction(()=>Object.keys(all.state.loans).length===1);
+   assert.deepEqual(errors,[]);
+   console.log('PASS 21.9 loan triad, origin date, 0% mode, defaultAccount, resize+bulk edit, anytime balanceCheck, non-contiguous dueIndices, coupled split, settleEarly & delete');
   }
  }catch(e){if(p)console.error((await p.locator('body').innerText()).slice(-450));throw e}
  finally{await b.close();server.close()}

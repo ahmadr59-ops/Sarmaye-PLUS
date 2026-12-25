@@ -730,6 +730,19 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 .loanModeToggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:#f0f3f9;margin-bottom:10px}
 .loanModeToggle button{min-height:44px;border-radius:10px;color:var(--muted);font-size:.88rem}
 .loanModeToggle [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #11284c18;font-weight:750}
+.triadGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:4px}
+.triadGrid label{font-size:.8rem;margin-bottom:8px}
+.triadGrid input{padding-inline:8px;text-align:center}
+@media(max-width:420px){.triadGrid{grid-template-columns:1fr}}
+.startModeSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#f0f3f9;margin:4px 0 10px}
+.startModeSwitch button{min-height:40px;border-radius:9px;color:var(--muted);font-size:.82rem;padding:2px 6px}
+.startModeSwitch [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #11284c18;font-weight:750}
+.debtModeBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:#f0f3f9;margin:8px 0 10px}
+.debtModeBar button{min-height:44px;border-radius:9px;color:var(--muted);font-size:.77rem;padding:4px 4px;line-height:1.3;text-align:center}
+.debtModeBar [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #11284c18;font-weight:750}
+.paidSchedLine{padding:7px 4px;border-bottom:1px dashed var(--line)}
+.forgivenBanner{background:#e1f7f2;border:1px solid #9be3d1;border-radius:12px;padding:10px 12px;margin:8px 0;color:#065f46}
+.forgivenBanner button{padding:0}
 .splitQuickRow{display:flex;flex-wrap:wrap;gap:4px 12px;margin:-8px 0 8px}
 .splitQuickRow .plain{min-height:38px;font-size:.82rem}
 .loanSplitBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
@@ -873,8 +886,9 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 :root[data-theme="dark"] .copyChip{background:var(--soft);color:#9cc0ff;border-color:#2b4170}
 :root[data-theme="dark"] .loanRow.loanCard,:root[data-theme="dark"] .loanDueCard,:root[data-theme="dark"] .pulseBudgetBtn,:root[data-theme="dark"] .tagReportCard{background:var(--surface);border-color:var(--line)}
 :root[data-theme="dark"] .loanRow.loanCard{border-top-color:#d9a441}
-:root[data-theme="dark"] .loanTabs,:root[data-theme="dark"] .loanModeToggle,:root[data-theme="dark"] .loanProgBar,:root[data-theme="dark"] .pulseMeter{background:#253352}
-:root[data-theme="dark"] .loanTabs [aria-selected=true],:root[data-theme="dark"] .loanModeToggle [aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+:root[data-theme="dark"] .loanTabs,:root[data-theme="dark"] .loanModeToggle,:root[data-theme="dark"] .startModeSwitch,:root[data-theme="dark"] .debtModeBar,:root[data-theme="dark"] .loanProgBar,:root[data-theme="dark"] .pulseMeter{background:#253352}
+:root[data-theme="dark"] .loanTabs [aria-selected=true],:root[data-theme="dark"] .loanModeToggle [aria-pressed=true],:root[data-theme="dark"] .startModeSwitch [aria-pressed=true],:root[data-theme="dark"] .debtModeBar [aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+:root[data-theme="dark"] .forgivenBanner{background:#0d332d;border-color:#15584c;color:#6ee7b7}
 :root[data-theme="dark"] .loanRing .ringBg{stroke:#253352}
 :root[data-theme="dark"] .paceTick{background:#e6ecf7}
 :root[data-theme="dark"] .splitPrincipal{background:#1a2b52;color:#93c5fd}
@@ -955,8 +969,9 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
  :root:not([data-theme="light"]) .copyChip{background:var(--soft);color:#9cc0ff;border-color:#2b4170}
  :root:not([data-theme="light"]) .loanRow.loanCard,:root:not([data-theme="light"]) .loanDueCard,:root:not([data-theme="light"]) .pulseBudgetBtn,:root:not([data-theme="light"]) .tagReportCard{background:var(--surface);border-color:var(--line)}
  :root:not([data-theme="light"]) .loanRow.loanCard{border-top-color:#d9a441}
- :root:not([data-theme="light"]) .loanTabs,:root:not([data-theme="light"]) .loanModeToggle,:root:not([data-theme="light"]) .loanProgBar,:root:not([data-theme="light"]) .pulseMeter{background:#253352}
- :root:not([data-theme="light"]) .loanTabs [aria-selected=true],:root:not([data-theme="light"]) .loanModeToggle [aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+ :root:not([data-theme="light"]) .loanTabs,:root:not([data-theme="light"]) .loanModeToggle,:root:not([data-theme="light"]) .startModeSwitch,:root:not([data-theme="light"]) .debtModeBar,:root:not([data-theme="light"]) .loanProgBar,:root:not([data-theme="light"]) .pulseMeter{background:#253352}
+ :root:not([data-theme="light"]) .loanTabs [aria-selected=true],:root:not([data-theme="light"]) .loanModeToggle [aria-pressed=true],:root:not([data-theme="light"]) .startModeSwitch [aria-pressed=true],:root:not([data-theme="light"]) .debtModeBar [aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+ :root:not([data-theme="light"]) .forgivenBanner{background:#0d332d;border-color:#15584c;color:#6ee7b7}
  :root:not([data-theme="light"]) .loanRing .ringBg{stroke:#253352}
  :root:not([data-theme="light"]) .paceTick{background:#e6ecf7}
  :root:not([data-theme="light"]) .splitPrincipal{background:#1a2b52;color:#93c5fd}

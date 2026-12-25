@@ -92,13 +92,29 @@ function categoryVisual(state,direction,rawName){
 function loanStats(l,meta,now=B.localDay()){
  const p=B.period(l,now);
  const paidBefore=Math.max(0,Number(meta?.paidBeforeCount)||0);
- const totalCount=paidBefore+(l.term||0);
+ const schedLen=l.schedule?l.schedule.length:(l.term||0);
+ const totalCount=paidBefore+schedLen;
  const doneCount=paidBefore+p.full;
  const overdueCount=(l.schedule||[]).filter((s,idx)=>idx<p.due&&s.paid<s.amount).length;
  const priorEst=paidBefore*(l.monthly||0);
  const denom=p.total+priorEst;
- const pct=denom>0?Math.min(100,Math.round(((l.paid+priorEst)*100)/denom)):100;
+ const rawPct=denom>0?Math.round(((l.paid+priorEst)*100)/denom):100;
+ const pct=p.left>0?Math.min(99,Math.max(0,rawPct)):100;
  return {p,paidBefore,totalCount,doneCount,overdueCount,pct,numOf:idx=>paidBefore+idx+1};
+}
+function calcLoanAmortization(monthly,term,rateBps,curPrincipal=null){
+ const m=Math.max(0,Math.round(Number(monthly)||0));
+ const n=Math.max(0,Math.round(Number(term)||0));
+ const bps=Math.max(0,Math.round(Number(rateBps)||0));
+ if(!m||!n)return {pv:0,nextInterest:0,nextPrincipal:0,avgInterest:0};
+ if(!bps)return {pv:m*n,nextInterest:0,nextPrincipal:m,avgInterest:0};
+ const r=(bps/100)/1200;
+ const pv=Math.min(m*n,Math.max(1,Math.round(m*(1-Math.pow(1+r,-n))/r)));
+ const baseP=curPrincipal!=null?curPrincipal:pv;
+ const nextInterest=Math.min(m,Math.max(0,Math.round(baseP*r)));
+ const nextPrincipal=m-nextInterest;
+ const avgInterest=Math.max(0,Math.round((m*n-pv)/n));
+ return {pv,nextInterest,nextPrincipal,avgInterest};
 }
 function categoryAvg3m(rows,state,curMonth){
  const buckets=new Map();
@@ -953,44 +969,194 @@ function openLoanEdit(id){
  const s=all.state,l=s.loans[id];if(!l)return;
  const meta=s.loanMeta?.[id]||{};
  const paidBefore=meta.paidBeforeCount||0;
+ const settledCount=l.schedule.filter(d=>d.paid>=d.amount).length;
+ const openCount0=l.schedule.length-settledCount;
+ const minKeepLen=l.schedule.reduce((mx,d,i)=>d.paid>0?i+1:mx,0);
+ const initTotal=paidBefore+l.schedule.length;
+ const activeAccs=Object.fromEntries(Object.entries(accounts).filter(([k])=>!s.archivedAccounts?.[k]&&!s.mergedAccounts?.[k]));
+ const defAccOpts={'':'— بدون حساب پیش‌فرض —',...activeAccs};
+ const initDueDay=l.schedule.find(d=>d.paid<d.amount)?.date.d||l.start.d;
  show('ویرایش وام و جدول اقساط · '+esc(l.name),'<form id="loanEditForm">'+
   '<label>نام وام<input required name="name" maxlength="48" value="'+esc(l.name)+'"></label>'+
   '<div class="fieldPair"><label>بانک / وام‌دهنده<input name="lender" maxlength="48" value="'+esc(meta.lender||'')+'"></label><label>شماره قرارداد<input name="contractNo" maxlength="48" value="'+esc(meta.contractNo||'')+'"></label></div>'+
-  '<div class="fieldPair">'+number('paidBeforeCount','اقساط پرداخت‌شده قبل از ثبت',paidBefore?fa(paidBefore):'0')+number('defaultInterest','سود/کارمزد پیش‌فرض هر قسط',meta.defaultInterest?fa(meta.defaultInterest):'0')+'</div>'+
+  select('defaultAccount','حساب پیش‌فرض پرداخت قسط',defAccOpts,meta.defaultAccount||'')+
+  '<div class="triadGrid">'+
+   number('totalCount','تعداد کل اقساط',fa(initTotal))+
+   number('paidBeforeCount','پرداخت‌شدهٔ قبلی',paidBefore?fa(paidBefore):'0')+
+   number('openCount','اقساط باقی‌مانده',fa(openCount0))+
+  '</div>'+
+  '<p id="editTriadHint" class="rt"></p>'+
+  '<div class="fieldPair">'+number('defaultInterest','سود/کارمزد پیش‌فرض هر قسط',meta.defaultInterest?fa(meta.defaultInterest):'0')+'<label>نرخ سود سالانه (٪)<input name="annualRate" dir="ltr" inputmode="decimal" maxlength="6" placeholder="مثلاً 23" value="'+(meta.rateBps?String(meta.rateBps/100):'')+'"></label></div>'+
   '<label>یادداشت<input name="note" maxlength="200" value="'+esc(meta.note||'')+'"></label>'+
-  '<details class="mt"><summary>ویرایش سررسیدها و مبالغ اقساط</summary><p class="rt">فقط اقساط پرداخت‌نشده یا بخشی‌ازپرداخت‌شده را می‌توانید تغییر دهید.</p>'+
-  l.schedule.map((d,i)=>d.paid>=d.amount?'':'<div class="fieldPair loanSchedRow" data-idx="'+i+'"><label>قسط '+fa(paidBefore+i+1)+' تاریخ<input dir="ltr" name="d_'+i+'" value="'+[d.date.y,d.date.m,d.date.d].join('/')+'" maxlength="10"></label><label>مبلغ (تومان)<input inputmode="numeric" name="a_'+i+'" value="'+fa(d.amount)+'"></label></div>').join('')+
-  '</details><p id="problem" class="neg" role="alert"></p><button class="primary full mt" type="submit">ذخیرهٔ تغییرات</button></form>');
+  '<details open class="mt"><summary>جدول و ویرایش گروهی اقساط</summary>'+
+   '<div class="fieldPair mt">'+number('bulkAmount','مبلغ جدید اقساط باز',fa(l.monthly))+number('bulkDay','روز سررسید ماهانه (۱–۳۱)',fa(initDueDay))+'</div>'+
+   '<button type="button" id="applyBulkSched" class="secondary full">اعمال روی همهٔ اقساط پرداخت‌نشده</button>'+
+   '<p class="rt mt">ردیف‌های پرداخت‌شده قفل‌اند؛ سررسید و مبلغ اقساط باز را می‌توانید گروهی یا تک‌تک اصلاح کنید.</p>'+
+   '<div id="editSchedRows" class="mt"></div>'+
+  '</details>'+
+  '<p id="problem" class="neg" role="alert"></p>'+
+  '<button class="primary full mt" type="submit">ذخیرهٔ تغییرات</button>'+
+  '<button type="button" id="delLoanBtn" class="danger full mt">حذف این وام</button></form>');
  const f=$('#loanEditForm');
- f.oninput=ev=>formatNumber(ev.target);
+ const rowsBox=$('#editSchedRows');
+ const hintEl=$('#editTriadHint');
+ let lockedTotal=false;
+ const readInt=(el,fb=0)=>{try{const t=cleanNumText(el?.value||'');return t?parse(t):fb}catch{return fb}};
+ const nextMonthDate=(baseDate,dayHint)=>{
+  const mIdx=B.monthIndex(baseDate)+1,y=Math.floor(mIdx/12),m=mIdx%12+1;
+  return {y,m,d:Math.min(B.days(y,m),dayHint||baseDate.d)};
+ };
+ function captureDraft(){
+  const map=new Map();
+  rowsBox.querySelectorAll('.loanSchedRow').forEach(el=>{
+   const i=+el.dataset.idx;
+   map.set(i,{d:f.elements['d_'+i]?.value,a:f.elements['a_'+i]?.value});
+  });
+  return map;
+ }
+ function renderSched(){
+  const draft=captureDraft();
+  const pb=Math.max(0,readInt(f.elements.paidBeforeCount,0));
+  const oc=Math.max(0,readInt(f.elements.openCount,openCount0));
+  const targetLen=settledCount+oc;
+  const bulkAmt=readInt(f.elements.bulkAmount,l.monthly)||l.monthly;
+  const dayHint=Math.min(31,Math.max(1,readInt(f.elements.bulkDay,initDueDay)||initDueDay));
+  hintEl.textContent='کل: '+fa(pb+settledCount+oc)+' قسط ('+fa(pb)+' قبل از ثبت + '+fa(settledCount)+' پرداخت‌شده در اپ + '+fa(oc)+' باز)';
+  const working=l.schedule.slice(0,Math.max(targetLen,minKeepLen)).map(d=>({date:{...d.date},amount:d.amount,paid:d.paid}));
+  while(working.length<targetLen){
+   const base=working.at(-1)?.date||l.start;
+   working.push({date:nextMonthDate(base,dayHint),amount:bulkAmt,paid:0});
+  }
+  rowsBox.innerHTML=working.map((d,i)=>{
+   if(d.paid>=d.amount){
+    return '<div class="line rt paidSchedLine"><span>قسط '+fa(pb+i+1)+' · '+stamp(d.date)+'</span><b class="pos">'+money(d.amount)+' · پرداخت‌شده</b></div>';
+   }
+   const prev=draft.get(i);
+   const dv=prev?.d||[d.date.y,d.date.m,d.date.d].join('/');
+   const av=prev?.a||fa(d.amount);
+   return '<div class="fieldPair loanSchedRow" data-idx="'+i+'">'+jDateWrap('d_'+i,'قسط '+fa(pb+i+1)+' تاریخ',dv,'1405/1/1',true)+'<label>مبلغ (تومان)<input inputmode="numeric" name="a_'+i+'" value="'+esc(av)+'"></label></div>';
+  }).join('');
+ }
+ renderSched();
+ $('#applyBulkSched').onclick=()=>{
+  try{
+   const amt=parse(String(f.elements.bulkAmount.value||''));
+   const dayNum=parse(String(f.elements.bulkDay.value||''));
+   if(!Number.isSafeInteger(amt)||amt<=0)throw Error('مبلغ گروهی معتبر نیست.');
+   if(!Number.isInteger(dayNum)||dayNum<1||dayNum>31)throw Error('روز سررسید باید بین ۱ تا ۳۱ باشد.');
+   rowsBox.querySelectorAll('.loanSchedRow').forEach(el=>{
+    const idx=+el.dataset.idx;
+    const origPaid=l.schedule[idx]?.paid||0;
+    const rawD=normInput(f.elements['d_'+idx].value);
+    const m=rawD.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    if(m){
+     const y=+m[1],mo=+m[2];
+     if(mo>=1&&mo<=12)f.elements['d_'+idx].value=[y,mo,Math.min(dayNum,B.days(y,mo))].join('/');
+    }
+    if(origPaid===0||amt>=origPaid)f.elements['a_'+idx].value=fa(amt);
+   });
+   $('#problem').textContent='';
+   toast('مبلغ و روز سررسید روی اقساط باز اعمال شد.');
+  }catch(err){$('#problem').textContent=err.message}
+ };
+ $('#delLoanBtn').onclick=()=>openLoanDelete(id);
+ f.oninput=ev=>{
+  formatNumber(ev.target);
+  $('#problem').textContent='';
+  const nm=ev.target.name;
+  if(nm==='totalCount'){
+   const tot=readInt(f.elements.totalCount,0),pb=readInt(f.elements.paidBeforeCount,0);
+   lockedTotal=!!cleanNumText(f.elements.totalCount.value);
+   if(tot>0){
+    const nextOpen=Math.max(0,tot-pb-settledCount);
+    f.elements.openCount.value=fa(nextOpen);
+   }
+   renderSched();
+  }else if(nm==='paidBeforeCount'){
+   const pb=readInt(f.elements.paidBeforeCount,0);
+   if(lockedTotal){
+    const tot=readInt(f.elements.totalCount,0);
+    f.elements.openCount.value=fa(Math.max(0,tot-pb-settledCount));
+   }else{
+    const oc=readInt(f.elements.openCount,0);
+    f.elements.totalCount.value=fa(pb+settledCount+oc);
+   }
+   renderSched();
+  }else if(nm==='openCount'){
+   lockedTotal=false;
+   const oc=readInt(f.elements.openCount,0),pb=readInt(f.elements.paidBeforeCount,0);
+   f.elements.totalCount.value=fa(pb+settledCount+oc);
+   renderSched();
+  }
+ };
  f.onsubmit=async ev=>{
   ev.preventDefault();
   try{
    const v=new FormData(f);
+   const pb=parse(String(v.get('paidBeforeCount')||'0'));
+   const oc=parse(String(v.get('openCount')||'0'));
+   const newTerm=settledCount+oc;
+   if(newTerm<1||newTerm>600)throw Error('تعداد کل اقساط جدول باید بین ۱ تا ۶۰۰ باشد.');
+   if(newTerm<minKeepLen)throw Error('نمی‌توان قسط دارای پرداخت ثبت‌شده را حذف کرد.');
    const installments=[];
-   f.querySelectorAll('.loanSchedRow').forEach(rowEl=>{
+   const rowEls=[...rowsBox.querySelectorAll('.loanSchedRow')];
+   let firstOpenAmt=null;
+   for(const rowEl of rowEls){
     const idx=+rowEl.dataset.idx;
+    if(idx>=newTerm)continue;
     const rawDate=normInput(v.get('d_'+idx));
     const m=rawDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-    if(!m)throw Error('تاریخ قسط '+fa(paidBefore+idx+1)+' نامعتبر است.');
+    if(!m)throw Error('تاریخ قسط '+fa(pb+idx+1)+' نامعتبر است.');
     const date={y:+m[1],m:+m[2],d:+m[3]};
     const amount=parse(String(v.get('a_'+idx)));
+    if(firstOpenAmt===null)firstOpenAmt=amount;
     const orig=l.schedule[idx];
-    if(amount!==orig.amount||date.y!==orig.date.y||date.m!==orig.date.m||date.d!==orig.date.d)installments.push({index:idx,date,amount});
-   });
+    if(!orig||amount!==orig.amount||date.y!==orig.date.y||date.m!==orig.date.m||date.d!==orig.date.d)installments.push({index:idx,date,amount});
+   }
+   const rawRate=normInput(String(v.get('annualRate')||''));
+   const rateVal=rawRate?Number(rawRate):0;
+   if(!Number.isFinite(rateVal)||rateVal<0||rateVal>1000)throw Error('نرخ سود سالانه معتبر نیست.');
+   const rateBps=Math.round(rateVal*100);
    const e={
-    id:crypto.randomUUID(),kind:'loanMeta',at:atNow(),amount:0,loan:id,
+    id:crypto.randomUUID(),kind:'loanMeta',at:atNow(),amount:firstOpenAmt||l.monthly,loan:id,
     name:String(v.get('name')).trim(),
     lender:String(v.get('lender')||'').trim(),
     contractNo:String(v.get('contractNo')||'').trim(),
     note:String(v.get('note')||'').trim(),
-    paidBeforeCount:parse(String(v.get('paidBeforeCount')||'0')),
+    defaultAccount:String(v.get('defaultAccount')||''),
+    paidBeforeCount:pb,
     defaultInterest:parse(String(v.get('defaultInterest')||'0')),
+    rateBps,
+    ...(newTerm!==l.schedule.length?{term:newTerm}:{}),
     ...(installments.length?{installments}:{})
    };
-   await save([...record.events,e]);render();loanDetails(id);toast('مشخصات وام ذخیره شد.');
+   await save([...record.events,e]);render();loanDetails(id);toast('مشخصات و جدول اقساط وام ذخیره شد.');
   }catch(err){$('#problem').textContent=err.message}
  };
+}
+
+function openLoanDelete(id){
+ const l=all.state.loans[id];if(!l)return;
+ if(record.transfer&&record.events.slice(0,record.transfer.count).some(r=>r.id===id)){
+  show('حذف وام · '+esc(l.name),'<p class="rt">این وام جزو سوابق قفل‌شدهٔ انتقال از برنامهٔ قبلی است و قابل حذف مستقیم نیست.</p>'+link('loanDetail:'+id,'بازگشت','secondary full mt'));
+  return;
+ }
+ const pays=all.rows.filter(r=>r.kind==='payment'&&r.loan===id);
+ if(pays.length){
+  show('حذف وام · '+esc(l.name),
+   '<p>این وام دارای '+fa(pays.length)+' پرداخت قسط ثبت‌شده در حساب‌های بانکی است. برای حفظ دقت ماندهٔ حساب‌ها، ابتدا پرداخت‌ها را تبدیل به هزینهٔ عادی یا برگشت دهید:</p>'+
+   '<div class="stmtList">'+pays.map(r=>'<button type="button" class="choice full" data-do="detail:'+r.id+'"><span>'+fd(r.at)+' · '+(accounts[r.account]||'حساب')+'</span><b>'+money(r.amount)+'</b></button>').join('')+'</div>'+
+   link('loanDetail:'+id,'بازگشت به وام','secondary full mt'));
+  return;
+ }
+ confirm('حذف وام · '+esc(l.name),'هیچ پرداخت قسطی برای این وام ثبت نشده است. تعریف وام به همراه مشخصات و ماندهٔ اصل آن حذف می‌شود.'+(all.rows.find(r=>r.id===id)?.credit?' واریز اولیهٔ وام به حساب بانکی نیز برگشت داده می‌شود.':''),async()=>{
+  const at=atNow();
+  const loanRow=all.rows.find(r=>r.id===id);
+  const deps=all.rows.filter(r=>r.loan===id&&['loanMeta','balanceCheck'].includes(r.kind)).reverse();
+  const targets=[...deps.map(d=>d.id),...(loanRow?.link?[loanRow.link]:[]),id];
+  const revs=targets.map(target=>({id:crypto.randomUUID(),kind:'reverse',target,at}));
+  await save([...record.events,...revs]);render();toast('وام حذف شد.');
+ });
 }
 
 function openTagsReport(range='all'){
@@ -1294,6 +1460,6 @@ function attachAmountHelper(inputEl,formEl,onChange){
  refresh();
 }
 
-return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,categoryVisual,loanStats,categoryAvg3m,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,fmtIban,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanRelink,openTagsReport,openAiPanel,attachAmountHelper};
+return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,categoryVisual,loanStats,calcLoanAmortization,categoryAvg3m,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,fmtIban,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanDelete,openLoanRelink,openTagsReport,openAiPanel,attachAmountHelper};
 })();
 if(typeof module!=='undefined')module.exports=Finance;

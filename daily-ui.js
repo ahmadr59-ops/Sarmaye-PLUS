@@ -104,7 +104,8 @@ function unassignPayment(id){
    const curLoan=runBook.state.loans[e.loan];
    const curP=Book.period(curLoan);
    const idx=orig.dueIndex!=null&&curLoan.schedule[orig.dueIndex]?.paid<curLoan.schedule[orig.dueIndex]?.amount?orig.dueIndex:curP.index;
-   const replay={id:crypto.randomUUID(),kind:'payment',at,effective:orig.at,replaces:orig.id,loan:e.loan,account:orig.account,amount:orig.amount,paidBefore:curLoan.paid,dueIndex:idx,coverNext:orig.coverNext,...(orig.excessMode?{excessMode:orig.excessMode}:{}),...(orig.receipt?{receipt:orig.receipt}:{}),...(orig.note?{note:orig.note}:{}),...(orig.part!=null&&curLoan.principal!==null?{part:Math.min(orig.part,curLoan.principal)}:{})};
+   const keepMulti=Array.isArray(orig.dueIndices)&&orig.dueIndices.length>1&&orig.dueIndices.every(i=>curLoan.schedule[i]?.paid<curLoan.schedule[i]?.amount);
+   const replay={id:crypto.randomUUID(),kind:'payment',at,effective:orig.at,replaces:orig.id,loan:e.loan,account:orig.account,amount:orig.amount,paidBefore:curLoan.paid,dueIndex:keepMulti?orig.dueIndices[0]:idx,...(keepMulti?{dueIndices:orig.dueIndices}:{}),...(orig.settleEarly?{settleEarly:true}:{}),coverNext:orig.coverNext,...(orig.excessMode?{excessMode:orig.excessMode}:{}),...(orig.receipt?{receipt:orig.receipt}:{}),...(orig.note?{note:orig.note}:{}),...(orig.part!=null&&curLoan.principal!==null?{part:Math.min(orig.part,curLoan.principal)}:{})};
    events.push(replay);
    runBook=readBook(events);
   }

@@ -245,13 +245,15 @@ function addLoan(s,e){
  valid(natural(total),'جمع اقساط معتبر نیست.');
  valid(principal===null||natural(principal)&&principal<=total,'اصل وام را از روی ماندهٔ بانک وارد کنید. مبلغ از جمع اقساط بیشتر است.');
  s.loans[e.id]={name,term,monthly:amount,start:{...t},paid:0,principal,id:e.id,schedule:list,variable:!!e.installments};
- if(e.lender!==undefined||e.contractNo!==undefined||e.note!==undefined||e.paidBeforeCount!==undefined||e.defaultInterest!==undefined){
+ if(e.lender!==undefined||e.contractNo!==undefined||e.note!==undefined||e.paidBeforeCount!==undefined||e.defaultInterest!==undefined||e.defaultAccount!==undefined||e.rateBps!==undefined){
   valid((e.lender===undefined||typeof e.lender==='string'&&e.lender.length<=48)&&
    (e.contractNo===undefined||typeof e.contractNo==='string'&&e.contractNo.length<=48)&&
    (e.paidBeforeCount===undefined||Number.isSafeInteger(e.paidBeforeCount)&&e.paidBeforeCount>=0&&e.paidBeforeCount<=600)&&
-   (e.defaultInterest===undefined||Number.isSafeInteger(e.defaultInterest)&&e.defaultInterest>=0&&e.defaultInterest<=amount),'مشخصات تکمیلی وام معتبر نیست.');
+   (e.defaultInterest===undefined||Number.isSafeInteger(e.defaultInterest)&&e.defaultInterest>=0&&e.defaultInterest<=amount)&&
+   (e.defaultAccount===undefined||e.defaultAccount===''||Object.hasOwn(s.accounts,e.defaultAccount))&&
+   (e.rateBps===undefined||Number.isSafeInteger(e.rateBps)&&e.rateBps>=0&&e.rateBps<=100000),'مشخصات تکمیلی وام معتبر نیست.');
   s.loanMeta??={};
-  s.loanMeta[e.id]={lender:(e.lender||'').trim(),contractNo:(e.contractNo||'').trim(),note:(e.note||'').trim().slice(0,200),paidBeforeCount:e.paidBeforeCount||0,...(e.defaultInterest?{defaultInterest:e.defaultInterest}:{})};
+  s.loanMeta[e.id]={lender:(e.lender||'').trim(),contractNo:(e.contractNo||'').trim(),note:(e.note||'').trim().slice(0,200),paidBeforeCount:e.paidBeforeCount||0,defaultAccount:e.defaultAccount||'',...(e.defaultInterest?{defaultInterest:e.defaultInterest}:{}),...(e.rateBps?{rateBps:e.rateBps}:{})};
  }
 }
 function repeatedPayment(rows,event){
@@ -268,11 +270,53 @@ function payLoan(s,e){
  valid(e.paidBefore==null||e.paidBefore===l.paid,'پرداخت بعدی به این قسط وابسته است. ابتدا پرداخت‌های بعدی را بررسی کنید.');
  valid(e.excessMode===undefined||['next','end','single'].includes(e.excessMode),'روش تخصیص مازاد معتبر نیست.');
  const before=period(l),amount=e.amount;
+ if(e.settleEarly===true){
+  valid(before.left>0,'این وام قبلاً تسویه شده است.');
+  let principal=e.part??null;
+  if(l.principal!==null){
+   valid(amount>=l.principal,'مبلغ تسویهٔ نهایی کمتر از ماندهٔ اصل وام است؛ ابتدا ماندهٔ اصل را با بانک تطبیق دهید.');
+   valid(principal===null||principal===l.principal,'در تسویهٔ نهایی، کل ماندهٔ اصل وام تسویه می‌شود.');
+   principal=l.principal;
+   l.principal=0;
+  }else{
+   valid(principal===null,'برای این وام ماندهٔ اصل ثبت نشده است.');
+  }
+  const idx=e.dueIndex??before.index;
+  const order=[];
+  for(let i=idx;i<l.schedule.length;i++)if(l.schedule[i].paid<l.schedule[i].amount)order.push(i);
+  for(let i=0;i<idx;i++)if(l.schedule[i].paid<l.schedule[i].amount)order.push(i);
+  let rest=amount;
+  const parts=[];
+  for(const i of order){
+   const item=l.schedule[i],rem=item.amount-item.paid;
+   if(rest>0){
+    const a=Math.min(rest,rem);
+    item.paid+=a;rest-=a;
+    if(item.paid<item.amount)item.amount=item.paid;
+    parts.push({index:i,amount:a});
+   }else{
+    item.amount=item.paid;
+   }
+  }
+  if(rest>0&&parts.length){
+   const last=parts.at(-1),target=l.schedule[last.index];
+   target.amount+=rest;target.paid+=rest;last.amount+=rest;rest=0;
+  }
+  l.schedule=l.schedule.filter(d=>d.amount>0);
+  const forgiven=Math.max(0,before.left-amount);
+  l.paid+=amount;l.term=l.schedule.length;l.variable=true;l.settledEarly=true;l.forgiven=forgiven;
+  return {part:principal,interest:principal===null?null:amount-principal,first:parts[0].index+1,last:parts.at(-1).index+1,parts,mode:'settleEarly',forgiven};
+ }
  const idx=e.dueIndex??before.index;
  const chosen=l.schedule[idx];
  valid(Number.isInteger(idx)&&idx>=0&&idx<l.schedule.length&&chosen&&Number.isSafeInteger(chosen.amount)&&chosen.paid<chosen.amount,'قسط انتخابی تسویه شده یا معتبر نیست.');
- const curRem=chosen.amount-chosen.paid;
- const mode=amount<=curRem?'exact':(e.excessMode||(e.coverNext===true?'next':''));
+ const multiSel=Array.isArray(e.dueIndices)&&e.dueIndices.length>1?e.dueIndices:null;
+ if(multiSel){
+  valid(new Set(multiSel).size===multiSel.length,'اقساط انتخابی تکراری است.');
+  valid(multiSel[0]===idx&&multiSel.every(i=>Number.isInteger(i)&&i>=0&&i<l.schedule.length&&l.schedule[i].paid<l.schedule[i].amount),'یکی از اقساط انتخابی تسویه شده یا نامعتبر است.');
+ }
+ const curRem=multiSel?multiSel.reduce((n,i)=>n+(l.schedule[i].amount-l.schedule[i].paid),0):(chosen.amount-chosen.paid);
+ const mode=amount<=curRem?(multiSel?'selected':'exact'):(e.excessMode||(e.coverNext===true?'next':''));
  valid(mode!=='','برای تخصیص مازاد پرداخت، روش تخصیص را انتخاب کنید.');
  if(mode!=='single')valid(amount<=before.left,'مبلغ از مجموع اقساط باقی‌مانده بیشتر است.');
  const remaining=mode==='single'?(before.left-curRem):(before.left-amount);
@@ -291,7 +335,48 @@ function payLoan(s,e){
   if(!remaining)l.principal=0;
  }
  let parts;
- if(mode==='single'){
+ if(multiSel){
+  parts=[];let rest=amount;
+  const selSet=new Set(multiSel);
+  for(const i of multiSel){
+   if(rest<=0)break;
+   const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+   if(!a)continue;
+   item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+  }
+  if(rest>0){
+   if(mode==='single'){
+    const lastIdx=multiSel.at(-1),target=l.schedule[lastIdx];
+    target.amount+=rest;valid(Number.isSafeInteger(target.amount),'مبلغ قسط بیش از حد مجاز است.');
+    target.paid+=rest;l.variable=true;
+    const ex=parts.find(p=>p.index===lastIdx);
+    if(ex)ex.amount+=rest;else parts.push({index:lastIdx,amount:rest});
+    rest=0;
+   }else if(mode==='end'){
+    for(let i=l.schedule.length-1;i>=0&&rest>0;i--){
+     if(selSet.has(i))continue;
+     const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+     if(!a)continue;
+     item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+    }
+   }else{
+    for(let i=idx;i<l.schedule.length&&rest>0;i++){
+     if(selSet.has(i))continue;
+     const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+     if(!a)continue;
+     item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+    }
+    for(let i=0;i<idx&&rest>0;i++){
+     if(selSet.has(i))continue;
+     const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+     if(!a)continue;
+     item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+    }
+   }
+  }
+  valid(!rest,'مبلغ بیشتر از ماندهٔ اقساط باقی‌مانده است.');
+  l.paid+=amount;
+ }else if(mode==='single'){
   const extra=amount-curRem;
   chosen.amount+=extra;valid(Number.isSafeInteger(chosen.amount),'مبلغ قسط بیش از حد مجاز است.');
   chosen.paid+=amount;l.paid+=amount;l.variable=true;
@@ -453,15 +538,25 @@ function apply(s,e,deferred=false){
      validateTitle(e.name,others);
      l.name=e.name.trim();
    }
-   if(e.installments!==undefined){
-     valid(Array.isArray(e.installments)&&e.installments.length>0,'تغییرات جدول اقساط معتبر نیست.');
-     const copy=l.schedule.map(d=>({date:{...d.date},amount:d.amount,paid:d.paid}));
-     for(const patch of e.installments){
-       valid(patch&&Number.isInteger(patch.index)&&patch.index>=0&&patch.index<copy.length,'ردیف قسط نامعتبر است.');
-       const x=patch.date;
-       valid(x&&natural(x.y)&&x.y>=1300&&x.y<1500&&natural(x.m)&&x.m<=12&&natural(x.d)&&x.d<=days(x.y,x.m)&&natural(patch.amount),'تاریخ یا مبلغ قسط معتبر نیست.');
-       valid(patch.amount>=copy[patch.index].paid,'مبلغ قسط نمی‌تواند کمتر از مبلغ پرداخت‌شده باشد.');
-       copy[patch.index]={date:{...x},amount:patch.amount,paid:copy[patch.index].paid};
+   if(e.term!==undefined||e.installments!==undefined){
+     const targetLen=e.term!==undefined?e.term:l.schedule.length;
+     valid(natural(targetLen)&&targetLen<=600,'تعداد اقساط باید بین ۱ و ۶۰۰ باشد.');
+     valid(!l.schedule.slice(targetLen).some(d=>d.paid>0),'نمی‌توان قسط دارای پرداخت ثبت‌شده را حذف کرد؛ ابتدا پرداخت آن را بررسی کنید.');
+     const copy=l.schedule.slice(0,targetLen).map(d=>({date:{...d.date},amount:d.amount,paid:d.paid}));
+     while(copy.length<targetLen){
+       const baseDate=copy.at(-1).date;
+       const mIdx=monthIndex(baseDate)+1,yy=Math.floor(mIdx/12),mm=mIdx%12+1;
+       copy.push({date:{y:yy,m:mm,d:Math.min(days(yy,mm),l.start.d||baseDate.d)},amount:(e.amount&&natural(e.amount))?e.amount:l.monthly,paid:0});
+     }
+     if(e.installments!==undefined){
+       valid(Array.isArray(e.installments)&&e.installments.length>0,'تغییرات جدول اقساط معتبر نیست.');
+       for(const patch of e.installments){
+         valid(patch&&Number.isInteger(patch.index)&&patch.index>=0&&patch.index<copy.length,'ردیف قسط نامعتبر است.');
+         const x=patch.date;
+         valid(x&&natural(x.y)&&x.y>=1300&&x.y<1500&&natural(x.m)&&x.m<=12&&natural(x.d)&&x.d<=days(x.y,x.m)&&natural(patch.amount),'تاریخ یا مبلغ قسط معتبر نیست.');
+         valid(patch.amount>=copy[patch.index].paid,'مبلغ قسط نمی‌تواند کمتر از مبلغ پرداخت‌شده باشد.');
+         copy[patch.index]={date:{...x},amount:patch.amount,paid:copy[patch.index].paid};
+       }
      }
      let lastKey=0;
      for(const item of copy){
@@ -471,18 +566,25 @@ function apply(s,e,deferred=false){
      }
      const newLeft=copy.reduce((n,d)=>n+(d.amount-d.paid),0);
      valid(l.principal===null||l.principal<=newLeft,'جمع اقساط مانده نمی‌تواند کمتر از ماندهٔ اصل وام باشد.');
-     l.schedule=copy;l.variable=true;
+     l.schedule=copy;l.term=copy.length;
+     if(e.amount&&natural(e.amount))l.monthly=e.amount;
+     l.start={...copy[0].date};l.variable=true;
    }
    s.loanMeta??={};
-   const prevMeta=s.loanMeta[e.loan]||{lender:'',contractNo:'',note:'',paidBeforeCount:0};
+   const prevMeta=s.loanMeta[e.loan]||{lender:'',contractNo:'',note:'',paidBeforeCount:0,defaultAccount:''};
    if(e.defaultInterest!==undefined)valid(Number.isSafeInteger(e.defaultInterest)&&e.defaultInterest>=0,'سود/کارمزد پیش‌فرض معتبر نیست.');
+   if(e.defaultAccount!==undefined)valid(e.defaultAccount===''||Object.hasOwn(s.accounts,e.defaultAccount),'حساب پیش‌فرض پرداخت موجود نیست.');
+   if(e.rateBps!==undefined)valid(Number.isSafeInteger(e.rateBps)&&e.rateBps>=0&&e.rateBps<=100000,'نرخ سود سالانه معتبر نیست.');
    const defInt=e.defaultInterest!==undefined?e.defaultInterest:(prevMeta.defaultInterest||0);
+   const rateBps=e.rateBps!==undefined?e.rateBps:(prevMeta.rateBps||0);
    s.loanMeta[e.loan]={
      lender:e.lender!==undefined?String(e.lender).trim().slice(0,48):prevMeta.lender,
      contractNo:e.contractNo!==undefined?String(e.contractNo).trim().slice(0,48):prevMeta.contractNo,
      note:e.note!==undefined?String(e.note).trim().slice(0,200):prevMeta.note,
      paidBeforeCount:e.paidBeforeCount!==undefined?(valid(Number.isSafeInteger(e.paidBeforeCount)&&e.paidBeforeCount>=0&&e.paidBeforeCount<=600),e.paidBeforeCount):prevMeta.paidBeforeCount,
-     ...(defInt?{defaultInterest:defInt}:{})
+     defaultAccount:e.defaultAccount!==undefined?e.defaultAccount:(prevMeta.defaultAccount||''),
+     ...(defInt?{defaultInterest:defInt}:{}),
+     ...(rateBps?{rateBps}:{})
    };
    break;
  }
@@ -737,13 +839,15 @@ function apply(s,e,deferred=false){
    addLoan(s,e);
    if(e.credit===true){
     valid(Object.hasOwn(s.accounts,a)&&natural(e.principal),'برای واریز وام، حساب و اصل وام را مشخص کنید.');
-    flow=e.principal;
-   }
+    valid(fee<e.principal,'کارمزد و کسورات نمی‌تواند برابر یا بیشتر از اصل وام باشد.');
+    flow=e.principal-fee;
+    expense=fee;
+   }else valid(!fee,'کارمزد اولیه فقط هنگام واریز وام جدید ثبت می‌شود.');
    break;
  }
  case 'balanceCheck':{
    const l=s.loans[e.loan];
-   valid(Object.hasOwn(s.loans,e.loan)&&l.principal===null,'وام بدون ماندهٔ اصل را انتخاب کنید.');
+   valid(Object.hasOwn(s.loans,e.loan),'وام را انتخاب کنید.');
    valid(l.paid===e.paidAtCheck,'پرداخت‌های قبلی تغییر کرده‌اند. ابتدا ثبت ماندهٔ اصل این وام را بررسی کنید.');
    valid(m<=period(l).left,'ماندهٔ اصل از جمع اقساط پرداخت‌نشده بیشتر است.');
    l.principal=m;break;
@@ -1019,7 +1123,7 @@ function apply(s,e,deferred=false){
  if(flow){s.cash[a]=cashAdd(s.cash[a],flow);valid(k==='bankRecord'||s.cash[a]>=0,'موجودی حساب کافی نیست.');}
  s.expense=cashAdd(s.expense,expense);s.income=cashAdd(s.income,income);
  const next=totals(s);
- return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,...(next.receivables!==prev.receivables?{receivable:(next.receivables||0)-(prev.receivables||0)}:{}),exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceAdjust'||k==='deliver'||(k==='settle'&&e.external)?openingDelta:k==='propertyMirror'?-m:e.external&&['buy','sell'].includes(k)?next.foreign-prev.foreign-gain:k==='fxStart'?next.foreign-prev.foreign:k==='bankRecord'&&['opening','adjustment'].includes(e.entry)?flow:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'?m:k==='newPlace'||k==='placeMeta'?next.property-prev.property:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
+ return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,...(next.receivables!==prev.receivables?{receivable:(next.receivables||0)-(prev.receivables||0)}:{}),exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceAdjust'||k==='deliver'||(k==='settle'&&e.external)?openingDelta:k==='propertyMirror'?-m:e.external&&['buy','sell'].includes(k)?next.foreign-prev.foreign-gain:k==='fxStart'?next.foreign-prev.foreign:k==='bankRecord'&&['opening','adjustment'].includes(e.entry)?flow:k==='balanceCheck'?cashAdd(next.net,-prev.net):k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'?m:k==='newPlace'||k==='placeMeta'?next.property-prev.property:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
 }
 const dayMs=86400000;
 // The fixed modern offset is safe from 2023. Use the actual local calendar

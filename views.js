@@ -33,7 +33,7 @@ function openJalaliCalendar(input){
  if(!input||input.readOnly||input.disabled)return;
  $('.jCalOverlay')?.remove();
  const todayObj=Book.localDay(),todayOrd=todayObj.y*10000+todayObj.m*100+todayObj.d;
- const allowFuture=['due','start','toDate'].includes(input.name);
+ const allowFuture=['due','start','toDate','bulkStart'].includes(input.name)||/^(?:vd|d)_\d+$/.test(input.name);
  let sel=null;
  try{sel=Book.localDay(parseDay(input.value))}catch{}
  let viewY=sel?.y||todayObj.y,viewM=sel?.m||todayObj.m;
