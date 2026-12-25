@@ -121,6 +121,34 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    if(!point||point.marker!==marker||security(point.text)!==lastSecurity)throw unavailable();
    return point;
   },
+  async putBioKey(id,cryptoKey){
+   if(typeof id!=='string'||!id)throw unavailable();
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('vault','readwrite');
+    tx.objectStore('vault').put({key:cryptoKey,time:Date.now()},'bioKey:'+id);
+    tx.oncomplete=resolve;
+    tx.onerror=tx.onabort=()=>reject(unavailable());
+   });
+  },
+  async getBioKey(id){
+   if(typeof id!=='string'||!id)return null;
+   const row=await read('bioKey:'+id);
+   return row?.key||null;
+  },
+  async clearBioKeys(keepId=''){
+   const keep=keepId?'bioKey:'+keepId:'';
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('vault','readwrite'),os=tx.objectStore('vault');
+    const req=os.getAllKeys();
+    req.onsuccess=()=>{
+     for(const k of req.result||[]){
+      if(typeof k==='string'&&k.startsWith('bioKey:')&&k!==keep)os.delete(k);
+     }
+    };
+    tx.oncomplete=resolve;
+    tx.onerror=tx.onabort=()=>reject(unavailable());
+   });
+  },
   async upgrade(){if(!entry&&marker)await publish(marker)},
   async choose(){
    const handle=await window.showDirectoryPicker({mode:'readwrite'});

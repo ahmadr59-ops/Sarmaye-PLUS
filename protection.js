@@ -51,36 +51,83 @@ const Protection=(()=>{
    if(!C||!(await C.isUserVerifyingPlatformAuthenticatorAvailable()))throw Error();
    if((await C.getClientCapabilities?.())?.['extension:prf']===false)throw Error();
    const credential=await navigator.credentials.create({signal,publicKey:{
-     rp:{name:'سرمایه آزمایشی'},user:{id:random(32),name:'دفتر آزمایشی',displayName:'سرمایه'},
+     rp:{name:'Sarmaye PLUS'},user:{id:random(32),name:'sarmaye-plus-local',displayName:'دفتر سرمایه پلاس'},
      challenge:random(32),pubKeyCredParams:[-7,-257].map(alg=>({type:'public-key',alg})),
-     authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'required'},
+     hints:['client-device'],
+     authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},
      extensions:{prf:{}},timeout:60000
    }});
    if(!credential?.getClientExtensionResults().prf?.enabled)throw Error();
    return {id:b64(credential.rawId),salt:b64(random(32))};
  }
- async function deviceKey(info,signal){
-   const c=await navigator.credentials.get({signal,publicKey:{
-     challenge:random(32),userVerification:'required',timeout:45000,
-     allowCredentials:[{type:'public-key',id:bytes(info.id),transports:['internal']}],
-     extensions:{prf:{eval:{first:bytes(info.salt,32)}}}
+ // Dual-tier gesture-safe pairing: ZERO awaits before navigator.credentials.create()
+ // so iPhone Safari / standalone PWA preserves transient user activation!
+ async function pair(s,signal,bioStore){
+   if(!globalThis.PublicKeyCredential||!navigator.credentials?.create)throw Error('این دستگاه یا مرورگر از کلید ورود (Face ID) پشتیبانی نمی‌کند.');
+   const salt=random(32),challenge=random(32),userId=random(32);
+   const credential=await navigator.credentials.create({signal,publicKey:{
+     rp:{name:'Sarmaye PLUS'},user:{id:userId,name:'sarmaye-plus-local',displayName:'دفتر سرمایه پلاس'},
+     challenge,pubKeyCredParams:[-7,-257].map(alg=>({type:'public-key',alg})),
+     hints:['client-device'],
+     authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},
+     extensions:{prf:{eval:{first:salt}}},timeout:60000
    }});
-   const output=c?.getClientExtensionResults().prf?.results?.first;
-   if(!output||output.byteLength!==32||b64(c.rawId)!==info.id||(new Uint8Array(c.response.authenticatorData)[32]&5)!==5)throw Error();
-   return aes(output);
+   if(!credential?.rawId?.byteLength)throw Error('ساخت کلید روی دستگاه کامل نشد.');
+   const ad=credential.response?.getAuthenticatorData?.();
+   if(ad&&(new Uint8Array(ad)[32]&5)!==5)throw Error('تأیید هویت کاربر (Face ID / اثر انگشت) انجام نشد.');
+   const id=b64(credential.rawId);
+   const transports=(credential.response?.getTransports?.()||[]).filter(t=>['internal','hybrid'].includes(t));
+   const prfOut=credential.getClientExtensionResults?.()?.prf?.results?.first;
+   if(prfOut&&prfOut.byteLength===32){
+     const wrapKey=await aes(prfOut);
+     const box=await seal(wrapKey,s.secret,'studio-device-1');
+     await bioStore?.clearBioKeys?.();
+     return {id,mode:'prf',salt:b64(salt),...(transports.length?{transports}:{}),box};
+   }
+   // Tier 2 fallback for iOS 15/16/17, standalone PWA without PRF, or 3rd-party Passkey providers.
+   if(!bioStore?.putBioKey)throw Error('ذخیره‌سازی کلید امن دستگاه در این مرورگر در دسترس نیست.');
+   const wrapKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   await bioStore.putBioKey(id,wrapKey);
+   await bioStore.clearBioKeys?.(id);
+   const box=await seal(wrapKey,s.secret,'studio-device-1');
+   return {id,mode:'idb',...(transports.length?{transports}:{}),box};
  }
- async function unlock(pw,text,signal){
+ // ZERO awaits before navigator.credentials.get() to preserve iOS transient user activation.
+ async function deviceKey(info,signal,bioStore){
+   if(!info?.id||!navigator.credentials?.get)throw Error('کلید Face ID در دسترس نیست.');
+   const usePrf=!info.mode||info.mode==='prf';
+   const allow={type:'public-key',id:bytes(info.id),...(info.transports?.length?{transports:info.transports}:!info.mode?{transports:['internal']}:{})};
+   const c=await navigator.credentials.get({signal,publicKey:{
+     challenge:random(32),userVerification:'required',hints:['client-device'],timeout:45000,
+     allowCredentials:[allow],
+     ...(usePrf?{extensions:{prf:{eval:{first:bytes(info.salt,32)}}}}:{})
+   }});
+   if(!c||b64(c.rawId)!==info.id||(new Uint8Array(c.response.authenticatorData)[32]&5)!==5)throw Error();
+   if(usePrf){
+     const output=c.getClientExtensionResults?.()?.prf?.results?.first;
+     if(!output||output.byteLength!==32)throw Error();
+     return aes(output);
+   }
+   const key=await bioStore?.getBioKey?.(info.id);
+   if(!key)throw Error('کلید Face ID این دستگاه یافت نشد. با رمز وارد شوید و دوباره فعال کنید.');
+   return key;
+ }
+ async function verify(s,pw){
+   if(await unwrap(pw,s.pass)!==s.secret)throw Error('رمز فعلی نادرست است.');
+   return true;
+ }
+ async function unlock(pw,text,signal,bioStore){
    const v=envelope(text);
-   const secret=pw===null?await open(await deviceKey(v.bio,signal),v.bio.box,'studio-device-1'):await unwrap(pw,v.pass);
+   const secret=pw===null?await open(await deviceKey(v.bio,signal,bioStore),v.bio.box,'studio-device-1'):await unwrap(pw,v.pass);
    const s=await session(secret,v.pass,v.bio);
    return {session:s,books:await open(s.key,v.data,'studio-journal-1')};
  }
- async function change(s,kind,pw,value,signal){
+ async function change(s,kind,pw,value,signal,bioStore){
    if(await unwrap(pw,s.pass)!==s.secret)throw Error();
    if(kind==='password')return {...s,pass:await wrap(value,s.secret)};
    if(kind==='remove')return {...s,bio:null};
    if(kind!=='pair')throw Error();
-   return {...s,bio:{...value,box:await seal(await deviceKey(value,signal),s.secret,'studio-device-1')}};
+   return {...s,bio:{...value,box:await seal(await deviceKey(value,signal,bioStore),s.secret,'studio-device-1')}};
  }
  async function importFile(pw,text){
    const v=JSON.parse(text);
@@ -98,6 +145,6 @@ const Protection=(()=>{
    return text;
  }
  return {create,pack,sealInbox:(s,k,data)=>seal(s.key,data,'plus-inbox-v1/'+k),
-   openInbox:(s,k,box)=>open(s.key,box,'plus-inbox-v1/'+k),unlock,enroll,change,importFile,exportFile,envelope};
+   openInbox:(s,k,box)=>open(s.key,box,'plus-inbox-v1/'+k),unlock,enroll,pair,verify,change,importFile,exportFile,envelope};
 })();
 if(typeof module!=='undefined')module.exports=Protection;

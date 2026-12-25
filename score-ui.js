@@ -5,9 +5,9 @@ function report(saved={}){
 }
 function openCard(host,saved,hidden,visibility){
 const root=host.attachShadow({mode:'open'}),$=id=>root.getElementById(id);
-root.innerHTML=`<link rel="stylesheet" href="./score.css?v=21.3">
+root.innerHTML=`<link rel="stylesheet" href="./score.css?v=21.4">
 <header><div class="wrap top">
- <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#10364c"/><path d="M8 26l8-9 6 5 9-11" fill="none" stroke="#53e2c0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11h7v7M10 29h20" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>سرمایه <em>پلاس</em></b><span>۲۱٫۳</span></div>
+ <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#10364c"/><path d="M8 26l8-9 6 5 9-11" fill="none" stroke="#53e2c0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11h7v7M10 29h20" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>سرمایه <em>پلاس</em></b><span>۲۱٫۴</span></div>
  <div class="topActions"><span class="sample">${esc(bookLabel())}</span><button class="square" id="mask" data-action="mask" aria-label="پنهان‌کردن ارقام"></button><button class="square" id="settings" data-action="settings" aria-label="تنظیمات نمایش"></button><button class="square" id="exit" data-do="close" data-action="exit" aria-label="بستن کارنامه"></button></div>
 </div></header>
 <main class="wrap">

@@ -72,15 +72,35 @@ function launch(){
 }
 function lockScreen(auto=false){
  cover();returnAuto=auto;
- gate.innerHTML='<form class="panel" id="login"><div class="lockSymbol">'+I('hidden',28)+'</div><h1>سرمایه قفل است</h1>'+
- (vault.paired()?actionBtn('deviceLogin','ورود با کلید دستگاه','primary'):'')+
- pwField('loginPass','رمز برنامه')+delayField()+issueBox+'<button type="submit" class="full '+(vault.paired()?'secondary':'primary')+'">ورود با رمز</button>'+
- actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
+ const hasBio=vault.paired();
+ const appTitle=(typeof getAppName==='function'&&getAppName())||'سرمایه پلاس';
+ const delayDetails='<details id="loginDelayBox" class="loginOptions"><summary>زمان قفل خودکار · '+delays[String(lockMinutes())]+'</summary>'+delayField()+'</details>';
+ gate.innerHTML='<form class="panel" id="login">'+
+  '<div class="lockSymbol">'+I(hasBio?'faceid':'hidden',30)+'</div>'+
+  '<h1>'+esc(appTitle)+'</h1>'+
+  '<p class="rt loginSub">'+(hasBio?'دفتر رمزدار شما قفل است':'برای باز کردن دفتر رمز را وارد کنید')+'</p>'+
+  (hasBio?
+   '<button type="button" class="full mt primary faceIdBtn" id="deviceLogin">'+I('faceid',22)+'ورود با Face ID / اثر انگشت</button>'+
+   issueBox+
+   '<details id="passFallback" class="loginMore"><summary>ورود با رمز برنامه</summary>'+
+    pwField('loginPass','رمز برنامه')+
+    '<button type="submit" class="full secondary">ورود با رمز</button>'+
+    delayDetails+
+   '</details>':
+   pwField('loginPass','رمز برنامه')+
+   issueBox+
+   '<button type="submit" class="full primary">ورود با رمز</button>'+
+   delayDetails)+
+  actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
  delayHint();
- $('#lockDelay').onchange=delayHint;
+ $('#lockDelay').onchange=()=>{
+  delayHint();
+  const sum=$('#loginDelayBox summary');
+  if(sum)sum.textContent='زمان قفل خودکار · '+delays[$('#lockDelay').value];
+ };
  $('#lockInstall').onclick=()=>PlusOffline.panel();
- $('#login').onsubmit=e=>{e.preventDefault();const pw=$('#loginPass').value;$('#loginPass').value='';enterApp(pw)};
- if($('#deviceLogin'))$('#deviceLogin').onclick=()=>enterApp(null);
+ $('#login').onsubmit=e=>{e.preventDefault();const pw=$('#loginPass').value;$('#loginPass').value='';enterApp(pw,false)};
+ if($('#deviceLogin'))$('#deviceLogin').onclick=()=>enterApp(null,false);
  if(!document.hidden)attemptAuto();
 }
 function attemptAuto(){
@@ -88,12 +108,13 @@ function attemptAuto(){
  returnAuto=false;
  let enabled=false;
  try{enabled=localStorage.getItem(autoKey)==='1'}catch{return}
- if(enabled&&vault.paired())return enterApp(null);
+ if(enabled&&vault.paired())return enterApp(null,true);
 }
 const failKey='plus.loginFails.1';
 function readFails(){try{const x=JSON.parse(localStorage.getItem(failKey)||'{}');return {count:Number(x.count)||0,until:Number(x.until)||0}}catch{return {count:0,until:0}}}
 function writeFails(v){try{if(v.count<=0)localStorage.removeItem(failKey);else localStorage.setItem(failKey,JSON.stringify(v))}catch{}}
-async function enterApp(pw){
+// Keep everything before vault.enter() 100% synchronous so iOS preserves Face ID user activation!
+async function enterApp(pw,fromAuto=false){
  if(pw===null&&pending)return;
  if(pw!==null){
   const f=readFails(),wait=Math.ceil((f.until-Date.now())/1000);
@@ -104,7 +125,7 @@ async function enterApp(pw){
  pending?.abort();const ctrl=pending=new AbortController();
  returnAuto=false;
  if($('#deviceLogin'))$('#deviceLogin').disabled=true;
- $('#accessIssue').textContent=pw===null?'در انتظار تأیید دستگاه…':'در حال بررسی…';
+ $('#accessIssue').textContent=pw===null?'در انتظار تأیید Face ID…':'در حال بررسی…';
  try{
    await vault.enter(pw,ctrl.signal);
    if(pending!==ctrl)return;
@@ -114,12 +135,17 @@ async function enterApp(pw){
    const saved=Number(choice)===lockMinutes()||rememberDelay(choice);
    launch();
    if(!saved)toast('ذخیرهٔ زمان قفل ممکن نشد. تنظیم قبلی باقی ماند.');
- }catch{
+ }catch(err){
    if(pending!==ctrl)return;
    pending=null;
    $('#lockDelay').disabled=false;
    if(pw===null){
-      $('#accessIssue').textContent='ورود تأیید نشد. دوباره کلید دستگاه را امتحان کنید یا با رمز وارد شوید.';
+      if($('#passFallback'))$('#passFallback').open=true;
+      if(fromAuto&&err?.name==='NotAllowedError'){
+        $('#accessIssue').textContent='برای ورود سریع، دکمهٔ «ورود با Face ID» را لمس کنید.';
+      }else{
+        $('#accessIssue').textContent=err?.name==='Error'&&err.message?err.message:'تأیید Face ID انجام نشد. دوباره تلاش کنید یا با رمز وارد شوید.';
+      }
    }else{
       const prev=readFails(),count=prev.count+1;
       const secs=count>=8?120:count>=7?60:count>=6?30:count>=5?10:0;
@@ -212,11 +238,12 @@ function securityPage(){
    delayHint();$('#lockDelay').onchange=delayHint;return;
  }
  const paired=vault.paired();
- show('قفل و ورود سریع','<div class="preview">'+row('قفل هر سه بخش','فعال')+row('کلید دستگاه',paired?'فعال':'تنظیم نشده')+'</div>'+
+ const modeLabel=paired?(vault.bioMode()==='idb'?'فعال · کلید امن دستگاه':'فعال · سخت‌افزاری (PRF)'):'تنظیم نشده';
+ show('قفل و ورود سریع','<div class="preview">'+row('قفل هر سه بخش','فعال')+row('Face ID / اثر انگشت',modeLabel)+'</div>'+
  delayField()+'<p class="rt">بستن کامل یا بارگذاری مجدد برنامه همیشه به ورود نیاز دارد.</p>'+
  actionBtn('now','قفل کردن','primary')+
- (paired?'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار ورود هنگام باز کردن</label><p class="rt">ممکن است آیفون تأیید «Use Passkey» بخواهد. لغو ورود فقط برای همین نوبت است.</p>'+actionBtn('removeKey','قطع ورود با کلید دستگاه','danger'):
- actionBtn('register','تنظیم ورود با Face ID یا اثر انگشت')+'<p class="rt mt">برای ورود سریع، دستگاه باید از کلید عبور با قابلیت PRF پشتیبانی کند. ورود با رمز همیشه در دسترس است.</p>')+
+ (paired?'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار هنگام باز کردن</label><p class="rt">در آیفون به دلیل سیاست امنیتی iOS، باز کردن قفل با یک لمس روی دکمهٔ Face ID انجام می‌شود.</p>'+actionBtn('removeKey','قطع ورود با Face ID','danger'):
+ actionBtn('register','فعال‌سازی ورود با Face ID یا اثر انگشت')+'<p class="rt mt">پشتیبانی از کلید سخت‌افزاری (PRF) روی iOS 18+ و کلید امن غیرقابل‌استخراج روی تمام نسخه‌های آیفون و اندروید. ورود با رمز همیشه در دسترس است.</p>')+
  actionBtn('rekey','تغییر رمز برنامه'));
  delayHint();
  $('#lockDelay').onchange=e=>{
@@ -230,19 +257,35 @@ function securityPage(){
  $('#rekey').onclick=()=>accessForm('تغییر رمز برنامه',currentPass()+freshPass('رمز جدید · حداقل ۱۰ نویسه'),'ذخیرهٔ رمز',async({pw,old,active,signal})=>{
    await vault.change('password',old,pw,signal);if(active()){securityPage();toast('رمز تغییر کرد.')}
  },'رمز فعلی بررسی نشد.');
+ function openEnrollStep(){
+   const ctrl=new AbortController();
+   modal.addEventListener('close',()=>ctrl.abort(),{once:true});
+   show('فعال‌سازی Face ID · گام ۲ از ۲','<div id="enrollStep"><p class="rt hint">رمز تأیید شد. اکنون دکمهٔ زیر را لمس کنید تا پنجرهٔ Face ID یا اثر انگشت باز شود (فقط یک‌بار اسکن لازم است).</p>'+issueBox+'<button type="button" class="primary full mt faceIdBtn" id="enrollFaceId">'+I('faceid',22)+'ثبت Face ID روی این دستگاه</button></div>');
+   const btn=$('#enrollFaceId'),issue=$('#accessIssue');
+   // Run vault.pairDevice synchronously on tap — ZERO awaits beforehand!
+   btn.onclick=()=>{
+    if(btn.disabled||studioLocked)return;
+    btn.disabled=true;issue.textContent='در انتظار تأیید Face ID…';
+    vault.pairDevice(ctrl.signal).then(mode=>{
+     if(studioLocked||!modal.open||!btn.isConnected)return;
+     securityPage();
+     toast(mode==='prf'?'Face ID سخت‌افزاری (PRF) فعال شد.':'Face ID با کلید امن دستگاه فعال شد.');
+    }).catch(e=>{
+     if(studioLocked||!modal.open||!btn.isConnected)return;
+     btn.disabled=false;
+     issue.textContent=e?.name==='NotAllowedError'?'ثبت Face ID لغو شد یا در تنظیمات دستگاه غیرفعال است. دوباره امتحان کنید.':(e?.name==='Error'&&e.message?e.message:'ثبت کلید انجام نشد. این مرورگر را بررسی کنید یا از رمز استفاده کنید.');
+    });
+   };
+ }
  if(paired){
    $('#autoLogin').onchange=e=>{try{localStorage.setItem(autoKey,e.target.checked?'1':'0')}catch{e.target.checked=false;toast('ذخیرهٔ تنظیم ممکن نشد.')}};
-   $('#removeKey').onclick=()=>accessForm('قطع ورود سریع','<p class="rt hint">کلید از این دفتر جدا می‌شود. حذف آن از دستگاه در تنظیمات دستگاه انجام می‌شود.</p>'+currentPass(),'قطع ورود سریع',async({old,active,signal})=>{
+   $('#removeKey').onclick=()=>accessForm('قطع ورود با Face ID','<p class="rt hint">کلید ورود سریع از این دفتر جدا می‌شود و کلید محلی دستگاه پاک می‌شود.</p>'+currentPass(),'قطع ورود با Face ID',async({old,active,signal})=>{
      await vault.change('remove',old,null,signal);localStorage.removeItem(autoKey);if(active())securityPage();
    },'رمز فعلی بررسی نشد.');
- }else $('#register').onclick=()=>accessForm('ساخت کلید دستگاه','<p class="rt hint">ابتدا کلید را روی همین دستگاه بسازید. در مرحلهٔ بعد با رمز برنامه و تأیید دستگاه آن را آزمایش کنید.</p>','ساخت کلید',async({active,signal})=>{
-   const info=await Protection.enroll(signal);
-   if(active())accessForm('آزمایش کلید',currentPass(),'تأیید با دستگاه',async({old,active,signal})=>{
-     localStorage.removeItem(autoKey);
-     await vault.change('pair',old,info,signal);
-     if(active()){securityPage();toast('کلید فعال شد. ورود خودکار اختیاری است.')}
-   },'رمز یا کلید تأیید نشد. ورود با رمز فعال است.');
- },'ساخت کلید لغو شد یا دستگاه پشتیبانی نمی‌کند. از رمز استفاده کنید.');
+ }else $('#register').onclick=()=>accessForm('فعال‌سازی Face ID · گام ۱ از ۲','<p class="rt hint">ابتدا رمز فعلی برنامه را تأیید کنید تا در مرحلهٔ بعد فقط با یک‌بار اسکن Face ID ثبت شود.</p>'+currentPass(),'ادامه',async({old,active})=>{
+   await vault.verify(old);
+   if(active())openEnrollStep();
+ },'رمز فعلی نادرست است.');
 }
 function restoreBundle(books,labels){
  accessForm('بازیابی همهٔ دفترها',labels+

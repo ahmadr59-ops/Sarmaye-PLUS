@@ -177,7 +177,14 @@ textarea{width:100%;font:inherit;color:inherit;resize:vertical;border:1px solid 
 #gate{min-height:100dvh;display:grid;place-items:center;padding:22px;background:linear-gradient(155deg,#eef3ff,#f8fafc 60%,#d9f5f3)}
 #gate .panel{width:min(100%,375px);padding:28px;box-shadow:0 18px 55px #14388912}
 #gate h1,#gate .rt{text-align:center}
-#gate label{margin-top:26px}
+#gate label{margin-top:20px}
+.loginSub{margin-top:6px}
+.faceIdBtn{min-height:54px;font-size:1.02rem;border-radius:15px}
+.loginMore{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+.loginMore>summary,.loginOptions>summary{text-align:center;min-height:44px;color:var(--blue);font-size:.9rem;font-weight:650;list-style:none}
+.loginMore>summary::-webkit-details-marker,.loginOptions>summary::-webkit-details-marker{display:none}
+.loginOptions{margin-top:10px;border-top:1px dashed var(--line);padding-top:2px}
+.loginOptions>summary{color:var(--muted);font-weight:500;font-size:.84rem}
 .lockSymbol{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 16px;border-radius:18px;background:var(--blue);color:white}
 #accessIssue:not(:empty),.hint{margin-bottom:16px;line-height:1.95}
 .fileButton{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;padding:13px}

@@ -43,7 +43,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫۰|۲۱٫۱|۲۱٫۲|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫۰|۲۱٫۱|۲۱٫۲|۲۱٫۳|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -72,7 +72,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۲۱٫۳/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۲۱٫۴/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 21.3 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 21.4 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -150,7 +150,7 @@ const server=http.createServer((req,res)=>{
    await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
    assert.match(await p.textContent('.big'),/••••••/);
    await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
-   await p.context().close();console.log('PASS 21.3 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await p.context().close();console.log('PASS 21.4 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    p=await fresh(390);await action('security');await secure();
@@ -211,7 +211,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>lockScreen(true));await p.waitForSelector('#deviceLogin:enabled');
    assert.equal(await p.evaluate(()=>window.calls),2);
    await p.context().close();
-   console.log('PASS 21.3 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
+   console.log('PASS 21.4 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -235,6 +235,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>rememberDelay('0'));
    await visibility(true);await visibility(false);
    assert.equal(await p.inputValue('#lockDelay'),'0');
+   await p.click('#loginDelayBox summary');
    await p.selectOption('#lockDelay','5');await p.fill('#loginPass',pw+'-wrong');await p.click('#login button.primary');
    await p.waitForFunction(()=>document.querySelector('#accessIssue')?.textContent.includes('نادرست'));
    assert.equal(await p.evaluate(()=>lockMinutes()),0);
@@ -260,8 +261,29 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
    await p.waitForSelector('#loginPass');await login();await p.reload();await p.waitForSelector('#loginPass');
    assert.equal(await p.inputValue('#lockDelay'),'1');await login();assert.equal(await snapshot(),before);
+   // Verify 1-scan Face ID Tier 2 (no-PRF iOS fallback with non-extractable CryptoKey in real IndexedDB).
+   await action('page:more');await action('security');
+   await p.evaluate(()=>{
+    window.PublicKeyCredential=class{};
+    const raw=new Uint8Array([1,2,3,4,5,6,7,8]).buffer;
+    const auth=new Uint8Array(37);auth[32]=5; // UP + UV flags set
+    window.__bioCalls=[];
+    Object.defineProperty(navigator,'credentials',{configurable:true,value:{
+     create:async()=>{window.__bioCalls.push('create');return {rawId:raw,response:{getTransports:()=>['internal','hybrid'],getAuthenticatorData:()=>auth.buffer},getClientExtensionResults:()=>({})}},
+     get:async()=>{window.__bioCalls.push('get');return {rawId:raw,response:{authenticatorData:auth.buffer},getClientExtensionResults:()=>({})}}
+    }});
+   });
+   await p.click('#register');await p.fill('#currentPass',pw);await submit();
+   await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
+   await p.waitForSelector('#removeKey');
+   assert.deepEqual(await p.evaluate(()=>[vault.bioMode(),window.__bioCalls]),['idb',['create']]);
+   await p.click('#now');await p.waitForSelector('#deviceLogin');
+   assert.equal(await p.isVisible('#loginPass'),false);
+   await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
+   assert.deepEqual(await p.evaluate(()=>window.__bioCalls),['create','get']);
+   assert.equal(await snapshot(),before);
    await p.context().close();
-   console.log('PASS five-minute default, instant lock, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock and restart');
+   console.log('PASS five-minute default, instant lock, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock, restart and 1-scan Face ID (idb)');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -493,7 +515,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۳/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۴/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -532,7 +554,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 21.3 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 21.4 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();

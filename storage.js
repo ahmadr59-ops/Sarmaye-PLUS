@@ -165,7 +165,7 @@ function journalStore(storage,codec,ledger){
  function check(v){if(v!==revision||!synced())stale()}
  async function enter(pw,signal){
    const v=++revision,text=get(vaultKey);
-   const r=await codec.unlock(pw,text,signal);
+   const r=await codec.unlock(pw,text,signal,storage);
    for(const k of keys)parse(r.books[k],k);
    for(const k of plusKeys)if(Object.hasOwn(r.books,k))parse(r.books[k],k);
    if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
@@ -198,13 +198,32 @@ function journalStore(storage,codec,ledger){
  }
  async function change(kind,pw,value,signal){
    const v=revision;
-   const next=await codec.change(session,kind,pw,value,signal);
+   const next=await codec.change(session,kind,pw,value,signal,storage);
    check(v);
    const text=await codec.pack(next,books);
    await locked(async()=>{
      check(v);if(signal?.aborted)stale();
      await write(vaultKey,text);if(v!==revision)stale();base=text;session=next;revision++;
    });
+   if(kind==='password'||kind==='remove')await storage.clearBioKeys?.();
+ }
+ async function verify(pw){
+   if(!session||!synced())stale();
+   return codec.verify(session,pw);
+ }
+ // Synchronously enter codec.pair() with ZERO awaits before navigator.credentials.create().
+ async function pairDevice(signal){
+   if(!session||!synced())stale();
+   const v=revision,active=session;
+   const bio=await codec.pair(active,signal,storage);
+   check(v);
+   const next={...active,bio};
+   const text=await codec.pack(next,books);
+   await locked(async()=>{
+     check(v);if(signal?.aborted)stale();
+     await write(vaultKey,text);if(v!==revision)stale();base=text;session=next;revision++;
+   });
+   return bio.mode;
  }
  async function commit(k,raw,next,signal,includeBook=false){
    const v=revision,text=JSON.stringify(next);
@@ -224,6 +243,7 @@ function journalStore(storage,codec,ledger){
    return includeBook?{text,book}:text;
  }
  function paired(){try{return !!codec.envelope(get(vaultKey)).bio}catch{return false}}
+ function bioMode(){try{const b=codec.envelope(get(vaultKey)).bio;return b?(b.mode||'prf'):''}catch{return ''}}
  // Device-only sidecar. Never include an inbox or its credential in a journal or backup.
  async function inbox(k,value,seal){
    if(!session||!synced()||!isPlus(k)&&k!==keys[1])stale();
@@ -247,7 +267,7 @@ function journalStore(storage,codec,ledger){
      base=text;session=test.session;books=test.books;revision++;
    });
  }
- return {checkBundle,empty,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
+ return {checkBundle,empty,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);
