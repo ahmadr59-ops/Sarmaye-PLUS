@@ -20,8 +20,13 @@ function dated(value,at){
 }
 function parseCash(text){
  const raw=digits(text);
- if(!/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)(?:\.\d)?$/.test(raw))throw Error('مبلغ را به تومان، حداکثر با یک رقم اعشار وارد کنید.');
- const [n,r='0']=raw.replace(/[,٬]/g,'').split('.');
+ if(Finance.hasExprOp(raw)){
+  const ev=Finance.evalExpr(raw);
+  if(ev!==null&&Book.cashValue(ev))return ev;
+ }
+ const cleaned=raw.replace(/[،]/g,',').replace(/\s+/g,'');
+ if(!/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+|\d+)(?:\.\d)?$/.test(cleaned))throw Error('مبلغ را به تومان، حداکثر با یک رقم اعشار وارد کنید.');
+ const [n,r='0']=cleaned.replace(/[,٬]/g,'').split('.');
  return Book.fromRials(BigInt(n)*10n+BigInt(r));
 }
 function rateInfo(s,c){
@@ -39,17 +44,24 @@ function list(first,scope=null){
  let type=first,limit=50;
  const kindsInBook=[...new Set(all.rows.map(e=>e.kind))];
  const kindOptions=Object.fromEntries(kindsInBook.map(k=>[k,types[k]]));
- const normalize=s=>digits(s).replace(/[,٬]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ').trim().toLowerCase();
+ const catSet=[...new Set(all.rows.filter(r=>r.category).map(r=>['income','expense'].includes(r.kind)?Finance.resolveCategory(all.state,r.kind,r.category):r.category))];
+ const catOptions=Object.fromEntries(catSet.map(c=>[c,c]));
+ const tagList=Finance.allTags(all.rows,12);
+ const normalize=s=>digits(s).replace(/[,٬،]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ').trim().toLowerCase();
  show('تاریخچه و جست‌وجو','<div id="historyView">'+
   (scope?'<button type="button" class="plain" id="backReport">بازگشت به گزارش</button><div class="scopeLabel">'+esc(scope.label)+' · '+stamp(Book.localDay(scope.lo))+' تا '+stamp(Book.localDay(scope.hi))+'</div>':'')+
   '<input id="query" type="search" aria-label="جست‌وجو" placeholder="شرح، دسته، حساب، ارز یا مبلغ" autocomplete="off"><div class="chips" id="filters"></div>'+
+  (tagList.length?'<div class="tagChips" id="tagFilters">'+tagList.map(t=>'<button type="button" class="tagChip" data-tf="'+esc(t)+'" aria-pressed="false">#'+esc(t)+'</button>').join('')+'</div>':'')+
   '<details id="historyOptions"><summary>فیلترهای بیشتر</summary><div class="fieldPair">'+select('pickKind','نوع ثبت',{'':'همه',...kindOptions})+
   select('pickAccount','حساب',{'':'همه',...accounts})+'</div>'+
-  (scope?'':'<div class="fieldPair"><label>از تاریخ<input name="fromDate" dir="ltr" placeholder="1405/1/1" maxlength="10"></label><label>تا تاریخ<input name="toDate" dir="ltr" placeholder="1405/12/29" maxlength="10"></label></div>')+
+  '<div class="fieldPair">'+select('pickCategory','دسته‌بندی',{'':'همه',...catOptions})+
+  select('pickSort','مرتب‌سازی',{newest:'جدیدترین',oldest:'قدیمی‌ترین',high:'بیشترین مبلغ',low:'کمترین مبلغ'},'newest')+'</div>'+
+  (scope?'':'<div class="fieldPair"><label>از تاریخ<input name="fromDate" dir="ltr" inputmode="numeric" placeholder="1405/1/1" maxlength="10"></label><label>تا تاریخ<input name="toDate" dir="ltr" inputmode="numeric" placeholder="1405/12/29" maxlength="10"></label></div>')+
   '</details><div class="between"><small id="resultCount" role="status"></small><button type="button" class="plain" id="clearFilters" hidden>حذف فیلترها</button></div><div id="results"></div></div>');
- const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]'),kind=modal.querySelector('[name=pickKind]');
+ const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]'),kind=modal.querySelector('[name=pickKind]'),pickCat=modal.querySelector('[name=pickCategory]'),pickSort=modal.querySelector('[name=pickSort]');
  const from=modal.querySelector('[name=fromDate]'),to=modal.querySelector('[name=toDate]'),clear=$('#clearFilters'),count=$('#resultCount');
- const controls=[q,pick,kind,...(scope?[]:[from,to])];
+ const controls=[q,pick,kind,pickCat,pickSort,...(scope?[]:[from,to])];
+ let activeTag='';
  if(scope)$('#backReport').onclick=scope.back;
  let timeout;
  const cache=new Map();
@@ -57,16 +69,23 @@ function list(first,scope=null){
   if(!box.isConnected||studioLocked)return;
   chips.innerHTML=['home','finance','exchange','property'].map(k=>link('filter:'+k,k==='home'?'همه':pages[k],'chip '+(k===type?'on':''))).join('');
   for(const chip of chips.children)chip.setAttribute('aria-pressed',String(chip.classList.contains('on')));
-  clear.hidden=type==='home'&&!controls.some(el=>el.value);
+  if($('#tagFilters'))for(const tb of $('#tagFilters').children)tb.setAttribute('aria-pressed',String(tb.dataset.tf===activeTag));
+  clear.hidden=type==='home'&&!activeTag&&!controls.some(el=>el===pickSort?el.value!=='newest':el.value);
   const query=normalize(q.value),matches=[];
   count.textContent='';
   try{
    const lo=scope?Book.dayNumber(scope.lo):from.value?Book.dayNumber(parseDay(from.value)):-Infinity;
    const hi=scope?Book.dayNumber(scope.hi):to.value?Book.dayNumber(parseDay(to.value)):Infinity;
    if(lo>hi)throw Error('بازهٔ تاریخ را بررسی کنید.');
-   for(let i=all.rows.length-1;i>=0&&matches.length<=limit;i--){
+   const sortMode=pickSort.value;
+   for(let i=all.rows.length-1;i>=0&&(sortMode!=='newest'||matches.length<=limit);i--){
     const e=all.rows[i],day=Book.dayNumber(e.at);
     if(day<lo||day>hi||kind.value&&kind.value!==e.kind||pick.value&&![e.account,e.to,e.kind==='newAccount'?e.id:null].includes(pick.value))continue;
+    if(pickCat.value){
+     const resolved=['income','expense'].includes(e.kind)?Finance.resolveCategory(all.state,e.kind,e.category):e.category;
+     if(resolved!==pickCat.value)continue;
+    }
+    if(activeTag&&!Finance.extractTags(e.note).includes(activeTag))continue;
     if(scope&&(scope.section&&scope.section!=='home'&&pageOf(e.kind)!==scope.section||!e.diff[scope.metric]||scope.category!=null&&expenseCategory(e)!==scope.category))continue;
     if(type!=='home'&&pageOf(e.kind)!==type&&!(type==='finance'&&e.diff.flow))continue;
     if(query){
@@ -75,6 +94,9 @@ function list(first,scope=null){
     }
     matches.push(e);
    }
+   if(sortMode==='oldest')matches.reverse();
+   else if(sortMode==='high')matches.sort((a,b)=>Math.abs(b.diff.flow||b.amount)-Math.abs(a.diff.flow||a.amount));
+   else if(sortMode==='low')matches.sort((a,b)=>Math.abs(a.diff.flow||a.amount)-Math.abs(b.diff.flow||b.amount));
    count.textContent=(matches.length>limit?'بیش از '+fa(limit):fa(matches.length))+' ثبت'+(scope?' · '+(scope.metric==='expense'?'سهم هزینه':'سهم درآمد')+' به تومان':'');
    const visible=matches.slice(0,limit);
    box.innerHTML=(scope&&visible.length?visible.map(e=>link('detail:'+e.id,badge(art(e.kind))+'<div class="main">'+describe(e)+'<small>'+fd(e.at)+'</small></div><b class="value">'+money(e.diff[scope.metric])+'</b>','item')).join(''):items(visible.reverse(),pick.value))+
@@ -95,7 +117,8 @@ function list(first,scope=null){
   modal.querySelector('.dialogBody').prepend(back);
  };
  chips.onclick=e=>{const b=e.target.closest('button');if(b){type=b.dataset.do.split(':')[1];limit=50;draw();chips.querySelector('.on').focus({preventScroll:true})}};
- clear.onclick=()=>{for(const el of controls)el.value='';type='home';limit=50;draw()};
+ if($('#tagFilters'))$('#tagFilters').onclick=e=>{const b=e.target.closest('[data-tf]');if(b){activeTag=activeTag===b.dataset.tf?'':b.dataset.tf;limit=50;draw()}};
+ clear.onclick=()=>{for(const el of controls)el.value=el===pickSort?'newest':'';activeTag='';type='home';limit=50;draw()};
  for(const el of controls)el.oninput=()=>{clearTimeout(timeout);limit=50;timeout=setTimeout(draw,120)};
  draw();
  if(!scope)q.focus({preventScroll:true});
@@ -199,35 +222,64 @@ function handleCheque(action,id){
 }
 function budgetLabel(m){return fa(Math.floor(m/12)).replace(/٬/g,'')+'/'+fa(m%12+1)}
 function budgetView(selected){
- const now=Book.localDay(),current=now.y*12+now.m-1,month=selected??current,used=new Map(),planned=new Map(),months=new Set([current]);
-
+ const now=Book.localDay(),current=now.y*12+now.m-1,month=selected??current,isDef=month===0;
+ const s=all.state,used=new Map(),months=new Set([current,current-1,current+1]);
+ const catPool=new Set([...Finance.mergedCategories(s,'expense').map(c=>c.name),...Object.keys(s.defaultBudgets||{})]);
  for(const r of all.rows){
-  if(r.kind==='budget'){months.add(r.month);if(r.month===month)planned.set(r.category,r.amount)}
+  if(r.kind==='budget'&&r.month>0){months.add(r.month);catPool.add(r.category)}
   if(!r.diff.expense)continue;
   const d=Book.localDay(r.at);
-  if(d.y*12+d.m-1!==month)continue;
+  if(d.y*12+d.m-1!==(isDef?current:month))continue;
   const key=expenseCategory(r);
+  catPool.add(key);
   used.set(key,Book.cashAdd(used.get(key)||0,r.diff.expense));
  }
- const categories=[...new Set([...planned.keys(),...used.keys()])];
- show('بودجهٔ ماهانه','<p class="rt">مبالغ به تومان</p>'+
- (months.size>1?select('budgetMonth','ماه',Object.fromEntries([...months].map(m=>[m,budgetLabel(m)+(m===current?' · این ماه':'')])),String(month)):row('ماه',budgetLabel(month)))+
- categories.map(c=>'<div class="preview">'+row(esc(c),money(used.get(c)||0)+' هزینه')+
- (planned.has(c)?row('ماندهٔ بودجه',signed(Book.cashAdd(planned.get(c),-(used.get(c)||0)))):'')+'</div>').join('')+
- '<form id="budget"><label>دسته<input required name="category" list="budgetCats" maxlength="40"></label><datalist id="budgetCats">'+categories.map(c=>'<option>'+esc(c)+'</option>').join('')+
- '</datalist>'+number('amount','سقف ماهانهٔ جدید')+'<p class="neg" id="problem"></p><button class="primary full mt">ذخیرهٔ بودجه</button></form>');
+ const categories=[...catPool];
+ const monthOpts={'0':'بودجهٔ پیش‌فرض هر ماه',...Object.fromEntries([...months].sort((a,b)=>b-a).map(m=>[m,budgetLabel(m)+(m===current?' · این ماه':'')]))};
+ const capOf=c=>isDef?(s.defaultBudgets?.[c]??null):Finance.effectiveBudget(s,month,c);
+ show('بودجهٔ ماهانه','<p class="rt">مبالغ به تومان. برای حذف سقف یک دسته، مبلغ ۰ ثبت کنید یا دکمهٔ حذف سقف را بزنید.</p>'+
+ select('budgetMonth','ماه',monthOpts,String(month))+
+ (!isDef?'<button type="button" id="copyPrevBudget" class="secondary full mt">کپی بودجه از ماه قبل</button>':'')+
+ categories.map(c=>{
+  const spent=used.get(c)||0,cap=capOf(c);
+  if(!spent&&!cap)return '';
+  const pace=cap?Finance.budgetPace(spent,cap,isDef?current:month,now):null;
+  const meterCls=pace?.status==='over'?'over':pace?.status==='warn'?'warn':pace?.status==='fast'?'fast':'';
+  return '<div class="preview budgetCard"><div class="between"><b>'+esc(c)+'</b>'+(cap?'<small class="'+(meterCls==='over'?'neg':meterCls==='warn'?'attention':'')+'">'+esc(pace.label)+' · '+fa(Math.round(pace.pct))+'٪</small>':'')+'</div>'+
+   row(money(spent)+' هزینه',cap?'سقف '+money(cap):'بدون سقف')+
+   (cap?'<div class="meter '+meterCls+'"><span style="width:'+Math.min(100,Math.max(2,Math.round(pace.pct)))+'%"></span></div>'+
+    row('ماندهٔ بودجه',signed(Book.cashAdd(cap,-spent)))+
+    '<button type="button" class="plain neg" data-clear-budget="'+esc(c)+'">حذف سقف</button>':'')+'</div>';
+ }).join('')+
+ '<form id="budget" class="mt"><label>دسته<input required name="category" list="budgetCats" maxlength="40"></label><datalist id="budgetCats">'+categories.map(c=>'<option>'+esc(c)+'</option>').join('')+
+ '</datalist>'+number('amount','سقف ماهانه (۰ برای حذف سقف)')+'<p class="neg" id="problem"></p><button class="primary full mt">ذخیرهٔ بودجه</button></form>');
  const picker=$('dialog [name=budgetMonth]');
  if(picker)picker.onchange=()=>budgetView(Number(picker.value));
+ if($('#copyPrevBudget'))$('#copyPrevBudget').onclick=async()=>{
+  const prevM=month-1,batch=[];
+  for(const c of categories){
+   const cap=Finance.effectiveBudget(s,prevM,c);
+   if(cap>0&&capOf(c)!==cap)batch.push({id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category:c,amount:cap});
+  }
+  if(!batch.length)return toast('بودجه‌ای برای کپی از ماه قبل یافت نشد.');
+  try{await save([...record.events,...batch]);render();budgetView(month);toast(fa(batch.length)+' سقف کپی شد.')}catch(e){toast(e.message)}
+ };
+ modal.querySelectorAll('[data-clear-budget]').forEach(b=>b.onclick=async()=>{
+  try{await save([...record.events,{id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category:b.dataset.clearBudget,amount:0}]);render();budgetView(month);toast('سقف حذف شد.')}catch(e){toast(e.message)}
+ });
  const f=$('#budget');
+ Finance.attachAmountHelper(f.elements.amount,f);
  f.onsubmit=async ev=>{
   ev.preventDefault();
   try{
-   const category=f.elements.category.value.trim(),amount=parse(f.elements.amount.value);
+   const category=f.elements.category.value.trim(),rawVal=Finance.cleanNumText(f.elements.amount.value);
+   const amount=rawVal==='0'?0:parse(f.elements.amount.value);
    await save([...record.events,{id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category,amount}]);
    render();budgetView(month);
   }catch(e){if($('#problem'))$('#problem').textContent=e.message}
  };
 }
 function expenseCategory(e){
- return e.category||(e.kind==='payment'?'سود وام':e.kind==='transfer'?'کارمزد':e.kind==='expense'?'بدون دسته':types[e.kind]);
+ const raw=e.category||(e.kind==='payment'?'سود وام':e.kind==='transfer'?'کارمزد':e.kind==='expense'?'بدون دسته':types[e.kind]);
+ return e.kind==='expense'||e.kind==='income'?Finance.resolveCategory(all?.state,e.kind,raw):raw;
 }

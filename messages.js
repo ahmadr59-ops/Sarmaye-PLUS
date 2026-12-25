@@ -119,20 +119,41 @@ const Messages=(()=>{
  function bankName(text){
   return plain(text||'').replace(/[ *]/g,'').replace(/^بانک/,'');
  }
- function accountFor(item,accounts,rules){
+ function accountFor(item,accounts,rules,accountMeta={}){
   const ids=Object.keys(accounts),learned=item.rule&&rules[item.rule];
   if(learned&&ids.includes(learned))return learned;
   const bank=bankName(item.label),suffix=item.hint;
   const number=name=>plain(name).match(/(\d{4})\D*$/)?.[1];
-  const byNumber=suffix?ids.filter(k=>number(accounts[k])===suffix):[];
-  const byBank=bank.length>=3?ids.filter(k=>bankName(accounts[k]).includes(bank)):[];
+  const metaSuffix=k=>{
+   const m=accountMeta?.[k];if(!m)return [];
+   const out=[];
+   if(typeof m.card==='string'&&m.card.length>=4)out.push(m.card.slice(-4));
+   if(typeof m.accountNo==='string'&&m.accountNo.replace(/\D/g,'').length>=4)out.push(m.accountNo.replace(/\D/g,'').slice(-4));
+   if(typeof m.iban==='string'&&m.iban.length>=4)out.push(m.iban.slice(-4));
+   return out;
+  };
+  const byNumber=suffix?ids.filter(k=>number(accounts[k])===suffix||metaSuffix(k).includes(suffix)):[];
+  const byBank=bank.length>=3?ids.filter(k=>bankName(accounts[k]).includes(bank)||(accountMeta?.[k]?.bank&&bankName(accountMeta[k].bank).includes(bank))):[];
   if(byNumber.length&&byBank.length){
    const both=byNumber.filter(k=>byBank.includes(k));
    return both.length===1?both[0]:'';
   }
   if(byNumber.length)return byNumber.length===1?byNumber[0]:'';
   if(byBank.length!==1)return '';
-  return suffix&&number(accounts[byBank[0]])?'':byBank[0];
+  return suffix&&(number(accounts[byBank[0]])||metaSuffix(byBank[0]).length)?'':byBank[0];
+ }
+ // Extract ending bank balance from raw SMS text for reconciliation only.
+ // Never included in Messages.analyze() output so pending inbox JSON stays clean.
+ function extractBalance(text){
+  const raw=plain(String(text||''));
+  if(!raw)return null;
+  const m=raw.match(/(?:مانده|موجودی)(?:\s*(?:حساب|فعلی|نهایی|قابل برداشت|پس از تراکنش))?\s*[:=]?\s*([0-9]+(?:,[0-9]{3})+|[0-9]+)\s*(ریال|تومان)?/);
+  if(!m)return null;
+  const n=Number(m[1].replaceAll(',',''));
+  if(!Number.isSafeInteger(n)||n<0)return null;
+  const unit=m[2]||(raw.includes('ریال')&&!raw.includes('تومان')?'ریال':raw.includes('تومان')&&!raw.includes('ریال')?'تومان':'');
+  if(!unit)return null;
+  return {value:n,unit,tomans:unit==='ریال'?n/10:n};
  }
  function sameDay(d,t){return !!d&&!!t&&d.y===t.y&&d.m===t.m&&d.d===t.d}
  function transferPeer(item,queue,accounts,rules,account,amount,day){
@@ -147,6 +168,6 @@ const Messages=(()=>{
   if(eligible.length!==2||!other||!peer.clock||!item.clock)return {possible:true};
   return {possible:true,other,peer};
  }
- return {extract,amountSpan,convert,fingerprint,candidates,split,analyze,tomans,accountFor,transferPeer,bankName};
+ return {extract,extractBalance,amountSpan,convert,fingerprint,candidates,split,analyze,tomans,accountFor,transferPeer,bankName};
 })();
 if(typeof module!=='undefined')module.exports=Messages;

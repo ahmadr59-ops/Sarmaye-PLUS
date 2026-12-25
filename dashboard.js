@@ -56,7 +56,7 @@ function quickButtons(keys){
  return '<div class="shortcuts" style="--shorts:'+keys.length+'">'+keys.map(k=>link(['budget','sms','add'].includes(k)?k:'form:'+k,badge(icons[k]?k:art(k),tones[k]||'')+'<span>'+(captions[k]||types[k])+'</span>','shortcut')).join('')+'</div>';
 }
 function upcoming(){
- const now=Book.localDay(),dateKey=d=>d.y*10000+d.m*100+d.d,lines=[];
+ const now=Book.localDay(),curM=now.y*12+now.m-1,dateKey=d=>d.y*10000+d.m*100+d.d,lines=[];
  for(const rent of [false,true]){
   const source=rent?all.state.leases:all.state.loans;
   for(const [id,contract] of Object.entries(source)){
@@ -69,6 +69,16 @@ function upcoming(){
     '<small class="captionLine '+(over?'neg':'')+'">'+(over?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(p.next)+'</small></span>'+
     '<span class="dueAmount">'+money(p.installment)+'<small class="captionLine">'+(rent?'دریافت':'پرداخت')+'</small></span>'+I('next',16),'dueRow')});
   }
+ }
+ for(const r of Object.values(all.state.recurring||{})){
+  if(r.active===false||all.state.recurringDone?.[r.id]?.[curM])continue;
+  const due={y:now.y,m:now.m,d:Math.min(r.day,Book.days(now.y,now.m))};
+  const d=dateKey(due),over=d<dateKey(now);
+  if(d>dateKey(now)+10)continue;
+  lines.push({d,html:link('recurring:'+r.id,
+   badge(r.direction==='income'?'income':'expense',r.direction==='income'?'teal':'rose')+'<span class="dueName">'+esc(r.name)+
+   '<small class="captionLine '+(over?'neg':'')+'">'+(over?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(due)+'</small></span>'+
+   '<span class="dueAmount">'+money(r.amount)+'<small class="captionLine">تکراری</small></span>'+I('next',16),'dueRow')});
  }
  if(!lines.length)return '';
  lines.sort((a,b)=>a.d-b.d);
@@ -86,9 +96,9 @@ function menuGroup(title,entries){
 }
 function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
- const reports=[['report','chart','کارنامه مالی'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
+ const reports=[['report','chart','کارنامه مالی'],['liquidity','rate','برنامهٔ نقدینگی'],['ai','spark','Sarmaye AI · تحلیل هوشمند'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
  if(trial||saved)reports.push([trial?'migrationReport':'plusReport','import','گزارش انتقال']);
- const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۰٫۰']];
+ const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود صورت‌حساب JSON'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۰٫۰']];
  const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  const storage=[['backups','backup','پشتیبان و بازیابی'],['security','lock','قفل و ورود سریع']];

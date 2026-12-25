@@ -142,7 +142,23 @@ const MarketBoard=(()=>{
    actionBtn('readPrices','به‌روزرسانی اکنون')+'<div id="marketResult" role="status"></div>'+
    '<details class="mt"><summary>انتخاب قیمت‌های روی تابلو</summary><div class="quoteGrid" id="watchList">'+
    Market.codes.map(c=>'<label class="checkLine"><input type="checkbox" value="'+c+'" '+(selected.includes(c)?'checked':'')+'>'+Market.labels[c]+'</label>').join('')+'</div></details>'+
-   '<div id="marketTable">'+table()+'</div><p class="rt mt">قیمت‌های عمومی از فایل صرافی و ایران‌مارکت در GitHub خوانده می‌شوند. زمان فایل صرافی، زمان دریافت از منبع است. اطلاعات دفتر ارسال نمی‌شود.</p>');
+   '<div id="marketTable">'+table()+'</div>'+
+   '<details id="manualQuotes" class="mt"><summary>نرخ دستی سکه و دارایی‌های واحددار</summary><p class="rt">برای ارزش‌گذاری حساب‌های سکه بهار، نیم، ربع یا سایر دارایی‌های سرمایه‌گذاری به کار می‌رود.</p>'+
+   Finance.MANUAL_ASSET_CODES.map(c=>{const q=all.state.wealthConfig?.manualQuotes?.[c];return '<div class="marketManualLine between"><span>'+esc(Finance.ASSET_LABELS[c]||c)+'</span><span>'+(q?.price?money(q.price)+' <small>'+esc(q.day)+'</small>':'—')+'</span></div>'}).join('')+
+   '<form id="manualQuoteForm" class="mt">'+select('mqCode','دارایی',Object.fromEntries(Finance.MANUAL_ASSET_CODES.map(c=>[c,Finance.ASSET_LABELS[c]||c])),'BAHAR')+number('mqPrice','نرخ هر واحد (خالی یا ۰ برای حذف)')+'<button class="secondary full" type="submit">ذخیرهٔ نرخ دستی</button></form></details>'+
+   '<p class="rt mt">قیمت‌های عمومی از فایل صرافی و ایران‌مارکت در GitHub خوانده می‌شوند. زمان فایل صرافی، زمان دریافت از منبع است. اطلاعات دفتر ارسال نمی‌شود.</p>');
+  const mqForm=$('#manualQuoteForm');
+  if(mqForm)mqForm.onsubmit=async ev=>{
+   ev.preventDefault();
+   try{
+    const code=mqForm.elements.mqCode.value,raw=Finance.cleanNumText(mqForm.elements.mqPrice.value);
+    const price=raw?Number(raw):0;
+    const d=Book.localDay(),day=[d.y+621,String(d.m).padStart(2,'0'),String(d.d).padStart(2,'0')].join('-');
+    const isoDay=new Date().toISOString().slice(0,10);
+    await save([...record.events,{id:crypto.randomUUID(),kind:'wealthPlan',at:atNow(),amount:0,manualQuote:{code,price:price>0?price:null,day:isoDay}}]);
+    toast('نرخ دستی ذخیره شد.');open();
+   }catch(e){toast(e.message)}
+  };
   const box=$('#marketResult'),readButton=$('#readPrices'),auto=$('#autoBoard'),post=$('#autoLedger');
   if(post)post.disabled=!enabled();
   auto.onchange=()=>{

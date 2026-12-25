@@ -11,7 +11,9 @@ function dueRows(l){
  return l.schedule.map((s,i)=>row(fa(i+1)+' · '+stamp(s.date)+(l.variable?' · '+money(s.amount):''),s.amount===s.paid?'تسویه':(s.paid?'مانده ':i<current?'سررسیدشده ':'آتی ')+money(s.amount-s.paid))).join('');
 }
 function canEditPayment(e){
- return !migrationSession&&!(record.transfer&&record.events.slice(0,record.transfer.count).some(r=>r.id===e.id))&&e?.kind==='payment'&&!e.receipt&&!e.link&&all.rows.findLast(r=>r.loan===e.loan)?.id===e.id;
+ if(!e||migrationSession||e.kind!=='payment'||e.receipt||e.link)return false;
+ if(record.transfer&&record.events.slice(0,record.transfer.count).some(r=>r.id===e.id))return false;
+ return true;
 }
 function editPayment(id){
  const e=all.rows.find(r=>r.id===id);

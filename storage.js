@@ -17,14 +17,17 @@ function journalStore(storage,codec,ledger){
    if(!Array.isArray(events)||events.length>60000)throw Error('تعداد ثبت‌ها نامعتبر است.');
    for(const e of events){
      if(!e||typeof e.kind!=='string'||!Object.hasOwn(ledger.types,e.kind)&&!['reverse','smsLink'].includes(e.kind)||!(e.at>0&&e.at<=8640000000000000))throw Error('ثبت نامعتبر است.');
-     for(const field of ['cheque','replaces','dest','destLoc','order','account','property','to','loan','lease','target','currency','type','link','inLink']){
+     for(const field of ['cheque','replaces','dest','destLoc','order','account','property','to','loan','lease','target','currency','type','link','inLink','ruleId','catId','recurringId']){
        if(field in e&&(typeof e[field]!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(e[field])||Object.hasOwn(Object.prototype,e[field])))throw Error('شناسهٔ نامعتبر');
      }
      if(e.credit!=null&&typeof e.credit!=='boolean'||e.dueIndex!=null&&(!Number.isInteger(e.dueIndex)||e.dueIndex<0)||e.link!==undefined||e.linkedCheque!==undefined||e.chequeLink!==undefined||e.inLink!==undefined||e.inReceipt!==undefined||e.coverNext!=null&&typeof e.coverNext!=='boolean')throw Error('ثبت ناشناخته');
-     for(const f of ['note','name','tenant','category'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
-     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])||f==='flow'&&e.kind==='smsLink'&&ledger.cashValue(Math.abs(e.flow))&&typeof e.flow==='number'))throw Error('عدد نامعتبر');
+     for(const f of ['archived','deleted','active'])if(f in e&&typeof e[f]!=='boolean')throw Error('مقدار منطقی نامعتبر');
+     for(const f of ['note','name','tenant','category','bank','accountNo','card','expiry','iban','color','assetCode','expenseUse','lender','contractNo','keyword','icon','previousName','reason'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
+     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal','day','horizon','assetUnits','recurringMonth','monthlyLiving','paidBeforeCount'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])||f==='flow'&&e.kind==='smsLink'&&ledger.cashValue(Math.abs(e.flow))&&typeof e.flow==='number'))throw Error('عدد نامعتبر');
      if(e.receipt!=null&&(typeof e.receipt!=='string'||!/^[a-f0-9]{64}$/.test(e.receipt)))throw Error('شناسهٔ پیامک نامعتبر');
      if(e.start&&(!Number.isInteger(e.start.y)||!Number.isInteger(e.start.m)||!Number.isInteger(e.start.d)))throw Error('تاریخ نامعتبر');
+     if(e.installments!==undefined&&!Array.isArray(e.installments))throw Error('جدول اقساط نامعتبر');
+     if(e.manualQuote!==undefined&&(!e.manualQuote||typeof e.manualQuote!=='object'||Array.isArray(e.manualQuote)))throw Error('نرخ دستی نامعتبر');
    }
    // Every split must be complete, in the original order, and in the same direction.
    let split=null;

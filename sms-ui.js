@@ -49,7 +49,7 @@ const SmsBox=(()=>{
   return remaining(s).filter(x=>{
    if(s.direction&&x.parsed.direction!==s.direction)return false;
    if(!q)return true;
-   const a=Messages.accountFor(x,accounts,s.data.rules);
+   const a=Messages.accountFor(x,accounts,s.data.rules,all.state.accountMeta);
    return [x.label,x.hint,all.state.accounts[a],x.parsed.value,Messages.tomans(x.parsed)].some(v=>v!=null&&normalized(v).includes(q));
   }).sort((a,b)=>order(b)-order(a)||(b.clock||'').localeCompare(a.clock||''));
  }
@@ -67,7 +67,7 @@ const SmsBox=(()=>{
   $('#smsList').innerHTML=items.map(x=>{
    const p=x.parsed,n=Messages.tomans(p),credit=p.direction>0;
    const same=grouped.get(order(x)+'/'+n);
-   const id=Messages.accountFor(x,accounts,s.data.rules);
+   const id=Messages.accountFor(x,accounts,s.data.rules,all.state.accountMeta);
    const pair=id&&same?.length===2&&!same.some(y=>y.parsed.inferred||y.parsed.received)&&same.includes(x)&&Messages.transferPeer(x,same,accounts,s.data.rules,id,n,p.day)?.other;
    const label=[x.label?.replaceAll('*',''),x.hint].filter(Boolean).join(' · ');
    const status=!p.day||p.inferred||n==null?'تاریخ یا واحد را بررسی کنید':p.fee?'کارمزد':x.installment?'قسط':pair?'انتقال احتمالی':'';
@@ -293,6 +293,7 @@ const SmsBox=(()=>{
    '<div class="between"><button type="button" id="tryMessage" class="plain">نمونه</button><button data-inbox class="primary">بررسی متن</button></div></form>'+
    '<button type="button" id="chooseSms" data-inbox class="secondary full mt">دریافت از فایل متنی</button><input hidden type="file" accept=".txt,text/plain" multiple id="smsFiles"></details>'+
    (s.store?'<button id="smsSetup" class="secondary full mt" data-inbox></button>':'')+
+   link('smsRules','قواعد دسته‌بندی پیامک','secondary full mt')+
    '<details class="mt"><summary>میان‌بر محلی آیفون</summary><p class="rt">در Shortcuts از Automation، گزینهٔ Message را با فرستندهٔ بانک و Run Immediately بسازید. پیام‌های رمز را ابتدا کنار بگذارید. در Text چهار خط زیر را با متغیرهای تاریخ، فرستنده و محتوا بسازید.</p>'+
    '<p dir="ltr">###SMS<br>Current Date (ISO 8601)<br>Shortcut Input → Sender<br>Shortcut Input → Content</p>'+
    '<p class="rt">با Append to Text File و خط جدید در sarmaye-sms.txt روی آیفون ذخیره کنید. سپس فایل را از همین‌جا انتخاب کنید. فایل خام را خصوصی نگه دارید. از ارسال رمز و متن به مخزن عمومی بپرهیزید.</p></details>');
@@ -369,5 +370,9 @@ const SmsBox=(()=>{
    });
   };
  }
- return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview};
+ function rawText(receipt){
+  const s=active;
+  return s&&live(s)&&!all.receipts.has(receipt)?(s.data.texts?.[receipt]||''):'';
+ }
+ return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText};
 })();

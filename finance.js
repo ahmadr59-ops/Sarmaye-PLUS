@@ -1,0 +1,940 @@
+'use strict';
+// Module 1 (Sarmaye-APP parity): banks, categories, tags, expression calculator,
+// amount-in-words, recurring bills, loans, SMS rules/balance audit, JSON bank
+// statements, liquidity stress-test, notification center, and Sarmaye AI export.
+const Finance = (()=>{
+const B = typeof module === 'undefined' ? Book : require('./book');
+
+// ---- 1. Iranian Bank & Investment Institution Catalog ----
+const BANKS = [
+ {id:'meli',name:'بانک ملی ایران',short:'ملی',color:'#0c4a6e'},
+ {id:'mellat',name:'بانک ملت',short:'ملت',color:'#b91c1c'},
+ {id:'saderat',name:'بانک صادرات ایران',short:'صادرات',color:'#1e3a8a'},
+ {id:'tejarat',name:'بانک تجارت',short:'تجارت',color:'#0369a1'},
+ {id:'sepah',name:'بانک سپه',short:'سپه',color:'#1d4ed8'},
+ {id:'maskan',name:'بانک مسکن',short:'مسکن',color:'#c2410c'},
+ {id:'keshavarzi',name:'بانک کشاورزی',short:'کشاورزی',color:'#15803d'},
+ {id:'refah',name:'بانک رفاه کارگران',short:'رفاه',color:'#0f766e'},
+ {id:'parsian',name:'بانک پارسیان',short:'پارسیان',color:'#a16207'},
+ {id:'pasargad',name:'بانک پاسارگاد',short:'پاسارگاد',color:'#b45309'},
+ {id:'saman',name:'بانک سامان',short:'سامان',color:'#2563eb'},
+ {id:'eghtesad',name:'بانک اقتصاد نوین',short:'اقتصاد نوین',color:'#7c3aed'},
+ {id:'shahr',name:'بانک شهر',short:'شهر',color:'#dc2626'},
+ {id:'sina',name:'بانک سینا',short:'سینا',color:'#0284c7'},
+ {id:'karafarin',name:'بانک کارآفرین',short:'کارآفرین',color:'#047857'},
+ {id:'sarmayeh',name:'بانک سرمایه',short:'سرمایه',color:'#4338ca'},
+ {id:'ayandeh',name:'بانک آینده',short:'آینده',color:'#92400e'},
+ {id:'resalat',name:'بانک قرض‌الحسنه رسالت',short:'رسالت',color:'#0e7490'},
+ {id:'mehr',name:'بانک قرض‌الحسنه مهر ایران',short:'مهر ایران',color:'#166534'},
+ {id:'blu',name:'بلوبانک',short:'بلو',color:'#0ea5e9'},
+ {id:'wepod',name:'ویپاد',short:'ویپاد',color:'#4f46e5'},
+ {id:'postbank',name:'پست بانک ایران',short:'پست بانک',color:'#059669'},
+ {id:'wallet',name:'کیف پول نقدی',short:'نقد',color:'#475569'},
+ {id:'broker',name:'کارگزاری بورس',short:'بورس',color:'#6d28d9'},
+ {id:'fund',name:'صندوق سرمایه‌گذاری',short:'صندوق',color:'#0891b2'},
+ {id:'gold',name:'حساب طلا / سکه',short:'طلا',color:'#ca8a04'},
+ {id:'crypto',name:'کیف پول رمزارز',short:'رمزارز',color:'#d97706'},
+ {id:'other',name:'سایر',short:'سایر',color:'#526885'}
+];
+const BANK_MAP = Object.fromEntries(BANKS.map(b=>[b.id,b]));
+const CARD_COLORS = ['#284fd7','#0f766e','#b91c1c','#7c3aed','#c2410c','#15803d','#0369a1','#ca8a04','#475569','#be185d'];
+const ASSET_LABELS = {
+ '':'ارزش دفتری',
+ GOLD18:'گرم طلای ۱۸ عیار',
+ SEKE:'سکه امامی',
+ BAHAR:'بهار آزادی',
+ HALF:'نیم سکه',
+ QUARTER:'ربع سکه',
+ USD:'دلار آمریکا',
+ EUR:'یورو',
+ AED:'درهم امارات',
+ TRY:'لیر ترکیه',
+ GBP:'پوند انگلیس',
+ CAD:'دلار کانادا',
+ CNY:'یوان چین',
+ BTC:'بیت‌کوین (دلاری)'
+};
+const MANUAL_ASSET_CODES = ['BAHAR','HALF','QUARTER','SEKE','GOLD18','USD','EUR','BTC'];
+const HORIZONS = {0:'فوری (امروز)',1:'تا فردا',7:'تا یک هفته',30:'تا یک ماه',31:'بیش از ماه / نامعلوم'};
+
+function bankInfo(id){return BANK_MAP[id]||BANK_MAP.other}
+function bankBadge(meta){
+ const b=bankInfo(meta?.bank);
+ const col=meta?.color||b.color;
+ const label=b.id==='other'?'حساب':b.short.slice(0,2);
+ return '<span class="bankBadge" style="--bank:'+col+'" aria-hidden="true">'+label+'</span>';
+}
+
+// ---- 2. Default Categories & Rename Resolution ----
+const DEFAULT_CATS = {
+ income:[
+  {id:'inc_salary',name:'حقوق و دستمزد',icon:'income',color:'#0f766e'},
+  {id:'inc_rent',name:'اجاره ملک',icon:'rent',color:'#15803d'},
+  {id:'inc_profit',name:'سود سرمایه‌گذاری',icon:'rate',color:'#0369a1'},
+  {id:'inc_bonus',name:'پاداش و هدیه',icon:'spark',color:'#7c3aed'},
+  {id:'inc_other',name:'سایر درآمدها',icon:'more',color:'#526885'}
+ ],
+ expense:[
+  {id:'exp_home',name:'مسکن و قبوض',icon:'home',color:'#c2410c'},
+  {id:'exp_food',name:'سوپرمارکت و خوراک',icon:'expense',color:'#b91c1c'},
+  {id:'exp_transport',name:'حمل‌ونقل و خودرو',icon:'transfer',color:'#4338ca'},
+  {id:'exp_health',name:'سلامت و درمان',icon:'backup',color:'#be185d'},
+  {id:'exp_leisure',name:'تفریح و سفر',icon:'spark',color:'#0891b2'},
+  {id:'exp_shopping',name:'پوشاک و خرید',icon:'buy',color:'#7c3aed'},
+  {id:'exp_edu',name:'آموزش',icon:'list',color:'#0369a1'},
+  {id:'exp_other',name:'متفرقه',icon:'more',color:'#526885'}
+ ]
+};
+const CAT_ICONS = ['expense','income','home','rent','buy','sell','transfer','rate','loan','sms','budget','spark','backup','calendar','list','more'];
+
+function resolveCategory(state,direction,name){
+ const raw=String(name||'').trim();
+ if(!raw)return '';
+ const map=state?.categoryRenames?.[direction]||{};
+ let cur=raw,seen=new Set();
+ while(Object.hasOwn(map,cur)&&!seen.has(cur)){seen.add(cur);cur=map[cur]}
+ return cur;
+}
+function mergedCategories(state,direction){
+ const custom=state?.categories?.[direction]||{};
+ const byName=new Map();
+ for(const c of DEFAULT_CATS[direction]||[])byName.set(c.name,{...c,builtin:true});
+ for(const c of Object.values(custom)){
+  if(c&&c.active!==false)byName.set(c.name,{...c,builtin:false});
+ }
+ return [...byName.values()];
+}
+
+// ---- 3. Permissive Numeral Normalization, Expressions & Persian Words ----
+function normInput(s){
+ return String(s??'')
+  .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+  .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  .replace(/٫/g,'.')
+  .replace(/[−–—]/g,'-')
+  .replace(/[٬،]/g,',')
+  .trim();
+}
+function cleanNumText(s){
+ return normInput(s).replace(/[,\s]/g,'');
+}
+function evalExpr(raw){
+ const cleaned=normInput(raw).replace(/[,\s]/g,'');
+ if(!cleaned)return null;
+ if(!/^[+-]?\d+(?:\.\d{1,2})?(?:[+-]\d+(?:\.\d{1,2})?)*$/.test(cleaned))return null;
+ const terms=cleaned.match(/[+-]?\d+(?:\.\d{1,2})?/g)||[];
+ let rials=0n;
+ for(const t of terms){
+  const neg=t.startsWith('-');
+  const body=t.replace(/^[+-]/,'');
+  const [w,f='']=body.split('.');
+  if(f.length>2)return null;
+  const scaled=BigInt(w)*100n+BigInt(f.padEnd(2,'0'));
+  rials+=neg?-scaled:scaled;
+ }
+ if(rials<=0n)return null;
+ const val=Number(rials)/100;
+ return Number.isFinite(val)?val:null;
+}
+function hasExprOp(raw){
+ const t=normInput(raw);
+ return /\d\s*[+-]\s*\d/.test(t);
+}
+function fmtCard(raw){
+ const d=normInput(raw).replace(/\D/g,'').slice(0,16);
+ return d.replace(/(.{4})(?=.)/g,'$1-');
+}
+function fmtExp(raw){
+ const d=normInput(raw).replace(/\D/g,'').slice(0,4);
+ return d.length>2?d.slice(0,2)+'/'+d.slice(2):d;
+}
+function amtWords(value){
+ const n=Number(value);
+ if(!Number.isFinite(n)||n<=0)return '';
+ const whole=Math.floor(n);
+ const rial=Math.round((n-whole)*10);
+ const units=[[1e12,'تریلیون'],[1e9,'میلیارد'],[1e6,'میلیون'],[1e3,'هزار'],[1,'']];
+ const parts=[];
+ let rest=whole;
+ const faInt=x=>x.toLocaleString('fa-IR',{useGrouping:false});
+ for(const [u,label] of units){
+  if(rest>=u){
+   const q=Math.floor(rest/u);
+   rest%=u;
+   parts.push(faInt(q)+(label?' '+label:''));
+  }
+ }
+ let out=parts.join(' و ');
+ if(whole>0)out+=' تومان';
+ if(rial>0)out+=(out?' و ':'')+faInt(rial)+' ریال';
+ return out;
+}
+
+// ---- 4. Hashtags Extraction ----
+function extractTags(text){
+ const s=String(text||'');
+ const found=new Set();
+ for(const m of s.matchAll(/#([\p{L}\p{N}_\u200c-]{1,24})/gu)){
+  found.add(m[1].replace(/\u200c/g,'').toLowerCase());
+ }
+ return [...found];
+}
+function allTags(rows,limit=18){
+ const counts=new Map();
+ for(const r of rows||[]){
+  for(const t of extractTags(r.note))counts.set(t,(counts.get(t)||0)+1);
+ }
+ return [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,limit).map(([k])=>k);
+}
+
+// ---- 5. SMS Keyword -> Category Rules Matching ----
+function matchSmsRule(state,rawText,direction){
+ const rules=Object.values(state?.smsRules||{}).filter(r=>r&&r.active!==false);
+ if(!rules.length)return null;
+ const norm=s=>String(s||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').toLowerCase();
+ const body=norm(rawText);
+ for(const r of rules){
+  if(r.direction&&r.direction!=='any'&&r.direction!==direction)continue;
+  if(r.keyword&&body.includes(norm(r.keyword)))return r;
+ }
+ return null;
+}
+
+// ---- 6. Budget Status & Pace Computation ----
+function effectiveBudget(state,month,category){
+ const bk=JSON.stringify([month,category]);
+ if(state?.clearedBudgets?.[bk])return null;
+ if(Object.hasOwn(state?.budgets||{},bk))return state.budgets[bk];
+ if(Object.hasOwn(state?.defaultBudgets||{},category))return state.defaultBudgets[category];
+ return null;
+}
+function budgetPace(spent,cap,month,now=B.localDay()){
+ if(!(cap>0))return {pct:0,pace:0,status:'none',label:''};
+ const pct=spent*100/cap;
+ const curM=now.y*12+now.m-1;
+ const totalDays=B.days(Math.floor(month/12),month%12+1);
+ const elapsed=month===curM?Math.min(totalDays,Math.max(1,now.d)):month<curM?totalDays:0;
+ const pace=totalDays?elapsed*100/totalDays:100;
+ const status=pct>=100?'over':pct>=80?'warn':month===curM&&elapsed>=3&&pct>pace+15?'fast':'ok';
+ const label=status==='over'?'عبور از سقف':status==='warn'?'نزدیک سقف (۸۰٪+)':status==='fast'?'سرعت خرج بالاتر از تقویم':'مناسب';
+ return {pct,pace,status,label};
+}
+
+// ---- 7. JSON Bank Statement Parser & Deduplicator ----
+function parseStatementDate(x){
+ if(typeof x==='string'){
+  const t=normInput(x).replace(/-/g,'/');
+  const m=t.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if(m){return {y:+m[1],m:+m[2],d:+m[3]}}
+  const iso=Date.parse(x);
+  if(Number.isFinite(iso))return B.localDay(iso);
+ }
+ if(x&&Number.isInteger(x.y)&&Number.isInteger(x.m)&&Number.isInteger(x.d)){
+  return {y:x.y,m:x.m>0&&x.m<=12?x.m:x.m+1,d:x.d};
+ }
+ return null;
+}
+function parseStatementJSON(text,existingRows=[],accountId=''){
+ const data=JSON.parse(text);
+ const list=Array.isArray(data)?data:Array.isArray(data?.rows)?data.rows:Array.isArray(data?.transactions)?data.transactions:Array.isArray(data?.statements)?data.statements:null;
+ if(!list||!list.length)throw Error('ساختار فایل صورت‌حساب معتبر نیست یا خالی است.');
+ if(list.length>2000)throw Error('حداکثر ۲۰۰۰ ردیف در هر فایل صورت‌حساب مجاز است.');
+ const unit=data?.unit==='rial'||data?.currency==='IRR'?'rial':'toman';
+ const out=[];
+ for(let i=0;i<list.length;i++){
+  const r=list[i];
+  if(!r||typeof r!=='object')continue;
+  const dateObj=parseStatementDate(r.date||r.jalali||(r.y?{y:r.y,m:r.m,d:r.day??r.d}:null));
+  if(!dateObj||dateObj.y<1300||dateObj.y>=1500||dateObj.m<1||dateObj.m>12||dateObj.d<1||dateObj.d>B.days(dateObj.y,dateObj.m))
+   throw Error('تاریخ ردیف '+(i+1)+' نامعتبر است.');
+  const rawAmt=r.amount??r.a??(r.credit?r.credit:r.debit?-r.debit:null);
+  const num=typeof rawAmt==='number'?rawAmt:parseFloat(cleanNumText(rawAmt));
+  if(!Number.isFinite(num)||num===0)throw Error('مبلغ ردیف '+(i+1)+' نامعتبر است.');
+  const dir=r.direction==='income'||r.tp==='income'||r.credit>0?'income':r.direction==='expense'||r.tp==='expense'||r.debit>0?'expense':num>0?'income':'expense';
+  const rowUnit=r.unit==='rial'||r.currency==='IRR'?'rial':r.unit==='toman'||r.currency==='IRT'?'toman':unit;
+  const absToman=rowUnit==='rial'?Math.abs(num)/10:Math.abs(num);
+  if(!B.cashValue(absToman)||absToman<=0)throw Error('مبلغ ردیف '+(i+1)+' خارج از دقت یک ریال است.');
+  const note=String(r.note??r.dsc??r.description??'').trim().slice(0,72);
+  const category=String(r.category??r.cat??'').trim().slice(0,40);
+  const dup=existingRows.some(e=>{
+   if(accountId&&e.account!==accountId)return false;
+   if(e.kind!==dir)return false;
+   const ed=B.localDay(e.at);
+   return ed.y===dateObj.y&&ed.m===dateObj.m&&ed.d===dateObj.d&&Math.abs(e.amount-absToman)<0.001;
+  });
+  out.push({index:i+1,date:dateObj,direction:dir,amount:absToman,note,category,duplicate:dup});
+ }
+ return out;
+}
+
+// ---- 8. 4-Horizon Liquidity Stress-Test Calculator ----
+function computeLiquidityPlan(book,prices={},now=B.localDay()){
+ const s=book.state;
+ const horizonList=[0,1,7,30];
+ const labels=['فوری (امروز)','تا فردا','تا یک هفته','تا یک ماه'];
+ const buckets={0:0,1:0,7:0,30:0,31:0};
+ let cash=0,unpricedCount=0;
+ const items=[];
+ for(const [id,name] of Object.entries(s.accounts)){
+  if(s.propertyMirror===id||s.mergedAccounts?.[id])continue;
+  const bal=s.cash[id]||0;
+  const meta=s.accountMeta?.[id]||{};
+  const isInv=!!s.investments?.[id];
+  if(!isInv){
+   cash=B.cashAdd(cash,bal);
+   buckets[0]=B.cashAdd(buckets[0],bal);
+   items.push({name,kind:'bank',value:bal,horizon:0,note:'وجه نقد'});
+  }else{
+   const h=B.validHorizons.includes(meta.horizon)?meta.horizon:31;
+   let val=bal,source='ارزش دفتری';
+   if(meta.assetCode&&meta.assetUnits){
+    const q=prices[meta.assetCode];
+    if(q>0){
+     const qty=meta.assetUnits/1000;
+     const usd=prices.USD||0;
+     val=meta.assetCode==='BTC'?(usd?Math.round(qty*q*usd):null):Math.round(qty*q);
+     source=val!=null?'نرخ روز':'نیازمند نرخ دلار';
+    }else{val=null;source='بدون نرخ روز'}
+   }
+   if(val==null){unpricedCount++;items.push({name,kind:'invest',value:null,horizon:h,note:source})}
+   else{
+    buckets[h]=B.cashAdd(buckets[h],val);
+    items.push({name,kind:'invest',value:val,horizon:h,note:source});
+   }
+  }
+ }
+ // Add FX holdings into 1-day convertible bucket (conservative)
+ for(const c of Object.keys(B.names)){
+  if(!s.qty[c])continue;
+  const fxv=B.fxValue(s,c);
+  buckets[1]=B.cashAdd(buckets[1],fxv);
+  items.push({name:B.names[c],kind:'fx',value:fxv,horizon:1,note:'ارز نقدی'});
+ }
+ const dayOrd=d=>B.dayNumber(Date.UTC(d.y+621,2,21))+((d.m<7?(d.m-1)*31:186+(d.m-7)*30)+(d.d-1));
+ const todayKey=now.y*10000+now.m*100+now.d;
+ const daysUntil=d=>{
+  const dt=typeof Trial!=='undefined'?Trial.dateOf({y:d.y,m:d.m-1,d:d.d}):null;
+  if(dt!=null)return B.dayNumber(dt)-B.dayNumber(Trial.dateOf({y:now.y,m:now.m-1,d:now.d}));
+  return dayOrd(d)-dayOrd(now);
+ };
+ const dues=[];
+ for(const l of Object.values(s.loans)){
+  for(const item of l.schedule||[]){
+   const left=item.amount-item.paid;
+   if(left>0)dues.push({label:'قسط '+l.name,date:item.date,left,gap:daysUntil(item.date)});
+  }
+ }
+ for(const r of Object.values(s.recurring||{})){
+  if(r.active===false||r.direction!=='expense')continue;
+  const curM=now.y*12+now.m-1;
+  if(s.recurringDone?.[r.id]?.[curM])continue;
+  const d={y:now.y,m:now.m,d:Math.min(r.day,B.days(now.y,now.m))};
+  dues.push({label:'تکراری '+r.name,date:d,left:r.amount,gap:daysUntil(d)});
+ }
+ const deposits=B.totals(s).deposits;
+ const living=s.wealthConfig?.monthlyLiving;
+ const rows=horizonList.map((n,i)=>{
+  const dueSum=dues.filter(d=>d.gap<=n).reduce((a,d)=>a+d.left,0);
+  const convertible=horizonList.filter(k=>k>0&&k<=n).reduce((a,k)=>B.cashAdd(a,buckets[k]),0);
+  const livingCost=Number.isSafeInteger(living)&&living>=0?Math.ceil(living*n/30):null;
+  const cashLessDues=B.cashAdd(cash,-dueSum);
+  const scenario=livingCost==null?null:B.cashAdd(B.cashAdd(cash,convertible),-(dueSum+livingCost));
+  const afterDeposits=scenario==null?null:B.cashAdd(scenario,-deposits);
+  return {days:n,label:labels[i],cash,convertible,dueSum,livingCost,cashLessDues,scenario,afterDeposits};
+ });
+ return {cash,deposits,living,unpricedCount,rows,items,dues:dues.filter(d=>d.gap<=30).sort((a,b)=>a.gap-b.gap)};
+}
+
+// ---- 9. Sarmaye AI Client-Side Projection Tables ----
+function buildAiTables(book,scope='summary',prices={}){
+ const s=book.state,t=B.totals(s),now=B.localDay();
+ const stamp=new Date().toISOString();
+ const liq=computeLiquidityPlan(book,prices,now);
+ const monthlyMap=new Map();
+ for(const r of book.rows){
+  const d=B.localDay(r.at),key=d.y+'-'+String(d.m).padStart(2,'0');
+  if(!monthlyMap.has(key))monthlyMap.set(key,{income:0,expense:0,current:0,durable:0,installments:0});
+  const m=monthlyMap.get(key);
+  if(r.diff.income)m.income=B.cashAdd(m.income,r.diff.income);
+  if(r.diff.expense){
+   m.expense=B.cashAdd(m.expense,r.diff.expense);
+   if(r.kind==='expense'){
+    if(r.expenseUse==='durable')m.durable=B.cashAdd(m.durable,r.diff.expense);
+    else m.current=B.cashAdd(m.current,r.diff.expense);
+   }
+  }
+  if(r.kind==='payment')m.installments=B.cashAdd(m.installments,r.amount);
+ }
+ const tables={
+  Meta:[
+   ['key','value'],
+   ['schema','sarmaye-plus/1'],
+   ['snapshot_utc',stamp],
+   ['jalali_date',[now.y,now.m,now.d].join('/')],
+   ['scope',scope],
+   ['unit','TOMAN'],
+   ['unknown_loan_principal',t.unknown>0],
+   ['event_count',book.rows.length]
+  ],
+  Summary:[
+   ['metric','value_toman'],
+   ['cash',t.cash],['fx',t.foreign],['property',t.property],['gross',t.gross],
+   ['loan_principal',t.principal],['deposits',t.deposits],['partner_due',t.partners],
+   ['debt',t.debt],['net_worth',t.net],['total_income',s.income],['total_expense',s.expense]
+  ],
+  Monthly:[
+   ['month_j','income','expense','current_expense','durable_expense','loan_installments'],
+   ...[...monthlyMap.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,m])=>[k,m.income,m.expense,m.current,m.durable,m.installments])
+  ],
+  Accounts:[
+   ['name','type','balance_toman','archived'],
+   ...Object.entries(s.accounts).map(([id,name])=>[name,s.investments?.[id]?'investment':'bank',s.cash[id]||0,!!s.archivedAccounts?.[id]])
+  ],
+  Loans:[
+   ['name','principal_remaining','total_remaining','next_due'],
+   ...Object.values(s.loans).map(l=>{
+    const p=B.period(l,now);
+    return [l.name,l.principal,p.left,p.next?[p.next.y,p.next.m,p.next.d].join('/'):''];
+   })
+  ],
+  Liquidity:[
+   ['horizon_days','cash','convertible','due_total','living_scenario','cash_less_dues','scenario_balance','after_deposits'],
+   ...liq.rows.map(r=>[r.days,r.cash,r.convertible,r.dueSum,r.livingCost,r.cashLessDues,r.scenario,r.afterDeposits])
+  ]
+ };
+ if(scope==='full'){
+  tables.Transactions=[
+   ['date_j','kind','account','amount','income','expense','category','note'],
+   ...book.rows.map(r=>{
+    const d=B.localDay(r.at);
+    return [[d.y,d.m,d.d].join('/'),r.kind,s.accounts[r.account]||'',r.amount,r.diff.income||0,r.diff.expense||0,r.category||'',r.note||''];
+   })
+  ];
+ }
+ return tables;
+}
+
+const AI_PROMPT = 'تو Sarmaye AI هستی. گزارش مالی پیوست‌شده (نسخه sarmaye-plus/1) را به وقت تهران و بر حسب تومان تحلیل کن. ابتدا وضعیت snapshot_utc، تاریخ شمسی، دامنه (summary/full) و پرچم unknown_loan_principal را اعلام کن. اگر بدهی اصل وام نامعلوم است، خالص دارایی را قطعی ندان. انتقال بین حساب‌ها درآمد یا هزینه نیست؛ سود وام در هزینه آمده و اصل وام جداست. جدول Liquidity بر پایه سناریوی بدون درآمد تازه است. سپس روند درآمد/هزینه ماهانه، نسبت پس‌انداز، فشار اقساط و نقدینگی و ریسک ودیعه‌ها را به فارسی دقیق و ساختاریافته گزارش بده و پیشنهادهای عملی اولویت‌بندی‌شده ارائه کن.';
+
+// ---- 10. Browser UI Helpers (only invoked in browser context) ----
+function unitPriceMap(){
+ const out={};
+ try{
+  const cached=JSON.parse(localStorage.getItem('plus.market.1.prices')||'{}')||{};
+  for(const [c,q] of Object.entries(cached)){if(q?.amount>0&&!q.conflict)out[c]=q.amount}
+ }catch{}
+ for(const [c,q] of Object.entries(all?.state?.wealthConfig?.manualQuotes||{})){
+  if(q?.price>0)out[c]=q.price;
+ }
+ return out;
+}
+
+function liveAccountValue(id){
+ const meta=all.state.accountMeta?.[id];
+ if(!meta?.assetCode||!meta?.assetUnits)return null;
+ const prices=unitPriceMap(),q=prices[meta.assetCode];
+ if(!(q>0))return null;
+ const qty=meta.assetUnits/1000;
+ if(meta.assetCode==='BTC')return prices.USD>0?Math.round(qty*q*prices.USD):null;
+ return Math.round(qty*q);
+}
+
+function openAccountEdit(id){
+ const s=all.state,meta=s.accountMeta?.[id]||{},isInv=!!s.investments?.[id];
+ const bankOpts=Object.fromEntries(BANKS.map(b=>[b.id,b.name]));
+ show('ویرایش حساب · '+accounts[id],'<form id="accEditForm">'+
+  '<label>نام حساب<input required name="name" maxlength="48" value="'+esc(s.accounts[id])+'"></label>'+
+  select('bank','بانک یا مؤسسه',bankOpts,meta.bank||'other')+
+  '<div class="fieldPair">'+
+   '<label>شماره کارت<input name="card" dir="ltr" inputmode="numeric" maxlength="19" placeholder="6037-xxxx-xxxx-xxxx" value="'+esc(fmtCard(meta.card||''))+'"></label>'+
+   '<label>انقضا (سال/ماه)<input name="expiry" dir="ltr" inputmode="numeric" maxlength="5" placeholder="06/09" value="'+esc(meta.expiry||'')+'"></label>'+
+  '</div>'+
+  '<label>شماره شبا<input name="iban" dir="ltr" maxlength="26" placeholder="IR..." value="'+esc(meta.iban||'')+'"></label>'+
+  '<label>شماره حساب<input name="accountNo" dir="ltr" maxlength="36" value="'+esc(meta.accountNo||'')+'"></label>'+
+  '<div class="colorSwatches" role="radiogroup" aria-label="رنگ کارت">'+
+   CARD_COLORS.map(c=>'<button type="button" class="swatch '+((meta.color||bankInfo(meta.bank).color)===c?'on':'')+'" data-color="'+c+'" style="background:'+c+'" aria-label="رنگ '+c+'"></button>').join('')+
+  '</div><input type="hidden" name="color" value="'+esc(meta.color||bankInfo(meta.bank).color)+'">'+
+  '<label class="checkLine mt"><input type="checkbox" name="investment" '+(isInv?'checked':'')+'>حساب سرمایه‌گذاری</label>'+
+  '<div id="invMeta" '+(isInv?'':'hidden')+'>'+
+   select('assetCode','واحد دارایی',ASSET_LABELS,meta.assetCode||'')+
+   number('assetUnits','تعداد یا وزن (مثلاً گرم طلا یا تعداد سکه)',meta.assetUnits?fa(meta.assetUnits/1000):'',true)+
+   select('horizon','سرعت نقدشوندگی',Object.fromEntries(Object.entries(HORIZONS).map(([k,v])=>[k,v])),String(meta.horizon??31))+
+  '</div>'+
+  '<label class="checkLine mt"><input type="checkbox" name="archived" '+(s.archivedAccounts?.[id]?'checked':'')+'>بایگانی (مخفی در فهرست‌های ثبت جدید)</label>'+
+  '<p id="problem" class="neg" role="alert"></p>'+
+  '<button class="primary full mt" type="submit">ذخیرهٔ مشخصات</button></form>');
+ const f=$('#accEditForm');
+ f.querySelectorAll('[data-color]').forEach(btn=>btn.onclick=()=>{
+  f.elements.color.value=btn.dataset.color;
+  f.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('on',x===btn));
+ });
+ f.elements.card.oninput=()=>{f.elements.card.value=fmtCard(f.elements.card.value)};
+ f.elements.expiry.oninput=()=>{f.elements.expiry.value=fmtExp(f.elements.expiry.value)};
+ f.elements.investment.onchange=()=>{$('#invMeta').hidden=!f.elements.investment.checked};
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const v=new FormData(f);
+   const rawUnits=normInput(v.get('assetUnits')||'').replace(/[,\s]/g,'');
+   let assetUnits=null;
+   if(f.elements.investment.checked&&v.get('assetCode')&&rawUnits){
+    const u=Number(rawUnits);
+    if(!Number.isFinite(u)||u<=0)throw Error('تعداد یا وزن نامعتبر است.');
+    assetUnits=Math.round(u*1000);
+   }
+   const e={
+    id:crypto.randomUUID(),kind:'accountMeta',at:atNow(),account:id,amount:0,
+    name:String(v.get('name')).trim(),
+    role:f.elements.investment.checked?'investment':'bank',
+    archived:f.elements.archived.checked,
+    bank:String(v.get('bank')),
+    card:String(v.get('card')||'').replace(/[\s-]/g,''),
+    expiry:String(v.get('expiry')||'').trim(),
+    iban:String(v.get('iban')||'').replace(/[\s-]/g,'').toUpperCase(),
+    accountNo:String(v.get('accountNo')||'').trim(),
+    color:String(v.get('color')||''),
+    assetCode:f.elements.investment.checked?String(v.get('assetCode')||''):'',
+    assetUnits:f.elements.investment.checked?assetUnits:null,
+    horizon:f.elements.investment.checked?Number(v.get('horizon')):0
+   };
+   await save([...record.events,e]);render();inspect('account',id);toast('مشخصات حساب ذخیره شد.');
+  }catch(err){$('#problem').textContent=err.message}
+ };
+}
+
+function openBalanceAdjust(id){
+ const cur=all.state.cash[id]||0;
+ show('تطبیق و اصلاح مانده · '+accounts[id],'<form id="balAdjForm">'+
+  row('ماندهٔ فعلی دفتر',money(cur)+' تومان')+
+  number('actual','موجودی واقعی طبق بانک (تومان)',fa(cur),true)+
+  select('reason','نوع ثبت اختلاف',{opening:'اصلاح ماندهٔ مبنا (بدون اثر بر درآمد و هزینه)',operating:'ثبت به عنوان درآمد یا هزینهٔ دوره'},'opening')+
+  dateInput('when','تاریخ شمسی')+
+  '<label>یادداشت<input name="note" maxlength="72" placeholder="مثلاً تطبیق با صورت‌حساب بانک"></label>'+
+  '<div class="preview" id="effect"></div><p id="problem" class="neg" role="alert"></p>'+
+  '<button class="primary full mt" type="submit">ثبت اصلاح مانده</button></form>');
+ const f=$('#balAdjForm'),out=$('#effect');
+ const build=()=>{
+  const actual=parseCash(f.elements.actual.value);
+  const diff=Book.cashAdd(actual,-cur);
+  if(diff===0)return {diff:0};
+  const at=atNow();
+  return {diff,event:{id:crypto.randomUUID(),kind:'balanceAdjust',at,effective:dated(f.elements.when.value,at),account:id,amount:Math.abs(diff),direction:diff>0?'income':'expense',reason:f.elements.reason.value,note:f.elements.note.value.trim()}};
+ };
+ f.oninput=ev=>{
+  formatNumber(ev.target);
+  try{const {diff}=build();out.innerHTML=diff===0?row('اختلاف','۰ (هم‌خوان است)'):row('تغییر مانده',signed(diff)+' تومان')}
+  catch(e){out.textContent=e.message}
+ };
+ f.oninput({target:f.elements.actual});
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const {diff,event}=build();
+   if(diff===0)throw Error('ماندهٔ دفتر با موجودی واردشده برابر است.');
+   await save([...record.events,event]);render();inspect('account',id);toast('مانده اصلاح شد.');
+  }catch(e){$('#problem').textContent=e.message}
+ };
+}
+
+function openAccountMerge(id){
+ const targets=Object.fromEntries(Object.entries(all.state.accounts).filter(([k])=>k!==id&&!all.state.mergedAccounts?.[k]&&all.state.propertyMirror!==k).map(([k,v])=>[k,esc(v)]));
+ if(!Object.keys(targets).length)return toast('حساب مقصد دیگری وجود ندارد.');
+ const bal=all.state.cash[id]||0;
+ show('ادغام حساب · '+accounts[id],'<form id="mergeForm">'+
+  '<p class="rt">کل ماندهٔ فعلی به حساب مقصد منتقل می‌شود و این حساب بایگانی می‌گردد. سوابق قبلی برای حسابرسی باقی می‌مانند.</p>'+
+  row('ماندهٔ انتقالی',money(bal)+' تومان')+
+  select('to','حساب مقصد',targets)+
+  '<p id="problem" class="neg" role="alert"></p>'+
+  '<button class="primary full mt" type="submit">تأیید و ادغام</button></form>');
+ const f=$('#mergeForm');
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const e={id:crypto.randomUUID(),kind:'mergeAccount',at:atNow(),account:id,to:f.elements.to.value,amount:bal};
+   await save([...record.events,e]);modal.close();render();toast('حساب ادغام شد.');
+  }catch(err){$('#problem').textContent=err.message}
+ };
+}
+
+function openCategories(direction='expense'){
+ const list=mergedCategories(all.state,direction);
+ show('مدیریت دسته‌بندی‌ها',
+  '<div class="smsTabs">'+['expense','income'].map(d=>'<button type="button" data-cat-tab="'+d+'" aria-pressed="'+(d===direction)+'">'+(d==='expense'?'هزینه':'درآمد')+'</button>').join('')+'</div>'+
+  '<div class="catList">'+list.map(c=>'<div class="line catRow"><span class="right"><span class="badge" style="background:'+esc(c.color)+'22;color:'+esc(c.color)+'">'+I(icons[c.icon]?c.icon:'more',18)+'</span><b>'+esc(c.name)+'</b></span><span class="right">'+
+   '<button type="button" class="plain" data-edit-cat="'+esc(c.id)+'">ویرایش</button>'+
+   (c.builtin?'':'<button type="button" class="plain neg" data-del-cat="'+esc(c.id)+'">حذف</button>')+'</span></div>').join('')+'</div>'+
+  '<form id="catForm" class="mt"><h3>دستهٔ جدید</h3>'+
+  '<input type="hidden" name="catId" value=""><input type="hidden" name="prevName" value="">'+
+  '<label>نام دسته<input required name="name" maxlength="40" placeholder="مثلاً کافه و رستوران"></label>'+
+  '<div class="groupLabel">آیکون</div><div class="iconGrid">'+CAT_ICONS.map(ic=>'<button type="button" class="iconPick '+(ic==='more'?'on':'')+'" data-ic="'+ic+'" aria-label="'+ic+'">'+I(ic,18)+'</button>').join('')+'</div><input type="hidden" name="icon" value="more">'+
+  '<div class="groupLabel">رنگ</div><div class="colorSwatches">'+CARD_COLORS.map((col,i)=>'<button type="button" class="swatch '+(i===0?'on':'')+'" data-color="'+col+'" style="background:'+col+'" aria-label="'+col+'"></button>').join('')+'</div><input type="hidden" name="color" value="'+CARD_COLORS[0]+'">'+
+  '<p id="problem" class="neg" role="alert"></p><button class="primary full mt" type="submit">ذخیرهٔ دسته</button></form>');
+ const f=$('#catForm');
+ modal.querySelectorAll('[data-cat-tab]').forEach(b=>b.onclick=()=>openCategories(b.dataset.catTab));
+ modal.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{
+  f.elements.icon.value=b.dataset.ic;
+  modal.querySelectorAll('[data-ic]').forEach(x=>x.classList.toggle('on',x===b));
+ });
+ modal.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{
+  f.elements.color.value=b.dataset.color;
+  modal.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('on',x===b));
+ });
+ modal.querySelectorAll('[data-edit-cat]').forEach(b=>b.onclick=()=>{
+  const c=list.find(x=>x.id===b.dataset.editCat);if(!c)return;
+  f.elements.catId.value=c.id;f.elements.prevName.value=c.name;
+  f.elements.name.value=c.name;f.elements.icon.value=c.icon||'more';f.elements.color.value=c.color||CARD_COLORS[0];
+  modal.querySelectorAll('[data-ic]').forEach(x=>x.classList.toggle('on',x.dataset.ic===f.elements.icon.value));
+  modal.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('on',x.dataset.color===f.elements.color.value));
+  f.querySelector('h3').textContent='ویرایش دسته: '+c.name;f.elements.name.focus();
+ });
+ modal.querySelectorAll('[data-del-cat]').forEach(b=>b.onclick=async()=>{
+  const id=b.dataset.delCat;
+  try{
+   await save([...record.events,{id:crypto.randomUUID(),kind:'categoryConfig',at:atNow(),amount:0,direction,catId:id,deleted:true}]);
+   render();openCategories(direction);
+  }catch(e){toast(e.message)}
+ });
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const cid=f.elements.catId.value||('cat_'+crypto.randomUUID().slice(0,8));
+   await save([...record.events,{id:crypto.randomUUID(),kind:'categoryConfig',at:atNow(),amount:0,direction,catId:cid,name:f.elements.name.value.trim(),previousName:f.elements.prevName.value||undefined,icon:f.elements.icon.value,color:f.elements.color.value}]);
+   render();openCategories(direction);toast('دسته ذخیره شد.');
+  }catch(e){$('#problem').textContent=e.message}
+ };
+}
+
+function openRecurring(editId=''){
+ const s=all.state,now=Book.localDay(),curM=now.y*12+now.m-1;
+ const rules=Object.values(s.recurring||{});
+ const editing=editId?s.recurring?.[editId]:null;
+ const accOpts={'':'انتخاب هنگام ثبت',...Object.fromEntries(Object.entries(accounts).filter(([k])=>!s.archivedAccounts?.[k]&&!s.mergedAccounts?.[k]))};
+ show('تراکنش‌های تکراری و قبوض ماهانه',
+  (rules.length?'<div class="recList">'+rules.map(r=>{
+   const done=s.recurringDone?.[r.id]?.[curM];
+   const status=r.active===false?'غیرفعال':done==='skipped'?'ردشده این ماه':done?'ثبت‌شده این ماه':now.d>=r.day?'سررسیدشده':'روز '+fa(r.day);
+   return '<div class="preview"><div class="between"><b>'+esc(r.name)+'</b><small class="'+(status==='سررسیدشده'?'neg':'')+'">'+status+'</small></div>'+
+    row((r.direction==='income'?'درآمد':'هزینه')+(r.category?' · '+esc(r.category):''),money(r.amount)+' تومان')+
+    '<div class="actions">'+
+     (!done&&r.active!==false?'<button type="button" class="primary" data-rec-post="'+r.id+'">ثبت این ماه</button><button type="button" class="secondary" data-rec-skip="'+r.id+'">رد این ماه</button>':'')+
+     '<button type="button" class="secondary" data-rec-edit="'+r.id+'">ویرایش</button>'+
+     '<button type="button" class="danger" data-rec-del="'+r.id+'">حذف</button>'+
+    '</div></div>';
+  }).join('')+'</div>':'<p class="rt">هنوز تراکنش تکراری ثبت نشده است.</p>')+
+  '<form id="recForm" class="mt"><h3>'+(editing?'ویرایش مورد تکراری':'افزودن مورد تکراری')+'</h3>'+
+  '<label>عنوان<input required name="name" maxlength="48" placeholder="مثلاً قبض برق، اینترنت، حقوق" value="'+esc(editing?.name||'')+'"></label>'+
+  '<div class="fieldPair">'+select('direction','نوع',{expense:'هزینه',income:'درآمد'},editing?.direction||'expense')+number('day','روز سررسید (۱ تا ۳۱)',editing?fa(editing.day):'1')+'</div>'+
+  number('amount','مبلغ به تومان',editing?fa(editing.amount):'',true)+
+  select('account','حساب پیش‌فرض',accOpts,editing?.account||'')+
+  '<label>دسته<input name="category" list="usedCats" maxlength="40" value="'+esc(editing?.category||'')+'"></label>'+
+  '<label>یادداشت<input name="note" maxlength="72" value="'+esc(editing?.note||'')+'"></label>'+
+  '<label class="checkLine"><input type="checkbox" name="active" '+(editing?.active===false?'':'checked')+'>فعال</label>'+
+  '<p id="problem" class="neg" role="alert"></p><button class="primary full mt" type="submit">'+(editing?'ذخیرهٔ تغییرات':'افزودن تکراری')+'</button></form>');
+ const f=$('#recForm');
+ modal.querySelectorAll('[data-rec-edit]').forEach(b=>b.onclick=()=>openRecurring(b.dataset.recEdit));
+ modal.querySelectorAll('[data-rec-skip]').forEach(b=>b.onclick=async()=>{
+  try{
+   await save([...record.events,{id:crypto.randomUUID(),kind:'recurringSkip',at:atNow(),amount:0,ruleId:b.dataset.recSkip,month:curM}]);
+   render();openRecurring();toast('این نوبت رد شد.');
+  }catch(e){toast(e.message)}
+ });
+ modal.querySelectorAll('[data-rec-del]').forEach(b=>b.onclick=async()=>{
+  try{
+   await save([...record.events,{id:crypto.randomUUID(),kind:'recurring',at:atNow(),amount:0,ruleId:b.dataset.recDel,deleted:true}]);
+   render();openRecurring();toast('حذف شد.');
+  }catch(e){toast(e.message)}
+ });
+ modal.querySelectorAll('[data-rec-post]').forEach(b=>b.onclick=async()=>{
+  const r=s.recurring[b.dataset.recPost];if(!r)return;
+  const acc=r.account||Object.keys(accounts).find(k=>!s.archivedAccounts?.[k]&&!s.mergedAccounts?.[k]);
+  if(!acc)return needs('newAccount','ابتدا یک حساب بسازید.');
+  try{
+   await save([...record.events,{id:crypto.randomUUID(),kind:r.direction,at:atNow(),account:acc,amount:r.amount,category:r.category||undefined,note:r.note||r.name,recurringId:r.id,recurringMonth:curM}]);
+   render();openRecurring();toast('تراکنش این ماه ثبت شد.');
+  }catch(e){toast(e.message)}
+ });
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const v=new FormData(f),day=parse(String(v.get('day')));
+   const amount=parseCash(String(v.get('amount')));
+   const e={id:crypto.randomUUID(),kind:'recurring',at:atNow(),ruleId:editing?.id||('rec_'+crypto.randomUUID().slice(0,8)),name:String(v.get('name')).trim(),direction:String(v.get('direction')),day,amount,account:String(v.get('account')||''),category:String(v.get('category')||'').trim(),note:String(v.get('note')||'').trim(),active:f.elements.active.checked};
+   await save([...record.events,e]);render();openRecurring();toast('ذخیره شد.');
+  }catch(e){$('#problem').textContent=e.message}
+ };
+}
+
+function openSmsRules(){
+ const s=all.state,rules=Object.values(s.smsRules||{});
+ const accOpts={'':'پیشنهاد نشود',...Object.fromEntries(Object.entries(accounts).filter(([k])=>!s.archivedAccounts?.[k]&&!s.mergedAccounts?.[k]))};
+ show('قواعد دسته‌بندی پیامک',
+  '<p class="rt">اگر متن پیامک شامل کلیدواژه باشد، دستهٔ مشخص‌شده در بررسی پیامک پیشنهاد می‌شود.</p>'+
+  (rules.map(r=>'<div class="preview between"><div><b>'+esc(r.keyword)+'</b><small class="captionLine">'+esc(r.category)+' · '+(r.direction==='income'?'واریز':r.direction==='expense'?'برداشت':'هر دو')+'</small></div><button type="button" class="danger" data-del-rule="'+r.id+'">حذف</button></div>').join('')||'<p class="rt mt">هنوز قاعده‌ای ثبت نشده است.</p>')+
+  '<form id="smsRuleForm" class="mt"><h3>قاعدهٔ جدید</h3>'+
+  '<label>کلیدواژه<input required name="keyword" maxlength="60" placeholder="مثلاً اسنپ، دیجی‌کالا، همراه اول"></label>'+
+  '<div class="fieldPair">'+select('direction','جهت',{expense:'برداشت',income:'واریز',any:'هر دو'},'expense')+
+  '<label>دسته<input required name="category" list="usedCats" maxlength="40"></label></div>'+
+  select('account','حساب پیشنهادی (اختیاری)',accOpts,'')+
+  '<p id="problem" class="neg" role="alert"></p><button class="primary full mt" type="submit">افزودن قاعده</button></form>'+
+  link('sms','بازگشت به صندوق پیامک','plain full mt'));
+ modal.querySelectorAll('[data-del-rule]').forEach(b=>b.onclick=async()=>{
+  try{
+   await save([...record.events,{id:crypto.randomUUID(),kind:'smsRule',at:atNow(),amount:0,ruleId:b.dataset.delRule,deleted:true}]);
+   openSmsRules();
+  }catch(e){toast(e.message)}
+ });
+ const f=$('#smsRuleForm');
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const v=new FormData(f);
+   await save([...record.events,{id:crypto.randomUUID(),kind:'smsRule',at:atNow(),amount:0,ruleId:'sr_'+crypto.randomUUID().slice(0,8),keyword:String(v.get('keyword')).trim(),direction:String(v.get('direction')),category:String(v.get('category')).trim(),account:String(v.get('account')||''),active:true}]);
+   openSmsRules();toast('قاعده ذخیره شد.');
+  }catch(e){$('#problem').textContent=e.message}
+ };
+}
+
+function openBalanceAudit(){
+ const list=Object.entries(accounts).filter(([k])=>!all.state.archivedAccounts?.[k]&&!all.state.mergedAccounts?.[k]);
+ show('تطبیق ماندهٔ حساب‌ها با بانک',
+  '<p class="rt">موجودی واقعی حساب را از اپ بانک یا پیامک وارد کنید تا مغایرت با دفتر بررسی شود.</p>'+
+  list.map(([id,name])=>'<div class="preview"><div class="between"><b>'+name+'</b><b>'+money(all.state.cash[id])+' تومان</b></div>'+
+   '<div class="actions"><button type="button" class="secondary" data-adj="'+id+'">اصلاح مانده</button><button type="button" class="plain" data-add-miss="'+id+'">ثبت تراکنش جاافتاده</button></div></div>').join('')+
+  '<details class="mt"><summary>استخراج سریع مانده از متن پیامک</summary><textarea id="balSmsText" placeholder="متن پیامک دارای «مانده» یا «موجودی» را اینجا بچسبانید"></textarea><button type="button" id="balSmsCheck" class="secondary full mt">بررسی ماندهٔ پیامک</button><div id="balSmsOut" class="mt"></div></details>');
+ modal.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>openBalanceAdjust(b.dataset.adj));
+ modal.querySelectorAll('[data-add-miss]').forEach(b=>b.onclick=()=>form('expense',b.dataset.addMiss));
+ $('#balSmsCheck').onclick=()=>{
+  const res=Messages.extractBalance($('#balSmsText').value);
+  $('#balSmsOut').innerHTML=res?'<div class="preview">'+row('ماندهٔ خوانده‌شده از پیامک',money(res.tomans)+' تومان')+'<small>مبلغ اصلی: '+fa(res.value)+' '+res.unit+'</small></div>':'<p class="neg">مانده یا واحد معتبر در متن پیدا نشد.</p>';
+ };
+}
+
+function openStatementImport(){
+ const active=Object.fromEntries(Object.entries(accounts).filter(([k])=>!all.state.archivedAccounts?.[k]&&!all.state.mergedAccounts?.[k]));
+ if(!Object.keys(active).length)return needs('newAccount','ابتدا یک حساب بسازید.');
+ show('ورود صورت‌حساب بانکی (JSON)',
+  '<p class="rt">فایل JSON صورت‌حساب ({rows:[...]} یا آرایهٔ تراکنش‌ها) را انتخاب کنید. تکراری‌ها به‌صورت خودکار مشخص می‌شوند.</p>'+
+  select('stmtAcc','حساب مقصد',active)+
+  '<label>فایل صورت‌حساب<input id="stmtFile" type="file" accept=".json,application/json"></label>'+
+  '<div id="stmtPreview"></div><p id="problem" class="neg" role="alert"></p>');
+ let parsedRows=[];
+ const accSel=$('[name=stmtAcc]'),fileIn=$('#stmtFile'),box=$('#stmtPreview');
+ function draw(){
+  if(!parsedRows.length){box.innerHTML='';return}
+  const fresh=parsedRows.filter(r=>!r.duplicate);
+  box.innerHTML='<div class="preview">'+row('کل ردیف‌ها',fa(parsedRows.length))+row('تکراری احتمالی',fa(parsedRows.length-fresh.length))+row('آمادهٔ ثبت',fa(fresh.length))+'</div>'+
+   '<div class="stmtList">'+parsedRows.slice(0,120).map(r=>'<label class="checkLine"><input type="checkbox" data-stmt-i="'+r.index+'" '+(r.duplicate?'':'checked')+'><span>'+stamp(r.date)+' · '+(r.direction==='income'?'واریز ':'برداشت ')+money(r.amount)+' تومان'+(r.note?' · '+esc(r.note):'')+(r.duplicate?' <small class="attention">(تکراری)</small>':'')+'</span></label>').join('')+'</div>'+
+   '<button type="button" id="stmtCommit" class="primary full mt">ثبت ردیف‌های انتخاب‌شده</button>';
+  $('#stmtCommit').onclick=async()=>{
+   try{
+    const acc=accSel.value;
+    const chosen=new Set([...box.querySelectorAll('[data-stmt-i]:checked')].map(el=>+el.dataset.stmtI));
+    const events=parsedRows.filter(r=>chosen.has(r.index)).map(r=>{
+     const at=atNow();
+     return {id:crypto.randomUUID(),kind:r.direction,at,effective:dated([r.date.y,r.date.m,r.date.d].join('/'),at),account:acc,amount:r.amount,category:r.category||undefined,note:r.note||'صورت‌حساب بانکی'};
+    });
+    if(!events.length)throw Error('هیچ ردیفی انتخاب نشده است.');
+    await save([...record.events,...events]);modal.close();render();toast(fa(events.length)+' ردیف ثبت شد.');
+   }catch(e){$('#problem').textContent=e.message}
+  };
+ }
+ fileIn.onchange=async()=>{
+  const file=fileIn.files[0];if(!file)return;
+  try{
+   $('#problem').textContent='';
+   parsedRows=parseStatementJSON(await file.text(),all.rows,accSel.value);
+   draw();
+  }catch(e){parsedRows=[];box.innerHTML='';$('#problem').textContent=e.message}
+ };
+ accSel.onchange=async()=>{if(fileIn.files[0])fileIn.onchange()};
+}
+
+function openLiquidity(){
+ const prices=unitPriceMap(),plan=computeLiquidityPlan(all,prices);
+ show('برنامهٔ نقدینگی و آزمون فشار',
+  '<p class="rt">شبیه‌سازی بدون درآمد جدید تا ۳۰ روز آینده، همراه با بررسی توان بازپرداخت ودیعه‌ها.</p>'+
+  '<div class="preview">'+row('نقد و بانک امروز',money(plan.cash)+' تومان')+(plan.deposits?row('ودیعهٔ قابل استرداد',money(plan.deposits)+' تومان'):'')+(plan.unpricedCount?row('دارایی بدون نرخ روز',fa(plan.unpricedCount)+' مورد (قابل فروش فرض نشده)'):'')+'</div>'+
+  '<form id="liqForm">'+number('living','هزینهٔ زندگی ۳۰ روز بدون اقساط (تومان)',plan.living!=null?fa(plan.living):'')+'<button class="secondary full">ذخیرهٔ سناریوی هزینه</button></form>'+
+  '<div class="mt">'+plan.rows.map(r=>'<div class="preview"><h3>'+r.label+'</h3>'+
+   row('اقساط و قبوض تجمعی',money(r.dueSum)+' تومان')+
+   row('نقد پس از تعهدات',signed(r.cashLessDues)+' تومان')+
+   (r.convertible?row('سرمایه‌گذاری و ارز قابل نقد',money(r.convertible)+' تومان'):'')+
+   (r.livingCost!=null?row('هزینهٔ زندگی سناریو',money(r.livingCost)+' تومان'):'')+
+   (r.scenario!=null?row(r.scenario<0?'کسری احتمالی':'ماندهٔ سناریو',signed(r.scenario)+' تومان'):'')+
+   (plan.deposits&&r.afterDeposits!=null?row('پس از استرداد کل ودیعه‌ها',signed(r.afterDeposits)+' تومان'):'')+
+  '</div>').join('')+'</div>'+
+  (plan.dues.length?'<details class="mt"><summary>تعهدات ۳۰ روز آینده ('+fa(plan.dues.length)+')</summary>'+plan.dues.map(d=>row(esc(d.label)+' · '+stamp(d.date),money(d.left))).join('')+'</details>':''));
+ const f=$('#liqForm');
+ f.oninput=ev=>formatNumber(ev.target);
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const raw=cleanNumText(f.elements.living.value);
+   const living=raw?parse(raw):null;
+   await save([...record.events,{id:crypto.randomUUID(),kind:'wealthPlan',at:atNow(),amount:0,monthlyLiving:living}]);
+   openLiquidity();toast('سناریو ذخیره شد.');
+  }catch(e){toast(e.message)}
+ };
+}
+
+function collectNotifications(){
+ const s=all.state,now=Book.localDay(),curM=now.y*12+now.m-1,keyIdx=d=>d.y*10000+d.m*100+d.d;
+ const todayK=keyIdx(now),items=[];
+ for(const [id,l] of Object.entries(s.loans)){
+  const p=B.period(l,now);
+  if(p.next&&keyIdx(p.next)<=todayK+7)items.push({title:'قسط '+l.name,sub:(keyIdx(p.next)<todayK?'معوق · ':'')+stamp(p.next)+' · '+money(p.installment)+' تومان',action:'form:payment:'+id,urgent:keyIdx(p.next)<todayK});
+ }
+ for(const [id,l] of Object.entries(s.leases)){
+  const p=B.period(l,now);
+  if(p.next&&keyIdx(p.next)<=todayK+7)items.push({title:'اجارهٔ '+(s.places[id]||''),sub:(keyIdx(p.next)<todayK?'معوق · ':'')+stamp(p.next)+' · '+money(p.installment)+' تومان',action:'form:rent:'+id,urgent:keyIdx(p.next)<todayK});
+ }
+ for(const r of Object.values(s.recurring||{})){
+  if(r.active===false||s.recurringDone?.[r.id]?.[curM])continue;
+  if(now.d>=r.day-3)items.push({title:'تکراری: '+r.name,sub:'روز '+fa(r.day)+' · '+money(r.amount)+' تومان',action:'recurring',urgent:now.d>r.day});
+ }
+ const spentMap=new Map();
+ for(const r of all.rows){
+  if(!r.diff.expense)continue;
+  const d=B.localDay(r.at);
+  if(d.y*12+d.m-1!==curM)continue;
+  const c=resolveCategory(s,'expense',expenseCategory(r));
+  spentMap.set(c,B.cashAdd(spentMap.get(c)||0,r.diff.expense));
+ }
+ const allCats=new Set([...Object.keys(s.defaultBudgets||{}),...spentMap.keys()]);
+ for(const bk of Object.keys(s.budgets||{})){try{const [m,c]=JSON.parse(bk);if(m===curM)allCats.add(c)}catch{}}
+ for(const c of allCats){
+  const cap=effectiveBudget(s,curM,c);if(!(cap>0))continue;
+  const spent=spentMap.get(c)||0,pace=budgetPace(spent,cap,curM,now);
+  if(pace.status==='over'||pace.status==='warn')items.push({title:'بودجهٔ '+c,sub:fa(Math.round(pace.pct))+'٪ مصرف‌شده ('+money(spent)+' از '+money(cap)+')',action:'budget',urgent:pace.status==='over'});
+ }
+ return items;
+}
+
+function openNotifications(){
+ const items=collectNotifications();
+ const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
+ show('مرکز اعلان‌ها و یادآوری‌ها',
+  (items.length?items.map(it=>'<button type="button" class="choice full mt" data-do="'+it.action+'"><div><b class="'+(it.urgent?'neg':'')+'">'+esc(it.title)+'</b><small class="captionLine">'+esc(it.sub)+'</small></div>'+I('next',16)+'</button>').join(''):'<p class="empty">اعلان فوری یا سررسید نزدیکی وجود ندارد.</p>')+
+  '<div class="preview mt">'+row('مجوز اعلان مرورگر',perm==='granted'?'فعال':perm==='denied'?'مسدود':perm==='default'?'تنظیم نشده':'پشتیبانی نمی‌شود')+
+  (perm==='default'?'<button type="button" id="reqNotifBtn" class="secondary full mt">فعال‌سازی اعلان مرورگر</button>':'')+
+  (perm==='granted'?'<button type="button" id="testNotifBtn" class="secondary full mt">ارسال اعلان آزمایشی</button>':'')+'</div>');
+ if($('#reqNotifBtn'))$('#reqNotifBtn').onclick=async()=>{try{await Notification.requestPermission();openNotifications()}catch{toast('امکان فعال‌سازی نبود.')}};
+ if($('#testNotifBtn'))$('#testNotifBtn').onclick=()=>{try{new Notification('سرمایه پلاس',{body:items.length?fa(items.length)+' یادآوری فعال دارید.':'همه چیز به‌روز است.'});toast('اعلان ارسال شد.')}catch{toast('ارسال اعلان ناموفق بود.')}};
+}
+
+function openLoanEdit(id){
+ const s=all.state,l=s.loans[id];if(!l)return;
+ const meta=s.loanMeta?.[id]||{};
+ show('ویرایش وام و جدول اقساط · '+esc(l.name),'<form id="loanEditForm">'+
+  '<label>نام وام<input required name="name" maxlength="48" value="'+esc(l.name)+'"></label>'+
+  '<div class="fieldPair"><label>بانک / وام‌دهنده<input name="lender" maxlength="48" value="'+esc(meta.lender||'')+'"></label><label>شماره قرارداد<input name="contractNo" maxlength="48" value="'+esc(meta.contractNo||'')+'"></label></div>'+
+  number('paidBeforeCount','تعداد اقساط پرداخت‌شده پیش از ثبت',meta.paidBeforeCount?fa(meta.paidBeforeCount):'0')+
+  '<label>یادداشت<input name="note" maxlength="200" value="'+esc(meta.note||'')+'"></label>'+
+  '<details class="mt"><summary>ویرایش سررسیدها و مبالغ اقساط</summary><p class="rt">فقط اقساط پرداخت‌نشده یا بخشی‌ازپرداخت‌شده را می‌توانید تغییر دهید.</p>'+
+  l.schedule.map((d,i)=>d.paid>=d.amount?'':'<div class="fieldPair loanSchedRow" data-idx="'+i+'"><label>قسط '+fa(i+1)+' تاریخ<input dir="ltr" name="d_'+i+'" value="'+[d.date.y,d.date.m,d.date.d].join('/')+'" maxlength="10"></label><label>مبلغ (تومان)<input inputmode="numeric" name="a_'+i+'" value="'+fa(d.amount)+'"></label></div>').join('')+
+  '</details><p id="problem" class="neg" role="alert"></p><button class="primary full mt" type="submit">ذخیرهٔ تغییرات</button></form>');
+ const f=$('#loanEditForm');
+ f.onsubmit=async ev=>{
+  ev.preventDefault();
+  try{
+   const v=new FormData(f);
+   const installments=[];
+   f.querySelectorAll('.loanSchedRow').forEach(rowEl=>{
+    const idx=+rowEl.dataset.idx;
+    const rawDate=normInput(v.get('d_'+idx));
+    const m=rawDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    if(!m)throw Error('تاریخ قسط '+fa(idx+1)+' نامعتبر است.');
+    const date={y:+m[1],m:+m[2],d:+m[3]};
+    const amount=parse(String(v.get('a_'+idx)));
+    const orig=l.schedule[idx];
+    if(amount!==orig.amount||date.y!==orig.date.y||date.m!==orig.date.m||date.d!==orig.date.d)installments.push({index:idx,date,amount});
+   });
+   const e={
+    id:crypto.randomUUID(),kind:'loanMeta',at:atNow(),amount:0,loan:id,
+    name:String(v.get('name')).trim(),
+    lender:String(v.get('lender')||'').trim(),
+    contractNo:String(v.get('contractNo')||'').trim(),
+    note:String(v.get('note')||'').trim(),
+    paidBeforeCount:parse(String(v.get('paidBeforeCount')||'0')),
+    ...(installments.length?{installments}:{})
+   };
+   await save([...record.events,e]);render();loanDetails(id);toast('مشخصات وام ذخیره شد.');
+  }catch(err){$('#problem').textContent=err.message}
+ };
+}
+
+function openAiPanel(){
+ const prices=unitPriceMap();
+ const aiCfgKey='plus.ai.1.client';
+ let savedClient='';try{savedClient=localStorage.getItem(aiCfgKey)||''}catch{}
+ show('Sarmaye AI · تحلیل هوشمند و خروجی',
+  '<p class="rt">ساخت گزارش ساخت‌یافته روی همین دستگاه بدون ارسال اطلاعات. می‌توانید خروجی JSON بگیرید، دستور تحلیلگر را کپی کنید یا به Google Sheets خصوصی متصل شوید.</p>'+
+  select('aiScope','محدودهٔ گزارش',{summary:'خلاصهٔ مالی و نقدینگی (پیشنهادی)',full:'کامل با ریز تراکنش‌ها'},'summary')+
+  '<div class="actions"><button type="button" id="aiCheck" class="primary">بررسی روی دستگاه</button><button type="button" id="aiDownload" class="secondary">دانلود کارپوشهٔ JSON</button><button type="button" id="aiPrompt" class="secondary">کپی دستور تحلیلگر</button></div>'+
+  '<div id="aiOut" class="mt"></div>'+
+  '<details class="mt"><summary>ارسال به Google Drive / Sheets (اختیاری)</summary>'+
+  '<p class="rt">با شناسهٔ OAuth وب خود، فایل خصوصی Google Sheets بسازید. هیچ کلید خصوصی ذخیره نمی‌شود.</p>'+
+  '<label>Google OAuth Client ID<input id="aiClient" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" value="'+esc(savedClient)+'"></label>'+
+  '<button type="button" id="aiSaveClient" class="secondary full mt">ذخیرهٔ Client ID</button>'+
+  '<small class="rt" style="display:block;margin-top:8px">نشانی مجاز OAuth: <bdi dir="ltr">'+esc(location.origin)+'</bdi></small></details>');
+ $('#aiCheck').onclick=()=>{
+  const tables=buildAiTables(all,$('[name=aiScope]').value,prices);
+  $('#aiOut').innerHTML='<div class="preview">'+Object.entries(tables).map(([k,rows])=>row(k,fa(rows.length-1)+' ردیف')).join('')+'</div>';
+ };
+ $('#aiDownload').onclick=()=>{
+  const tables=buildAiTables(all,$('[name=aiScope]').value,prices);
+  const blob=new Blob([JSON.stringify(tables,null,2)],{type:'application/json'});
+  releaseFile();downloadUrl=URL.createObjectURL(blob);
+  $('#aiOut').innerHTML='<a class="primary full mt fileButton" href="'+downloadUrl+'" download="Sarmaye-AI-'+Date.now()+'.json">ذخیرهٔ فایل تحلیلی JSON</a>';
+ };
+ $('#aiPrompt').onclick=async()=>{
+  try{await navigator.clipboard.writeText(AI_PROMPT);toast('دستور تحلیلگر کپی شد.')}
+  catch{$('#aiOut').innerHTML='<textarea readonly>'+esc(AI_PROMPT)+'</textarea>'}
+ };
+ $('#aiSaveClient').onclick=()=>{
+  const v=$('#aiClient').value.trim();
+  try{localStorage.setItem(aiCfgKey,v);toast('تنظیم ذخیره شد.')}catch{toast('ذخیره نشد.')}
+ };
+}
+
+function attachAmountHelper(inputEl,formEl,onChange){
+ if(!inputEl||inputEl.dataset.helper)return;
+ inputEl.dataset.helper='1';
+ const wrap=document.createElement('div');
+ wrap.className='amtHelper';
+ wrap.innerHTML='<div class="amtWords" aria-live="polite"></div><div class="amtQuick">'+
+  '<button type="button" data-mult="1000">× هزار</button>'+
+  '<button type="button" data-mult="1000000">× میلیون</button>'+
+  '<button type="button" data-op="+">+</button>'+
+  '<button type="button" data-op="-">−</button>'+
+  '<button type="button" data-eq="1">=</button></div>';
+ inputEl.closest('label')?.after(wrap);
+ const words=wrap.querySelector('.amtWords');
+ const refresh=()=>{
+  const v=evalExpr(inputEl.value);
+  words.textContent=v?amtWords(v):'';
+  wrap.querySelector('[data-eq]').hidden=!hasExprOp(inputEl.value);
+ };
+ wrap.onclick=ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.mult){
+   const cur=evalExpr(inputEl.value);
+   if(cur){inputEl.value=fa(cur*Number(b.dataset.mult));}
+   else if(!cleanNumText(inputEl.value)){inputEl.value=fa(Number(b.dataset.mult))}
+  }else if(b.dataset.op){
+   const t=inputEl.value.trim();
+   if(t&&!/[+-]\s*$/.test(t))inputEl.value=t+' '+b.dataset.op+' ';
+  }else if(b.dataset.eq){
+   const v=evalExpr(inputEl.value);
+   if(v)inputEl.value=fa(v);
+  }
+  refresh();inputEl.focus({preventScroll:true});
+  if(onChange)onChange();
+ };
+ inputEl.addEventListener('input',refresh);
+ refresh();
+}
+
+return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,unitPriceMap,liveAccountValue,openAccountEdit,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openAiPanel,attachAmountHelper};
+})();
+if(typeof module!=='undefined')module.exports=Finance;

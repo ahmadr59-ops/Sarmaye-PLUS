@@ -280,15 +280,28 @@ function show(title,body){
  $('sheet').scrollTop=0;
 }
 function extras(){
- const totals=new Map();
+ const totals=new Map(),tagTotals=new Map();
+ let curExp=0,durExp=0;
  for(const e of r.rows)if(e.diff.expense){
   const key=expenseCategory(e),den=series[Book.dayNumber(e.at)].den;
-  totals.set(key,unit==='irt'?Book.cashAdd(totals.get(key)||0,e.diff.expense):(totals.get(key)||0)+e.diff.expense/den);
+  const val=unit==='irt'?e.diff.expense:e.diff.expense/den;
+  totals.set(key,unit==='irt'?Book.cashAdd(totals.get(key)||0,e.diff.expense):(totals.get(key)||0)+val);
+  if(e.kind==='expense'){
+   if(e.expenseUse==='durable')durExp=unit==='irt'?Book.cashAdd(durExp,e.diff.expense):durExp+val;
+   else curExp=unit==='irt'?Book.cashAdd(curExp,e.diff.expense):curExp+val;
+  }
+  if(e.note&&typeof Finance!=='undefined')for(const tg of Finance.extractTags(e.note)){
+   tagTotals.set(tg,unit==='irt'?Book.cashAdd(tagTotals.get(tg)||0,e.diff.expense):(tagTotals.get(tg)||0)+val);
+  }
  }
  categories=[...totals].sort((a,b)=>b[1]-a[1]);
+ const tagRows=[...tagTotals].sort((a,b)=>b[1]-a[1]);
  const row=([name,v],i)=>btn('category:'+i,esc(name)+'<b>'+number(v)+'</b>'+icon('left',15),'row reportCategory');
- const expense=!hidden&&categories.length?wrap('هزینه‌ها به تفکیک دسته',categories.slice(0,4).map(row).join('')+
-  (categories.length>4?'<details><summary>همهٔ دسته‌ها</summary>'+categories.slice(4).map((c,i)=>row(c,i+4)).join('')+'</details>':'')):'';
+ const expense=!hidden&&categories.length?wrap('هزینه‌ها به تفکیک دسته',
+  ((curExp||durExp)?pair('هزینهٔ جاری',number(curExp))+pair('خرید بادوام',number(durExp)):'')+
+  categories.slice(0,4).map(row).join('')+
+  (categories.length>4?'<details><summary>همهٔ دسته‌ها</summary>'+categories.slice(4).map((c,i)=>row(c,i+4)).join('')+'</details>':'')+
+  (tagRows.length?'<details><summary>برچسب‌ها (#)</summary>'+tagRows.slice(0,10).map(([tg,v])=>pair('#'+esc(tg),number(v))).join('')+'</details>':'')):'';
  const total=key=>days().reduce((n,p)=>unit==='irt'?Book.cashAdd(n,p.v[key]):n+p.v[key]/p.den,0);
  const loans=total('proceeds'),payments=total('installments'),b=r.b;
  const summary=(has('property')&&(b.values.home||r.parts.rent||r.parts.repairs)?pair('اجارهٔ سهم من',number(r.parts.rent))+pair('هزینهٔ ملک',number(-r.parts.repairs))+
