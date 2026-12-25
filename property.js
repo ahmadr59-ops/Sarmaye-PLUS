@@ -53,7 +53,8 @@ function leaseStampCells(lease, now = B.localDay()){
    amount: item.amount,
    paid,
    remaining: Math.max(0, item.amount - paid),
-   status
+   status,
+   isNow: item.date.y === now.y && item.date.m === now.m
   };
  });
  // Keep up to 12 most relevant installments centered on current/unpaid
@@ -68,7 +69,14 @@ function monthStripHtml(lease, now = B.localDay()){
  const cells = leaseStampCells(lease, now);
  if(!cells.length) return '';
  return '<div class="monthStrip" role="list" aria-label="وضعیت ماه‌های اجاره">' +
-  cells.map(c => '<span role="listitem" class="mCell st-' + c.status + '" title="' + esc(c.label + ' · ' + STATUS_LABELS[c.status] + (c.remaining ? ' · مانده ' + fa(c.remaining) : '')) + '">' + c.short + '</span>').join('') +
+  cells.map(c => '<span role="listitem" class="mCell st-' + c.status + (c.isNow ? ' isNow' : '') + '" title="' + esc(c.label + ' · ' + STATUS_LABELS[c.status] + (c.remaining ? ' · مانده ' + fa(c.remaining) : '')) + '">' + c.short + '</span>').join('') +
+  '</div>';
+}
+
+function stripLegendHtml(){
+ return '<div class="stripLegend" aria-hidden="true">' +
+  [['paid','وصول‌شده'],['late','معوق'],['partial','ناقص'],['prepaid','پیش‌دریافت'],['upcoming','آینده']]
+   .map(([k,t]) => '<span><i class="mDot st-' + k + '"></i>' + t + '</span>').join('') +
   '</div>';
 }
 
@@ -777,6 +785,6 @@ function openRentRetarget(rowId){
  };
 }
 
-return {USAGES,MODES,APPRAISAL_SOURCES,PAY_METHODS,MONTH_NAMES,MONTH_SHORT,DEFAULT_SMS,STATUS_LABELS,pricePerSqm,leaseStampCells,monthStripHtml,computeAging,computeYields,computeDepositForecast,computePropertyRoi,buildReminderSms,collectReminders,buildPropertyICS,exportICS,shareReceipt,shareStatement,sendReminderSms,openPlaceEdit,openPlaceDelete,openPlaceRoi,openLeaseEdit,openTenants,openChequesView,openChequeEdit,openPropertyReport,openRentRetarget};
+return {USAGES,MODES,APPRAISAL_SOURCES,PAY_METHODS,MONTH_NAMES,MONTH_SHORT,DEFAULT_SMS,STATUS_LABELS,pricePerSqm,leaseStampCells,monthStripHtml,stripLegendHtml,computeAging,computeYields,computeDepositForecast,computePropertyRoi,buildReminderSms,collectReminders,buildPropertyICS,exportICS,shareReceipt,shareStatement,sendReminderSms,openPlaceEdit,openPlaceDelete,openPlaceRoi,openLeaseEdit,openTenants,openChequesView,openChequeEdit,openPropertyReport,openRentRetarget};
 })();
 if(typeof module !== 'undefined') module.exports = Property;

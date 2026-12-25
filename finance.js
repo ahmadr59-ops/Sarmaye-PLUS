@@ -58,11 +58,61 @@ const MANUAL_ASSET_CODES = ['BAHAR','HALF','QUARTER','SEKE','GOLD18','USD','EUR'
 const HORIZONS = {0:'فوری (امروز)',1:'تا فردا',7:'تا یک هفته',30:'تا یک ماه',31:'بیش از ماه / نامعلوم'};
 
 function bankInfo(id){return BANK_MAP[id]||BANK_MAP.other}
-function bankBadge(meta){
+function bankEmblemPath(id){
+ if(['meli','sepah','maskan','keshavarzi','postbank'].includes(id))return 'M3 10l9-6 9 6H3zm2 2v6m5-6v6m4-6v6m5-6v6M3 20h18';
+ if(['mellat','shahr','ayandeh','sarmayeh'].includes(id))return 'M12 3l8 9-8 9-8-9 8-9zm0 4.5L7.5 12 12 16.5 16.5 12 12 7.5z';
+ if(['saderat','tejarat','refah','parsian','pasargad','saman','eghtesad','sina','karafarin'].includes(id))return 'M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6l8-3zm-3 9l2 2 4-4';
+ if(['resalat','mehr'].includes(id))return 'M12 3c4.5 3 7 7.2 7 11a7 7 0 0 1-14 0c0-3.8 2.5-8 7-11zm0 5v9m0-5l3-2';
+ if(['blu','wepod'].includes(id))return 'M4 8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8zm12 0l-3 5h3l-3 5';
+ if(id==='wallet')return 'M3 7a2 2 0 0 1 2-2h13v3H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5m13 5h.01';
+ if(['broker','fund'].includes(id))return 'M4 19h16M6 15l4-4 3 3 5-6m0 0h-4m4 0v4';
+ if(id==='gold')return 'M5 17l2.5-6h9L19 17H5zm4.5-6L11 7h2l1.5 4';
+ if(id==='crypto')return 'M12 2l8.5 5v10L12 22l-8.5-5V7L12 2zm0 5v10m-3-7h5a1.5 1.5 0 0 1 0 3H9m0 0h5.5a1.5 1.5 0 0 1 0 3H9';
+ return 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 4h18m-13 4h4';
+}
+function bankBadge(meta,large=false){
  const b=bankInfo(meta?.bank);
  const col=meta?.color||b.color;
- const label=b.id==='other'?'حساب':b.short.slice(0,2);
- return '<span class="bankBadge" style="--bank:'+col+'" aria-hidden="true">'+label+'</span>';
+ const shortLabel=b.id==='other'?'حساب':b.short.slice(0,6);
+ const sz=large?22:19;
+ return '<span class="bankBadge'+(large?' lg':'')+'" style="--bank:'+col+'" aria-hidden="true">'+
+  '<svg viewBox="0 0 24 24" width="'+sz+'" height="'+sz+'" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+bankEmblemPath(b.id)+'"/></svg>'+
+  '<span class="bankBadgeTxt">'+shortLabel+'</span></span>';
+}
+function categoryVisual(state,direction,rawName){
+ const dir=direction==='income'?'income':'expense';
+ const name=resolveCategory(state,dir,rawName||'');
+ if(name){
+  const list=mergedCategories(state,dir);
+  const found=list.find(c=>c.name===name);
+  if(found)return {name:found.name,icon:found.icon||dir,color:found.color||(dir==='income'?'#0f766e':'#be4050')};
+ }
+ return {name,icon:dir,color:dir==='income'?'#0f766e':'#be4050'};
+}
+function loanStats(l,meta,now=B.localDay()){
+ const p=B.period(l,now);
+ const paidBefore=Math.max(0,Number(meta?.paidBeforeCount)||0);
+ const totalCount=paidBefore+(l.term||0);
+ const doneCount=paidBefore+p.full;
+ const overdueCount=(l.schedule||[]).filter((s,idx)=>idx<p.due&&s.paid<s.amount).length;
+ const priorEst=paidBefore*(l.monthly||0);
+ const denom=p.total+priorEst;
+ const pct=denom>0?Math.min(100,Math.round(((l.paid+priorEst)*100)/denom)):100;
+ return {p,paidBefore,totalCount,doneCount,overdueCount,pct,numOf:idx=>paidBefore+idx+1};
+}
+function categoryAvg3m(rows,state,curMonth){
+ const buckets=new Map();
+ for(const r of rows||[]){
+  if(!r.diff?.expense)continue;
+  const d=B.localDay(r.at),m=d.y*12+d.m-1;
+  if(m<curMonth-3||m>=curMonth)continue;
+  const raw=r.category||(r.kind==='payment'?'سود وام':r.kind==='transfer'?'کارمزد':r.kind==='expense'?'بدون دسته':B.types[r.kind]);
+  const c=r.kind==='expense'?resolveCategory(state,'expense',raw):raw;
+  buckets.set(c,B.cashAdd(buckets.get(c)||0,r.diff.expense));
+ }
+ const out=new Map();
+ for(const [c,sum] of buckets)out.set(c,Math.round(sum/3));
+ return out;
 }
 
 // ---- 2. Default Categories & Rename Resolution ----
@@ -155,6 +205,13 @@ function fmtCard(raw){
 function fmtExp(raw){
  const d=normInput(raw).replace(/\D/g,'').slice(0,4);
  return d.length>2?d.slice(0,2)+'/'+d.slice(2):d;
+}
+function fmtIban(raw){
+ const s=normInput(raw).replace(/[\s-]/g,'').toUpperCase();
+ if(!s)return '';
+ if(/^IR/.test(s))return 'IR'+s.slice(2).replace(/\D/g,'').slice(0,24);
+ const d=s.replace(/\D/g,'').slice(0,24);
+ return d?'IR'+d:'';
 }
 function amtWords(value){
  const n=Number(value);
@@ -511,6 +568,7 @@ function openAccountEdit(id){
  });
  f.elements.card.oninput=()=>{f.elements.card.value=fmtCard(f.elements.card.value)};
  f.elements.expiry.oninput=()=>{f.elements.expiry.value=fmtExp(f.elements.expiry.value)};
+ f.elements.iban.oninput=()=>{f.elements.iban.value=fmtIban(f.elements.iban.value)};
  f.elements.investment.onchange=()=>{$('#invMeta').hidden=!f.elements.investment.checked};
  f.onsubmit=async ev=>{
   ev.preventDefault();
@@ -543,11 +601,13 @@ function openAccountEdit(id){
  };
 }
 
-function openBalanceAdjust(id){
+function openBalanceAdjust(id,suggestedActual=null){
  const cur=all.state.cash[id]||0;
+ const initVal=suggestedActual!=null&&Number.isFinite(suggestedActual)?suggestedActual:cur;
  show('تطبیق و اصلاح مانده · '+accounts[id],'<form id="balAdjForm">'+
+  (suggestedActual!=null?'<p class="smsWarn">ماندهٔ پیشنهادی از آخرین پیامک بانک پر شد. پیش از ثبت بررسی کنید.</p>':'')+
   row('ماندهٔ فعلی دفتر',money(cur)+' تومان')+
-  number('actual','موجودی واقعی طبق بانک (تومان)',fa(cur),true)+
+  number('actual','موجودی واقعی طبق بانک (تومان)',fa(initVal),true)+
   select('reason','نوع ثبت اختلاف',{opening:'اصلاح ماندهٔ مبنا (بدون اثر بر درآمد و هزینه)',operating:'ثبت به عنوان درآمد یا هزینهٔ دوره'},'opening')+
   dateInput('when','تاریخ شمسی')+
   '<label>یادداشت<input name="note" maxlength="72" placeholder="مثلاً تطبیق با صورت‌حساب بانک"></label>'+
@@ -578,21 +638,42 @@ function openBalanceAdjust(id){
 }
 
 function openAccountMerge(id){
- const targets=Object.fromEntries(Object.entries(all.state.accounts).filter(([k])=>k!==id&&!all.state.mergedAccounts?.[k]&&all.state.propertyMirror!==k).map(([k,v])=>[k,esc(v)]));
+ const s=all.state;
+ const targets=Object.fromEntries(Object.entries(s.accounts).filter(([k])=>k!==id&&!s.mergedAccounts?.[k]&&s.propertyMirror!==k).map(([k,v])=>[k,esc(v)]));
  if(!Object.keys(targets).length)return toast('حساب مقصد دیگری وجود ندارد.');
- const bal=all.state.cash[id]||0;
+ const bal=s.cash[id]||0;
+ const txCount=all.rows.filter(e=>!(e.id===id&&e.kind==='newAccount')&&!(e.account===id&&e.kind==='accountMeta')&&(e.account===id||e.to===id)).length;
+ const recDeps=Object.values(s.recurring||{}).filter(r=>r.account===id);
+ const smsDeps=Object.values(s.smsRules||{}).filter(r=>r.account===id);
  show('ادغام حساب · '+accounts[id],'<form id="mergeForm">'+
   '<p class="rt">کل ماندهٔ فعلی به حساب مقصد منتقل می‌شود و این حساب بایگانی می‌گردد. سوابق قبلی برای حسابرسی باقی می‌مانند.</p>'+
-  row('ماندهٔ انتقالی',money(bal)+' تومان')+
   select('to','حساب مقصد',targets)+
+  '<div id="mergePreview" class="preview"></div>'+
+  (recDeps.length+smsDeps.length?'<label class="checkLine"><input type="checkbox" name="migrateRules" checked>انتقال خودکار '+fa(recDeps.length+smsDeps.length)+' قاعدهٔ تکراری و پیامک به حساب مقصد</label>':'')+
   '<p id="problem" class="neg" role="alert"></p>'+
   '<button class="primary full mt" type="submit">تأیید و ادغام</button></form>');
  const f=$('#mergeForm');
+ const drawPrev=()=>{
+  const to=f.elements.to.value,destBal=s.cash[to]||0;
+  $('#mergePreview').innerHTML=
+   row('ماندهٔ فعلی مبدأ',money(bal)+' تومان')+
+   row('ماندهٔ فعلی مقصد',money(destBal)+' تومان')+
+   row('ماندهٔ مقصد پس از ادغام',money(Book.cashAdd(destBal,bal))+' تومان')+
+   row('سوابق محفوظ در تاریخچه',fa(txCount)+' ثبت')+
+   (recDeps.length?row('تراکنش‌های تکراری متصل',fa(recDeps.length)+' مورد'):'')+
+   (smsDeps.length?row('قواعد پیامک متصل',fa(smsDeps.length)+' مورد'):'');
+ };
+ f.elements.to.onchange=drawPrev;drawPrev();
  f.onsubmit=async ev=>{
   ev.preventDefault();
   try{
-   const e={id:crypto.randomUUID(),kind:'mergeAccount',at:atNow(),account:id,to:f.elements.to.value,amount:bal};
-   await save([...record.events,e]);modal.close();render();toast('حساب ادغام شد.');
+   const to=f.elements.to.value,at=atNow();
+   const batch=[{id:crypto.randomUUID(),kind:'mergeAccount',at,account:id,to,amount:bal}];
+   if(f.elements.migrateRules?.checked){
+    for(const r of recDeps)batch.push({id:crypto.randomUUID(),kind:'recurring',at,ruleId:r.id,name:r.name,direction:r.direction,amount:r.amount,day:r.day,account:to,category:r.category||'',note:r.note||'',active:r.active!==false});
+    for(const r of smsDeps)batch.push({id:crypto.randomUUID(),kind:'smsRule',at,amount:0,ruleId:r.id,keyword:r.keyword,direction:r.direction||'any',category:r.category,account:to,active:r.active!==false});
+   }
+   await save([...record.events,...batch]);modal.close();render();toast('حساب ادغام شد.');
   }catch(err){$('#problem').textContent=err.message}
  };
 }
@@ -871,15 +952,17 @@ function openNotifications(){
 function openLoanEdit(id){
  const s=all.state,l=s.loans[id];if(!l)return;
  const meta=s.loanMeta?.[id]||{};
+ const paidBefore=meta.paidBeforeCount||0;
  show('ویرایش وام و جدول اقساط · '+esc(l.name),'<form id="loanEditForm">'+
   '<label>نام وام<input required name="name" maxlength="48" value="'+esc(l.name)+'"></label>'+
   '<div class="fieldPair"><label>بانک / وام‌دهنده<input name="lender" maxlength="48" value="'+esc(meta.lender||'')+'"></label><label>شماره قرارداد<input name="contractNo" maxlength="48" value="'+esc(meta.contractNo||'')+'"></label></div>'+
-  number('paidBeforeCount','تعداد اقساط پرداخت‌شده پیش از ثبت',meta.paidBeforeCount?fa(meta.paidBeforeCount):'0')+
+  '<div class="fieldPair">'+number('paidBeforeCount','اقساط پرداخت‌شده قبل از ثبت',paidBefore?fa(paidBefore):'0')+number('defaultInterest','سود/کارمزد پیش‌فرض هر قسط',meta.defaultInterest?fa(meta.defaultInterest):'0')+'</div>'+
   '<label>یادداشت<input name="note" maxlength="200" value="'+esc(meta.note||'')+'"></label>'+
   '<details class="mt"><summary>ویرایش سررسیدها و مبالغ اقساط</summary><p class="rt">فقط اقساط پرداخت‌نشده یا بخشی‌ازپرداخت‌شده را می‌توانید تغییر دهید.</p>'+
-  l.schedule.map((d,i)=>d.paid>=d.amount?'':'<div class="fieldPair loanSchedRow" data-idx="'+i+'"><label>قسط '+fa(i+1)+' تاریخ<input dir="ltr" name="d_'+i+'" value="'+[d.date.y,d.date.m,d.date.d].join('/')+'" maxlength="10"></label><label>مبلغ (تومان)<input inputmode="numeric" name="a_'+i+'" value="'+fa(d.amount)+'"></label></div>').join('')+
+  l.schedule.map((d,i)=>d.paid>=d.amount?'':'<div class="fieldPair loanSchedRow" data-idx="'+i+'"><label>قسط '+fa(paidBefore+i+1)+' تاریخ<input dir="ltr" name="d_'+i+'" value="'+[d.date.y,d.date.m,d.date.d].join('/')+'" maxlength="10"></label><label>مبلغ (تومان)<input inputmode="numeric" name="a_'+i+'" value="'+fa(d.amount)+'"></label></div>').join('')+
   '</details><p id="problem" class="neg" role="alert"></p><button class="primary full mt" type="submit">ذخیرهٔ تغییرات</button></form>');
  const f=$('#loanEditForm');
+ f.oninput=ev=>formatNumber(ev.target);
  f.onsubmit=async ev=>{
   ev.preventDefault();
   try{
@@ -889,7 +972,7 @@ function openLoanEdit(id){
     const idx=+rowEl.dataset.idx;
     const rawDate=normInput(v.get('d_'+idx));
     const m=rawDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-    if(!m)throw Error('تاریخ قسط '+fa(idx+1)+' نامعتبر است.');
+    if(!m)throw Error('تاریخ قسط '+fa(paidBefore+idx+1)+' نامعتبر است.');
     const date={y:+m[1],m:+m[2],d:+m[3]};
     const amount=parse(String(v.get('a_'+idx)));
     const orig=l.schedule[idx];
@@ -902,11 +985,48 @@ function openLoanEdit(id){
     contractNo:String(v.get('contractNo')||'').trim(),
     note:String(v.get('note')||'').trim(),
     paidBeforeCount:parse(String(v.get('paidBeforeCount')||'0')),
+    defaultInterest:parse(String(v.get('defaultInterest')||'0')),
     ...(installments.length?{installments}:{})
    };
    await save([...record.events,e]);render();loanDetails(id);toast('مشخصات وام ذخیره شد.');
   }catch(err){$('#problem').textContent=err.message}
  };
+}
+
+function openTagsReport(range='all'){
+ const nowDay=B.localDay(),todayNum=B.dayNumber(Date.now());
+ const map=new Map();
+ for(const r of all.rows||[]){
+  const tags=extractTags(r.note);
+  if(!tags.length)continue;
+  const rd=B.localDay(r.at);
+  if(range==='year'&&rd.y!==nowDay.y)continue;
+  if(range==='30d'&&todayNum-B.dayNumber(r.at)>30)continue;
+  for(const t of tags){
+   if(!map.has(t))map.set(t,{tag:t,count:0,expense:0,income:0,minAt:r.at,maxAt:r.at});
+   const rec=map.get(t);
+   rec.count++;
+   if(r.diff?.expense)rec.expense=B.cashAdd(rec.expense,r.diff.expense);
+   if(r.diff?.income)rec.income=B.cashAdd(rec.income,r.diff.income);
+   if(r.at<rec.minAt)rec.minAt=r.at;
+   if(r.at>rec.maxAt)rec.maxAt=r.at;
+  }
+ }
+ const list=[...map.values()].sort((a,b)=>(b.expense+b.income)-(a.expense+a.income)||b.count-a.count);
+ const maxVal=Math.max(1,...list.map(x=>x.expense||x.income||0));
+ show('برچسب‌ها و رویدادها',
+  '<p class="rt">جمع هزینه و درآمد ثبت‌های دارای #برچسب (مثلاً #سفر یا #بازسازی) در طول ماه‌ها.</p>'+
+  '<div class="smsTabs">'+[['all','همهٔ زمان‌ها'],['year','امسال'],['30d','۳۰ روز اخیر']].map(([k,t])=>'<button type="button" data-tag-range="'+k+'" aria-pressed="'+(k===range)+'">'+t+'</button>').join('')+'</div>'+
+  (list.length?list.map(x=>{
+   const pct=Math.max(4,Math.round(((x.expense||x.income)/maxVal)*100));
+   return '<button type="button" class="preview full tagReportCard" data-jump-tag="'+esc(x.tag)+'">'+
+    '<div class="between"><b class="tagBadge">#'+esc(x.tag)+'</b><small>'+fa(x.count)+' ثبت · '+stamp(B.localDay(x.minAt))+(B.dayNumber(x.minAt)!==B.dayNumber(x.maxAt)?' تا '+stamp(B.localDay(x.maxAt)):'')+'</small></div>'+
+    (x.expense?row('مجموع هزینه',money(x.expense)+' تومان'):'')+
+    (x.income?row('مجموع درآمد',money(x.income)+' تومان'):'')+
+    (hidden?'':'<div class="meter mt"><span style="width:'+pct+'%"></span></div>')+'</button>';
+  }).join(''):'<p class="empty">هنوز ثبتی با #برچسب در این بازه پیدا نشد. در توضیحات تراکنش‌ها از # استفاده کنید.</p>'));
+ modal.querySelectorAll('[data-tag-range]').forEach(b=>b.onclick=()=>openTagsReport(b.dataset.tagRange));
+ modal.querySelectorAll('[data-jump-tag]').forEach(b=>b.onclick=()=>list('home',null,b.dataset.jumpTag));
 }
 
 function openAccountDelete(id){
@@ -1174,6 +1294,6 @@ function attachAmountHelper(inputEl,formEl,onChange){
  refresh();
 }
 
-return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanRelink,openAiPanel,attachAmountHelper};
+return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,categoryVisual,loanStats,categoryAvg3m,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,fmtIban,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanRelink,openTagsReport,openAiPanel,attachAmountHelper};
 })();
 if(typeof module!=='undefined')module.exports=Finance;

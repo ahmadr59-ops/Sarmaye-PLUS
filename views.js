@@ -162,7 +162,7 @@ function priceNote(){
  return missing.length?'<p class="rt attention">محاسبه با بهای تمام‌شده تا ثبت نرخ برای '+missing.map(c=>names[c]).join('، ')+'</p>':'';
 }
 const recentDay=at=>Book.dayNumber(Date.now())-Book.dayNumber(at);
-function list(first,scope=null){
+function list(first,scope=null,initialTag=''){
  let type=first,limit=50;
  const kindsInBook=[...new Set(all.rows.map(e=>e.kind))];
  const kindOptions=Object.fromEntries(kindsInBook.map(k=>[k,types[k]]));
@@ -183,7 +183,7 @@ function list(first,scope=null){
  const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]'),kind=modal.querySelector('[name=pickKind]'),pickCat=modal.querySelector('[name=pickCategory]'),pickSort=modal.querySelector('[name=pickSort]');
  const from=modal.querySelector('[name=fromDate]'),to=modal.querySelector('[name=toDate]'),clear=$('#clearFilters'),count=$('#resultCount');
  const controls=[q,pick,kind,pickCat,pickSort,...(scope?[]:[from,to])];
- let activeTag='';
+ let activeTag=initialTag||'';
  if(scope)$('#backReport').onclick=scope.back;
  let timeout;
  const cache=new Map();
@@ -221,7 +221,8 @@ function list(first,scope=null){
    else if(sortMode==='low')matches.sort((a,b)=>Math.abs(a.diff.flow||a.amount)-Math.abs(b.diff.flow||b.amount));
    count.textContent=(matches.length>limit?'بیش از '+fa(limit):fa(matches.length))+' ثبت'+(scope?' · '+(scope.metric==='expense'?'سهم هزینه':'سهم درآمد')+' به تومان':'');
    const visible=matches.slice(0,limit);
-   box.innerHTML=(scope&&visible.length?visible.map(e=>link('detail:'+e.id,badge(art(e.kind))+'<div class="main">'+describe(e)+'<small>'+fd(e.at)+'</small></div><b class="value">'+money(e.diff[scope.metric])+'</b>','item')).join(''):items(visible.reverse(),pick.value))+
+   const useGrouped=!scope&&(sortMode==='newest'||sortMode==='oldest');
+   box.innerHTML=(scope&&visible.length?visible.map(e=>link('detail:'+e.id,badge(art(e.kind))+'<div class="main">'+describe(e)+'<small>'+fd(e.at)+'</small></div><b class="value">'+money(e.diff[scope.metric])+'</b>','item')).join(''):(useGrouped?groupedItems(visible,pick.value,null,sortMode==='newest'):items(visible.reverse(),pick.value)))+
     (matches.length>limit?actionBtn('showNext','۵۰ ردیف دیگر'):'');
    if($('#showNext'))$('#showNext').onclick=()=>{limit+=50;draw()};
   }catch(e){box.textContent=e.message}
@@ -384,6 +385,7 @@ function budgetLabel(m){return fa(Math.floor(m/12)).replace(/٬/g,'')+'/'+fa(m%1
 function budgetView(selected){
  const now=Book.localDay(),current=now.y*12+now.m-1,month=selected??current,isDef=month===0;
  const s=all.state,used=new Map(),months=new Set([current,current-1,current+1]);
+ const avg3m=Finance.categoryAvg3m(all.rows,s,isDef?current:month);
  const catPool=new Set([...Finance.mergedCategories(s,'expense').map(c=>c.name),...Object.keys(s.defaultBudgets||{})]);
  for(const r of all.rows){
   if(r.kind==='budget'&&r.month>0){months.add(r.month);catPool.add(r.category)}
@@ -405,8 +407,10 @@ function budgetView(selected){
   if(!spent&&!cap)return '';
   const pace=cap?Finance.budgetPace(spent,cap,isDef?current:month,now):null;
   const meterCls=pace?.status==='over'?'over':pace?.status==='warn'?'warn':pace?.status==='fast'?'fast':'';
+  const avg=avg3m.get(c)||0;
   return '<div class="preview budgetCard"><div class="between"><b>'+esc(c)+'</b>'+(cap?'<small class="'+(meterCls==='over'?'neg':meterCls==='warn'?'attention':'')+'">'+esc(pace.label)+' · '+fa(Math.round(pace.pct))+'٪</small>':'')+'</div>'+
    row(money(spent)+' هزینه',cap?'سقف '+money(cap):'بدون سقف')+
+   (avg?row('میانگین ۳ ماه قبل',money(avg)+' تومان'):'')+
    (cap?'<div class="meter '+meterCls+'"><span style="width:'+Math.min(100,Math.max(2,Math.round(pace.pct)))+'%"></span></div>'+
     row('ماندهٔ بودجه',signed(Book.cashAdd(cap,-spent)))+
     '<button type="button" class="plain neg" data-clear-budget="'+esc(c)+'">حذف سقف</button>':'')+'</div>';

@@ -245,12 +245,13 @@ function addLoan(s,e){
  valid(natural(total),'جمع اقساط معتبر نیست.');
  valid(principal===null||natural(principal)&&principal<=total,'اصل وام را از روی ماندهٔ بانک وارد کنید. مبلغ از جمع اقساط بیشتر است.');
  s.loans[e.id]={name,term,monthly:amount,start:{...t},paid:0,principal,id:e.id,schedule:list,variable:!!e.installments};
- if(e.lender!==undefined||e.contractNo!==undefined||e.note!==undefined||e.paidBeforeCount!==undefined){
+ if(e.lender!==undefined||e.contractNo!==undefined||e.note!==undefined||e.paidBeforeCount!==undefined||e.defaultInterest!==undefined){
   valid((e.lender===undefined||typeof e.lender==='string'&&e.lender.length<=48)&&
    (e.contractNo===undefined||typeof e.contractNo==='string'&&e.contractNo.length<=48)&&
-   (e.paidBeforeCount===undefined||Number.isSafeInteger(e.paidBeforeCount)&&e.paidBeforeCount>=0&&e.paidBeforeCount<=600),'مشخصات تکمیلی وام معتبر نیست.');
+   (e.paidBeforeCount===undefined||Number.isSafeInteger(e.paidBeforeCount)&&e.paidBeforeCount>=0&&e.paidBeforeCount<=600)&&
+   (e.defaultInterest===undefined||Number.isSafeInteger(e.defaultInterest)&&e.defaultInterest>=0&&e.defaultInterest<=amount),'مشخصات تکمیلی وام معتبر نیست.');
   s.loanMeta??={};
-  s.loanMeta[e.id]={lender:(e.lender||'').trim(),contractNo:(e.contractNo||'').trim(),note:(e.note||'').trim().slice(0,200),paidBeforeCount:e.paidBeforeCount||0};
+  s.loanMeta[e.id]={lender:(e.lender||'').trim(),contractNo:(e.contractNo||'').trim(),note:(e.note||'').trim().slice(0,200),paidBeforeCount:e.paidBeforeCount||0,...(e.defaultInterest?{defaultInterest:e.defaultInterest}:{})};
  }
 }
 function repeatedPayment(rows,event){
@@ -434,11 +435,14 @@ function apply(s,e,deferred=false){
    }
    s.loanMeta??={};
    const prevMeta=s.loanMeta[e.loan]||{lender:'',contractNo:'',note:'',paidBeforeCount:0};
+   if(e.defaultInterest!==undefined)valid(Number.isSafeInteger(e.defaultInterest)&&e.defaultInterest>=0,'سود/کارمزد پیش‌فرض معتبر نیست.');
+   const defInt=e.defaultInterest!==undefined?e.defaultInterest:(prevMeta.defaultInterest||0);
    s.loanMeta[e.loan]={
      lender:e.lender!==undefined?String(e.lender).trim().slice(0,48):prevMeta.lender,
      contractNo:e.contractNo!==undefined?String(e.contractNo).trim().slice(0,48):prevMeta.contractNo,
      note:e.note!==undefined?String(e.note).trim().slice(0,200):prevMeta.note,
-     paidBeforeCount:e.paidBeforeCount!==undefined?(valid(Number.isSafeInteger(e.paidBeforeCount)&&e.paidBeforeCount>=0&&e.paidBeforeCount<=600),e.paidBeforeCount):prevMeta.paidBeforeCount
+     paidBeforeCount:e.paidBeforeCount!==undefined?(valid(Number.isSafeInteger(e.paidBeforeCount)&&e.paidBeforeCount>=0&&e.paidBeforeCount<=600),e.paidBeforeCount):prevMeta.paidBeforeCount,
+     ...(defInt?{defaultInterest:defInt}:{})
    };
    break;
  }

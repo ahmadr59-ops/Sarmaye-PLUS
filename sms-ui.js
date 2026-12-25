@@ -458,5 +458,22 @@ const SmsBox=(()=>{
   const s=active;
   return s&&live(s)&&!all.receipts.has(receipt)?(s.data.texts?.[receipt]||''):'';
  }
- return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono};
+ async function recordBalance(account,smsBal,day){
+  const s=active;
+  if(!s||!live(s)||!account||!smsBal||!Number.isFinite(smsBal.tomans))return;
+  const dObj=day||Book.localDay();
+  const ord=dObj.y*10000+dObj.m*100+dObj.d;
+  const prev=s.data.balances?.[account];
+  const prevOrd=prev?.day?prev.day.y*10000+prev.day.m*100+prev.day.d:0;
+  if(prev&&ord<prevOrd)return;
+  await change(s,d=>{
+   d.balances??={};
+   d.balances[account]={tomans:smsBal.tomans,day:{y:dObj.y,m:dObj.m,d:dObj.d}};
+  });
+ }
+ function lastBalanceFor(account){
+  const s=active;
+  return s&&live(s)&&account?(s.data?.balances?.[account]||null):null;
+ }
+ return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono,recordBalance,lastBalanceFor};
 })();

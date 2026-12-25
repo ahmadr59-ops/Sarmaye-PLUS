@@ -1,16 +1,16 @@
 'use strict';
-function dueChoices(l,index,label){
+function dueChoices(l,index,label,offset=0){
  const choices={};
  l.schedule.forEach((s,i)=>{
-  if(s.paid<s.amount)choices[i]=fa(i+1)+' · '+[s.date.y,s.date.m,s.date.d].map(n=>String(n).replace(/[0-9]/g,x=>fa(+x))).join('/')+' · '+money(s.amount-s.paid)+' تومان';
+  if(s.paid<s.amount)choices[i]=fa(offset+i+1)+' · '+[s.date.y,s.date.m,s.date.d].map(n=>String(n).replace(/[0-9]/g,x=>fa(+x))).join('/')+' · '+money(s.amount-s.paid)+' تومان';
  });
  return select('dueIndex',label,choices,String(index));
 }
-function dueRows(l,selectable=false){
+function dueRows(l,selectable=false,offset=0){
  const current=Book.period(l).due;
  return l.schedule.map((s,i)=>{
   const left=s.amount-s.paid;
-  const label=fa(i+1)+' · '+stamp(s.date)+(l.variable?' · '+money(s.amount):'');
+  const label=fa(offset+i+1)+' · '+stamp(s.date)+(l.variable?' · '+money(s.amount):'');
   const status=left===0?'تسویه':(s.paid?'مانده ':i<current?'سررسیدشده ':'آتی ')+money(left);
   if(selectable&&left>0){
    return '<label class="checkLine between duePick"><span class="right"><input type="checkbox" data-loan-due="'+i+'" data-rem="'+left+'"><span>'+label+'</span></span><b>'+status+'</b></label>';
@@ -18,9 +18,54 @@ function dueRows(l,selectable=false){
   return row(label,status);
  }).join('');
 }
+function loanScheduleCards(l,meta,filter='unpaid',loanRows=[]){
+ const st=Finance.loanStats(l,meta);
+ const now=Book.localDay(),todayK=now.y*10000+now.m*100+now.d;
+ const pays=loanRows.filter(r=>r.kind==='payment');
+ const rows=[];
+ if(filter==='prior'){
+  if(!st.paidBefore)return '<p class="empty">سابقهٔ قبل از شروع پیگیری ثبت نشده است.</p>';
+  return Array.from({length:st.paidBefore},(_,i)=>
+   '<div class="loanDueCard isPrior"><div class="between"><b>قسط '+fa(i+1)+'</b><span class="duePill paid">پرداخت‌شده پیش از ثبت</span></div>'+
+   '<small class="captionLine">ثبت‌شده به‌عنوان سابقهٔ تاریخی · بدون تغییر ماندهٔ حساب‌های فعلی</small></div>'
+  ).join('');
+ }
+ l.schedule.forEach((s,i)=>{
+  const left=s.amount-s.paid;
+  const dk=s.date.y*10000+s.date.m*100+s.date.d;
+  const isPaid=left===0;
+  const isOver=!isPaid&&dk<todayK;
+  const isToday=!isPaid&&dk===todayK;
+  const isPart=!isPaid&&s.paid>0;
+  if(filter==='unpaid'&&isPaid)return;
+  if(filter==='overdue'&&!isOver)return;
+  if(filter==='paid'&&!isPaid)return;
+  const pillCls=isPaid?'paid':isOver?'late':isToday?'today':isPart?'part':'future';
+  const pillTxt=isPaid?'پرداخت‌شده':isOver?'معوق':isToday?'سررسید امروز':isPart?'پرداخت ناقص':'آینده';
+  const linked=pays.filter(r=>r.diff?.allocation?.parts?.some(pt=>pt.index===i));
+  const receiptHtml=linked.length?'<details class="dueReceipts"><summary>رسید پرداخت ('+fa(linked.length)+')</summary>'+
+   linked.map(r=>{
+    const alloc=r.diff.allocation;
+    const splitTxt=alloc?.part!=null?'اصل '+money(alloc.part)+' · سود '+money(alloc.interest):'بدون تفکیک اصل و سود';
+    return '<button type="button" class="dueReceiptRow" data-do="detail:'+r.id+'"><div><b>'+fd(r.at)+' · '+(accounts[r.account]||'حساب')+'</b><small class="captionLine">'+splitTxt+(r.receipt?' · متصل به پیامک':'')+'</small></div><b class="value">'+money(r.amount)+'</b></button>';
+   }).join('')+'</details>':'';
+  rows.push('<div class="loanDueCard st-'+pillCls+'">'+
+   '<div class="between">'+
+    '<span class="right">'+(!isPaid?'<input type="checkbox" data-loan-due="'+i+'" data-rem="'+left+'" aria-label="انتخاب قسط '+fa(st.numOf(i))+'">':'')+'<b>قسط '+fa(st.numOf(i))+' · '+stamp(s.date)+'</b></span>'+
+    '<span class="duePill '+pillCls+'">'+pillTxt+'</span>'+
+   '</div>'+
+   '<div class="between dueAmounts"><small>مبلغ قسط: '+money(s.amount)+' تومان</small>'+(isPaid?'<small class="pos">تسویه شد</small>':'<b class="'+(isOver?'neg':'')+'">مانده: '+money(left)+' تومان</b>')+'</div>'+
+   (!isPaid?'<div class="dueCardActs"><button type="button" class="secondary" data-pay-due="'+i+'">ثبت پرداخت این قسط</button></div>':'')+
+   receiptHtml+'</div>');
+ });
+ return rows.length?rows.join(''):'<p class="empty">'+(filter==='overdue'?'قسط معوقی وجود ندارد.':filter==='paid'?'هنوز قسطی پرداخت نشده است.':'همهٔ اقساط این بخش تسویه شده‌اند.')+'</p>';
+}
+function isLockedTransferEvent(id){
+ return !!(record.transfer&&record.events.slice(0,record.transfer.count).some(r=>r.id===id));
+}
 function canEditPayment(e){
- if(!e||migrationSession||e.kind!=='payment'||e.receipt||e.link)return false;
- if(record.transfer&&record.events.slice(0,record.transfer.count).some(r=>r.id===e.id))return false;
+ if(!e||migrationSession||e.kind!=='payment')return false;
+ if(isLockedTransferEvent(e.id))return false;
  return true;
 }
 function editPayment(id){
@@ -28,15 +73,43 @@ function editPayment(id){
  if(!canEditPayment(e))return;
  const pos=all.rows.findIndex(r=>r.id===id);
  const laterPays=all.rows.slice(pos+1).filter(r=>r.kind==='payment'&&r.loan===e.loan);
- if(laterPays.some(r=>r.receipt||r.link||record.transfer&&record.events.slice(0,record.transfer.count).some(x=>x.id===r.id))){
-  return toast('پرداخت بعدی به پیامک یا سابقهٔ قفل‌شده متصل است. ابتدا آن را بررسی کنید.');
+ if(laterPays.some(r=>isLockedTransferEvent(r.id))){
+  return toast('پرداخت بعدی جزو سوابق قفل‌شدهٔ انتقال است. ابتدا آن را بررسی کنید.');
  }
  try{
   const at=atNow();
-  const revLater=[...laterPays].reverse().map(r=>({kind:'reverse',target:r.id,id:crypto.randomUUID(),at}));
-  const events=[...record.events,...revLater,{kind:'reverse',target:id,id:crypto.randomUUID(),at}];
+  const revLater=[...laterPays].reverse().flatMap(r=>[r.link,r.id].filter(Boolean).map(target=>({kind:'reverse',target,id:crypto.randomUUID(),at})));
+  const revSelf=[e.link,id].filter(Boolean).map(target=>({kind:'reverse',target,id:crypto.randomUUID(),at}));
+  const events=[...record.events,...revLater,...revSelf];
   payForm(e.loan,null,{e,events,book:readBook(events),laterPays});
  }catch{toast('ابتدا ثبت‌های وابسته را بررسی کنید.')}
+}
+function unassignPayment(id){
+ const e=all.rows.find(r=>r.id===id);
+ if(!canEditPayment(e))return;
+ const pos=all.rows.findIndex(r=>r.id===id);
+ const laterPays=all.rows.slice(pos+1).filter(r=>r.kind==='payment'&&r.loan===e.loan);
+ if(laterPays.some(r=>isLockedTransferEvent(r.id))){
+  return toast('پرداخت بعدی جزو سوابق قفل‌شدهٔ انتقال است.');
+ }
+ confirm('تبدیل به هزینهٔ عادی','مبلغ و ماندهٔ حساب بانکی تغییر نمی‌کند، پیامک بانکی حفظ می‌شود و این قسط دوباره باز می‌شود.'+(laterPays.length?' '+fa(laterPays.length)+' پرداخت بعدی نیز بازمحاسبه می‌شوند.':''),async()=>{
+  const at=atNow();
+  const revLater=[...laterPays].reverse().flatMap(r=>[r.link,r.id].filter(Boolean).map(target=>({kind:'reverse',target,id:crypto.randomUUID(),at})));
+  const revSelf=[e.link,id].filter(Boolean).map(target=>({kind:'reverse',target,id:crypto.randomUUID(),at}));
+  const newExpId=crypto.randomUUID();
+  const exp={id:newExpId,kind:'expense',at,effective:e.at,account:e.account,amount:e.amount,category:'اقساط و کارمزد بانکی',note:e.note||('قسط '+(all.state.loans[e.loan]?.name||'وام')),...(e.receipt?{receipt:e.receipt}:{})};
+  const events=[...record.events,...revLater,...revSelf,exp];
+  let runBook=readBook(events);
+  for(const orig of laterPays){
+   const curLoan=runBook.state.loans[e.loan];
+   const curP=Book.period(curLoan);
+   const idx=orig.dueIndex!=null&&curLoan.schedule[orig.dueIndex]?.paid<curLoan.schedule[orig.dueIndex]?.amount?orig.dueIndex:curP.index;
+   const replay={id:crypto.randomUUID(),kind:'payment',at,effective:orig.at,replaces:orig.id,loan:e.loan,account:orig.account,amount:orig.amount,paidBefore:curLoan.paid,dueIndex:idx,coverNext:orig.coverNext,...(orig.receipt?{receipt:orig.receipt}:{}),...(orig.note?{note:orig.note}:{}),...(orig.part!=null&&curLoan.principal!==null?{part:Math.min(orig.part,curLoan.principal)}:{})};
+   events.push(replay);
+   runBook=readBook(events);
+  }
+  await save(events);render();detail(newExpId);
+ });
 }
 function orderName(o){
  return (o.side==='buy'?'خرید ':'فروش ')+money(o.quantity/100)+' '+names[o.currency]+(o.loc?' · '+esc(all.state.locations[o.loc]):'');

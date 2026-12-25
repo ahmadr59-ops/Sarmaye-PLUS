@@ -619,8 +619,120 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 #smsHistory .choice{font-size:.88rem}
 @media(max-width:365px){.smsItem{grid-template-columns:30px minmax(0,1fr) minmax(0,1.45fr);gap:5px}.smsArrow{width:28px;height:28px}.smsItem b{font-size:.9rem}.smsKinds button{font-size:.84rem}}
 
+/* v21.6 Visual & Functional Upgrade: Bank Emblems, Account Statements, Loan Dashboard, Day Headers, Pulse Bar, Tab KPIs */
+.bankBadge{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:44px;height:44px;border-radius:13px;background:var(--bank,#284fd7);color:#fff;flex-shrink:0;box-shadow:0 3px 10px color-mix(in srgb,var(--bank,#284fd7) 35%,transparent)}
+.bankBadge.lg{width:54px;height:54px;border-radius:16px}
+.bankBadgeTxt{font-size:.58rem;font-weight:800;line-height:1;letter-spacing:-.01em;max-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bankBadge.lg .bankBadgeTxt{font-size:.66rem;max-width:48px}
+.accGroupTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px 4px;font-size:.82rem;color:var(--muted);font-weight:700;border-bottom:1px dashed var(--line);margin-bottom:4px}
+.accGroupTitle b{color:var(--ink);font-variant-numeric:tabular-nums}
+.accCard{align-items:center;gap:10px}
+.accMain{min-width:0;flex:1;align-items:center;gap:10px}
+.accTexts{min-width:0;display:block}
+.accTexts>b{display:block;font-size:.96rem;overflow-wrap:anywhere}
+.accAmt{flex-shrink:0;gap:5px;text-align:left}
+.accAmt b{font-variant-numeric:tabular-nums;font-size:.98rem}
+.accReconPill{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px;border-radius:8px;font-size:.74rem;font-weight:700;line-height:1.5}
+.accReconPill.ok{background:#e1f7f2;color:var(--green)}
+.accReconPill.diff{background:#fff3d8;color:#97531c}
+.accHeroHead{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface-alt);margin-bottom:12px}
+.accHeroBal{font-size:1.38rem;font-weight:850;font-variant-numeric:tabular-nums;line-height:1.4}
+.accHeroBal small{font-size:.85rem;font-weight:500}
+.copyChip{min-height:30px;min-width:44px;padding:0 10px;border-radius:8px;background:var(--soft);color:var(--blue);font-size:.76rem;font-weight:700;border:1px solid #d7e2ff}
+.accStatGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.accStatGrid>div{background:var(--surface-alt);border-radius:12px;padding:10px 12px;text-align:center}
+.accStatGrid small{display:block;font-size:.78rem}
+.accStatGrid b{display:block;font-size:1rem;font-variant-numeric:tabular-nums;margin-top:2px}
+.accLedgerTools input{margin:0 0 6px}
+.runBal{display:block;font-size:.72rem;color:var(--muted);font-weight:500;margin-top:2px;font-variant-numeric:tabular-nums}
+.catBadge{background:color-mix(in srgb,var(--cc,var(--blue)) 14%,transparent);color:var(--cc,var(--blue))}
+.miniTags{display:inline-flex;flex-wrap:wrap;gap:4px;margin-inline-start:6px;vertical-align:middle}
+.miniTag{font-style:normal;font-size:.71rem;font-weight:650;padding:1px 6px;border-radius:6px;background:var(--soft);color:var(--blue)}
+.dayHdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:10px 0 2px;border-radius:10px;background:var(--surface-alt);font-size:.78rem;font-weight:700;color:var(--muted)}
+.dayHdr b{font-variant-numeric:tabular-nums;font-size:.78rem}
+.kpiSub{display:block;font-size:.76rem;color:var(--muted);margin-top:6px;font-weight:600;line-height:1.5}
+.monthPulse{grid-area:auto;margin-bottom:16px}
+.overview .monthPulse{grid-column:1/-1;margin-bottom:0}
+.pulseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.pulseRow>div{background:var(--surface-alt);border-radius:12px;padding:10px 12px;min-width:0}
+.pulseRow small{display:block;font-size:.78rem}
+.pulseRow b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums;margin-top:2px;overflow-wrap:anywhere}
+.pulseBudgetBtn{display:block;width:100%;text-align:right;padding:10px 12px;border-radius:12px;background:var(--surface-alt);border:1px solid var(--line);min-height:44px}
+.pulseBudgetBtn span{font-size:.86rem;font-weight:700}
+.pulseMeter{position:relative;height:9px;background:#dfe6f4;border-radius:9px;overflow:visible;margin-top:8px}
+.pulseMeter>span{display:block;height:100%;background:var(--teal);border-radius:9px}
+.pulseMeter.warn>span,.pulseMeter.fast>span{background:#d97706}
+.pulseMeter.over>span{background:var(--red)}
+.paceTick{position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:2px;background:var(--ink);opacity:.65}
+.stripLegend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.76rem;color:var(--muted);margin:0 0 12px}
+.stripLegend span{display:inline-flex;align-items:center;gap:4px}
+.mDot{display:inline-block;width:10px;height:10px;border-radius:3px}
+.mDot.st-paid{background:#06735b}
+.mDot.st-late{background:#b33446}
+.mDot.st-partial{background:#d97706}
+.mDot.st-prepaid{background:#284fd7}
+.mDot.st-upcoming{background:#cbd5e1}
+.mCell.isNow{box-shadow:0 0 0 2px #d97706;font-weight:850}
+.loanSummaryStrip{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:8px 12px;border-radius:12px;background:var(--surface-alt);font-size:.82rem;margin:6px 0 12px}
+.loanSummaryStrip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.loanRow.loanCard{display:block;border:1px solid var(--line);border-top:3px solid #c9922b;border-radius:16px;padding:12px;margin-bottom:10px;background:var(--surface)}
+.loanRow.loanCard+.loanRow.loanCard{border-top:3px solid #c9922b}
+.loanCardMain{display:block;width:100%;text-align:right;padding:0;min-height:0}
+.loanCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.loanCardTop .badge{width:38px;height:38px;border-radius:12px}
+.loanProgBar{height:7px;background:#e4eaf6;border-radius:8px;overflow:hidden;margin:10px 0 8px}
+.loanProgBar span{display:block;height:100%;background:var(--teal);border-radius:8px}
+.loanKpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.loanKpis small{display:block;font-size:.76rem}
+.loanKpis b{display:block;font-size:.92rem;font-variant-numeric:tabular-nums}
+.loanCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);margin-top:10px;padding-top:9px;flex-wrap:wrap}
+.loanCardFoot .secondary{min-height:40px;padding:6px 14px;font-size:.84rem}
+.loanHeroTop{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.loanRingWrap{position:relative;width:92px;height:92px;flex-shrink:0;display:grid;place-items:center}
+.loanRing{transform:rotate(-90deg)}
+.loanRing .ringBg{fill:none;stroke:#dce4f3;stroke-width:8}
+.loanRing .ringFg{fill:none;stroke:var(--teal);stroke-width:8;stroke-linecap:round}
+.loanRingWrap>b{position:absolute;font-size:1.15rem;font-weight:850;font-variant-numeric:tabular-nums;color:var(--ink)}
+.loanHeroInfo{min-width:0;flex:1}
+.loanHeroInfo h3{font-size:1.05rem;margin-bottom:2px}
+.loanTabs{display:flex;gap:5px;overflow-x:auto;padding:4px;border-radius:13px;background:#f0f3f9;margin:8px 0 10px;scrollbar-width:none}
+.loanTabs button{flex:0 0 auto;min-height:40px;padding:0 11px;border-radius:10px;font-size:.82rem;color:#425475;white-space:nowrap}
+.loanTabs [aria-selected=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #11284c18;font-weight:750}
+.loanDueCard{border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;background:var(--surface)}
+.loanDueCard.st-late{border-inline-start:4px solid var(--red)}
+.loanDueCard.st-paid{border-inline-start:4px solid var(--green);opacity:.92}
+.loanDueCard.st-today,.loanDueCard.st-part{border-inline-start:4px solid #d97706}
+.loanDueCard.st-future{border-inline-start:4px solid var(--blue)}
+.loanDueCard input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--blue);margin:0;flex:none}
+.duePill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:8px;font-size:.73rem;font-weight:750;white-space:nowrap}
+.duePill.paid{background:#e1f7f2;color:var(--green)}
+.duePill.late{background:#fff0f2;color:var(--red)}
+.duePill.today,.duePill.part{background:#fff3d8;color:#97531c}
+.duePill.future{background:var(--soft);color:var(--blue)}
+.dueAmounts{margin-top:6px;flex-wrap:wrap;gap:4px}
+.dueCardActs{margin-top:8px}
+.dueCardActs button{min-height:38px;padding:4px 12px;font-size:.82rem;width:100%}
+.dueReceipts{margin-top:6px;border-top:1px dashed var(--line);padding-top:4px}
+.dueReceiptRow{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:right;padding:7px 4px;border-radius:8px;font-size:.82rem;min-height:44px}
+.loanSelBar{position:sticky;bottom:max(6px,env(safe-area-inset-bottom));z-index:2;border:1.5px solid var(--blue);box-shadow:0 8px 24px #10245424}
+.loanModeToggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:#f0f3f9;margin-bottom:10px}
+.loanModeToggle button{min-height:44px;border-radius:10px;color:var(--muted);font-size:.88rem}
+.loanModeToggle [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #11284c18;font-weight:750}
+.splitQuickRow{display:flex;flex-wrap:wrap;gap:4px 12px;margin:-8px 0 8px}
+.splitQuickRow .plain{min-height:38px;font-size:.82rem}
+.loanSplitBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.loanSplitBox>div{padding:8px 10px;border-radius:11px;min-width:0}
+.loanSplitBox small{display:block;font-size:.73rem;line-height:1.4}
+.loanSplitBox b{display:block;font-size:.92rem;font-variant-numeric:tabular-nums;margin-top:2px}
+.splitPrincipal{background:#edf2ff;color:#1e40af}
+.splitInterest{background:#fff0f2;color:#9f1239}
+.tagReportCard{display:block;text-align:right;border:1px solid var(--line);cursor:pointer}
+.tagReportCard .tagBadge{margin:0}
+@media(max-width:365px){
+ .loanKpis,.loanSplitBox,.pulseRow,.accStatGrid{grid-template-columns:1fr}
+ .accAmt{flex-direction:column;align-items:flex-end;gap:1px}
+}
 /* Module 1 (Sarmaye-APP parity) UI components */
-.bankBadge{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:11px;background:var(--bank,#284fd7);color:#fff;font-size:.78rem;font-weight:800;flex-shrink:0}
 .colorSwatches{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .swatch{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px;border:2px solid transparent;padding:0}
 .swatch.on{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
@@ -731,6 +843,20 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 :root[data-theme="dark"] .smsKindGrid [aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:#9cc0ff}
 :root[data-theme="dark"] .smsOriginal>div{border-color:#2a3a59}
 :root[data-theme="dark"] .smsOriginal mark{background:#134e43;color:#a7f3d0}
+:root[data-theme="dark"] .accReconPill.ok,:root[data-theme="dark"] .duePill.paid{background:#0d332d;color:#6ee7b7}
+:root[data-theme="dark"] .accReconPill.diff,:root[data-theme="dark"] .duePill.today,:root[data-theme="dark"] .duePill.part{background:#382611;color:#fcd34d}
+:root[data-theme="dark"] .duePill.late{background:#3b1820;color:#fda4af}
+:root[data-theme="dark"] .duePill.future{background:var(--soft);color:#93c5fd}
+:root[data-theme="dark"] .copyChip{background:var(--soft);color:#9cc0ff;border-color:#2b4170}
+:root[data-theme="dark"] .loanRow.loanCard,:root[data-theme="dark"] .loanDueCard,:root[data-theme="dark"] .pulseBudgetBtn,:root[data-theme="dark"] .tagReportCard{background:var(--surface);border-color:var(--line)}
+:root[data-theme="dark"] .loanRow.loanCard{border-top-color:#d9a441}
+:root[data-theme="dark"] .loanTabs,:root[data-theme="dark"] .loanModeToggle,:root[data-theme="dark"] .loanProgBar,:root[data-theme="dark"] .pulseMeter{background:#253352}
+:root[data-theme="dark"] .loanTabs [aria-selected=true],:root[data-theme="dark"] .loanModeToggle [aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+:root[data-theme="dark"] .loanRing .ringBg{stroke:#253352}
+:root[data-theme="dark"] .paceTick{background:#e6ecf7}
+:root[data-theme="dark"] .splitPrincipal{background:#1a2b52;color:#93c5fd}
+:root[data-theme="dark"] .splitInterest{background:#3b1820;color:#fda4af}
+:root[data-theme="dark"] .mDot.st-upcoming{background:#475569}
 :root[data-theme="dark"] #notice{background:#23355c;color:#fff}
 @media(hover:hover) and (pointer:fine){
  :root[data-theme="dark"] nav button:hover,:root[data-theme="dark"] .block:hover,:root[data-theme="dark"] .item:hover,:root[data-theme="dark"] .dueRow:hover,:root[data-theme="dark"] .legend:hover,:root[data-theme="dark"] .shortcut:hover,:root[data-theme="dark"] .reportCategory:hover{background:var(--hover-row)}
@@ -792,5 +918,19 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
  :root:not([data-theme="light"]) .smsKindGrid [aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:#9cc0ff}
  :root:not([data-theme="light"]) .smsOriginal>div{border-color:#2a3a59}
  :root:not([data-theme="light"]) .smsOriginal mark{background:#134e43;color:#a7f3d0}
+ :root:not([data-theme="light"]) .accReconPill.ok,:root:not([data-theme="light"]) .duePill.paid{background:#0d332d;color:#6ee7b7}
+ :root:not([data-theme="light"]) .accReconPill.diff,:root:not([data-theme="light"]) .duePill.today,:root:not([data-theme="light"]) .duePill.part{background:#382611;color:#fcd34d}
+ :root:not([data-theme="light"]) .duePill.late{background:#3b1820;color:#fda4af}
+ :root:not([data-theme="light"]) .duePill.future{background:var(--soft);color:#93c5fd}
+ :root:not([data-theme="light"]) .copyChip{background:var(--soft);color:#9cc0ff;border-color:#2b4170}
+ :root:not([data-theme="light"]) .loanRow.loanCard,:root:not([data-theme="light"]) .loanDueCard,:root:not([data-theme="light"]) .pulseBudgetBtn,:root:not([data-theme="light"]) .tagReportCard{background:var(--surface);border-color:var(--line)}
+ :root:not([data-theme="light"]) .loanRow.loanCard{border-top-color:#d9a441}
+ :root:not([data-theme="light"]) .loanTabs,:root:not([data-theme="light"]) .loanModeToggle,:root:not([data-theme="light"]) .loanProgBar,:root:not([data-theme="light"]) .pulseMeter{background:#253352}
+ :root:not([data-theme="light"]) .loanTabs [aria-selected=true],:root:not([data-theme="light"]) .loanModeToggle [aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+ :root:not([data-theme="light"]) .loanRing .ringBg{stroke:#253352}
+ :root:not([data-theme="light"]) .paceTick{background:#e6ecf7}
+ :root:not([data-theme="light"]) .splitPrincipal{background:#1a2b52;color:#93c5fd}
+ :root:not([data-theme="light"]) .splitInterest{background:#3b1820;color:#fda4af}
+ :root:not([data-theme="light"]) .mDot.st-upcoming{background:#475569}
  :root:not([data-theme="light"]) #notice{background:#23355c;color:#fff}
 }
