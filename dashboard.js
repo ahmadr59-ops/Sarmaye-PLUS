@@ -107,16 +107,19 @@ function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
  const reports=[['report','chart','کارنامه مالی'],['liquidity','rate','برنامهٔ نقدینگی'],['ai','spark','Sarmaye AI · تحلیل هوشمند'],['csvExport:unified','import','خروجی اکسل (CSV)'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
  if(trial||saved)reports.push([trial?'migrationReport':'plusReport','import','گزارش انتقال']);
- const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود صورت‌حساب JSON'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۰٫۰']];
+ const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود صورت‌حساب JSON'],['editAppName','info','نام نمایشی برنامه'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۰٫۰']];
  const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  const storage=[['backups','backup','پشتیبان و بازیابی'],['cloudBackup','restore','پشتیبان ابری (GitHub / Firebase)'],['security','lock','قفل و ورود سریع']];
  if(!saved)storage.push(['intake','import','بررسی فایل‌های قبلی']);
- if(!saved&&!trial)tools.push(['about','info','دربارهٔ نسخهٔ آزمایشی']);
- return '<div class="menuGroups">'+(!trial&&!saved?savedLinks():'')+
+ if(!saved&&!trial)tools.push(['about','info','دربارهٔ سرمایه پلاس']);
+ const curTheme=typeof getTheme==='function'?getTheme():'auto';
+ const themeCard='<section class="panel"><h2>پوسته و نمایش</h2><div class="themeRow" role="group" aria-label="انتخاب پوسته">'+
+  [['auto','خودکار'],['light','روشن'],['dark','تیره']].map(([m,t])=>'<button type="button" data-do="theme:'+m+'" aria-pressed="'+(curTheme===m)+'">'+t+'</button>').join('')+'</div></section>';
+ return '<div class="menuGroups">'+(!trial&&!saved?savedLinks():'')+themeCard+
  (!trial?menuGroup('اطلاعات و امنیت',storage):'')+menuGroup('گزارش و سوابق',reports)+
  menuGroup(trial?'دفتر موقت':saved?'دفتر منتقل‌شده':bookLabel(),books)+(!trial?menuGroup('برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':'نسخهٔ آزمایشی ۲۰٫۰ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.')+'</p>';
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':blank?'سرمایه پلاس ۲۰٫۰ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۰٫۰ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
 }
 function whatsNew(){
  show('تازه‌های نسخهٔ ۲۰٫۰',[

@@ -1,7 +1,8 @@
 @font-face{font-family:Vazir;src:url(./Vazirmatn.woff2) format('woff2');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
-:root{--ink:#172442;--muted:#5e6e88;--blue:#234fd9;--line:#e5eaf2;--green:#08785f;--red:#be4050;--bg:#f5f7fb;--soft:#edf2ff;--teal:#149f8c;--purple:#8961dc}
+:root{--ink:#172442;--muted:#5e6e88;--blue:#234fd9;--line:#e5eaf2;--green:#08785f;--red:#be4050;--bg:#f5f7fb;--soft:#edf2ff;--teal:#149f8c;--purple:#8961dc;--surface:#fff;--surface-alt:#f3f6fc;--surface-soft:#f5f7fc;--surface-input:#fff;--border-input:#d5ddeb;--hover-row:#f6f8fe;--hero-bg:radial-gradient(ellipse at 100% 0%,#345dea,transparent 74%),linear-gradient(120deg,#10245a,#1a399c)}
 html{font:16px Vazir,Tahoma,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+.figure,.value,.balance,.dueAmount,.line b,.smsValue,.daily b,.metric b,.cards .balance,.marketTile b,.marketLine b{font-variant-numeric:tabular-nums}
 body,h1,h2,h3,p{margin:0}
 button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;padding:0;min-height:44px;touch-action:manipulation}
@@ -131,7 +132,7 @@ dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:24px 24px 0 0}.di
 @media(max-width:375px){.item{font-size:.875rem;gap:6px}.panel{padding-inline:12px}.figure{font-size:1.48rem}.choice{font-size:.86rem}.legend{font-size:.87rem}.line b{font-size:.9rem}.hero{padding-inline:15px}#date{font-size:.76rem}.cards .balance{font-size:1rem}.periods button{font-size:.8rem}.value{white-space:normal;overflow-wrap:anywhere}.trend{gap:5px;font-size:.84rem}.trend .caption{font-size:.78rem}}
 .value small{display:block;margin-top:2px;white-space:nowrap}
 .block .value{flex-shrink:0}
-@media(max-width:400px){.block .right{gap:6px}.block .value small{font-size:.75rem}.block .currency{width:34px;height:34px}.block .value{font-size:.92rem}.block{font-size:.92rem}.between b{overflow-wrap:anywhere}}
+@media(max-width:400px){.block .right{gap:6px}.block .value small{font-size:.78rem}.block .currency{width:34px;height:34px}.block .value{font-size:.92rem}.block{font-size:.92rem}.between b{overflow-wrap:anywhere}}
 .figure{flex-wrap:wrap;row-gap:0}
 .figure bdi{overflow-wrap:anywhere;white-space:normal}
 .item .main,.block{overflow-wrap:anywhere}
@@ -241,8 +242,8 @@ textarea{width:100%;font:inherit;color:inherit;resize:vertical;border:1px solid 
 }
 @media(max-width:730px){input,select,textarea{font-size:1rem}#title{overflow-wrap:anywhere;line-height:1.5}.title{min-width:0}#tools{flex-shrink:0}}
 @media(max-width:375px){
- #tools{gap:4px}#tools .icon,#tools .primary{width:39px}
- header{gap:6px}#title{font-size:1.04rem}#date{font-size:.77rem}
+ #tools{gap:4px}#tools .icon,#tools .primary{width:44px;min-width:44px;min-height:44px}
+ header{gap:6px}#title{font-size:1.04rem}#date{font-size:.78rem}
 }
 #reportBody{margin-top:16px}
 #reportBody .line,.legend{flex-wrap:wrap;overflow-wrap:anywhere}
@@ -376,7 +377,6 @@ summary:focus-visible{outline-offset:0}
 }
 @media(max-width:780px){
  .overview,.overview:not(:has(.dues)){display:flex;flex-direction:column;align-items:stretch}
- .overview .allocation{order:1}
  .overview .activities{margin:0}
  .overview .hero{align-self:auto}
  .hero .plot{height:65px;min-height:55px}
@@ -403,8 +403,8 @@ summary:focus-visible{outline-offset:0}
 }
 @media(max-width:375px){
  #tools{gap:2px}
- #tools .icon,#tools .primary{width:44px}
- .shortcut{font-size:.75rem}
+ #tools .icon,#tools .primary{width:44px;min-width:44px;min-height:44px}
+ .shortcut{font-size:.78rem}
  .shortcut .badge{width:36px;height:36px}
  .welcomeText{padding:17px}
  .welcomeText h2{font-size:1.17rem}
@@ -478,12 +478,12 @@ summary:focus-visible{outline-offset:0}
  .cards>.panel:not(:first-child) .badge{height:30px;width:30px;border-radius:10px}
  .cards>.panel:not(:first-child) h3{font-size:.87rem}
  .cards>.panel:not(:first-child) .balance{font-size:1.04rem;margin-top:8px}
- .cards>.panel:not(:first-child) small{display:inline;margin-right:5px;font-size:.73rem}
+ .cards>.panel:not(:first-child) small{display:inline;margin-right:5px;font-size:.78rem}
 }
 @media(max-width:360px){
  .cards .right{gap:5px}
- .cards>.panel:not(:first-child) h3{font-size:.76rem}
- .cards>.panel:not(:first-child) .balance{font-size:.92rem}
+ .cards>.panel:not(:first-child) h3{font-size:.79rem}
+ .cards>.panel:not(:first-child) .balance{font-size:.94rem}
 }
 
 #smsBanner:empty,.smsQueue:empty{display:none}
@@ -516,13 +516,13 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 .marketLine{border-bottom:1px solid var(--line);padding-block:11px}
 .marketLine small{display:block}
 #marketResult{font-size:.89rem;margin-top:10px;line-height:1.8}
-#watchList .checkLine{padding:8px;font-size:.85rem}
+#watchList .checkLine{padding:8px 10px;font-size:.86rem;min-height:44px}
 @media(max-width:560px){
  .quoteGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .marketTile{padding:10px;gap:2px}
  .marketTile b,.marketLine b{font-size:.85rem}
- .marketTile b .quoteUnit{font-size:.7rem}
- .marketTile small{font-size:.71rem}
+ .marketTile b .quoteUnit{font-size:.78rem}
+ .marketTile small{font-size:.78rem}
  .quotePanel h2{font-size:1rem}
 }
 
@@ -620,3 +620,109 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 .propPill.sold{background:#fff0f2;color:#b33446}
 .tenCard{margin-bottom:8px}
 .tenCard .fileButton{min-height:44px;padding:0 12px;display:inline-flex;align-items:center}
+
+/* Phase 3: Unified Dark Mode, Sticky Form Ergonomics & Theme Switcher */
+.themeRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 4px;padding:4px;border-radius:13px;background:var(--surface-soft)}
+.themeRow button{min-height:44px;border-radius:10px;color:var(--muted);font-size:.88rem}
+.themeRow [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #0002;font-weight:750}
+#tryMessage{min-width:44px;min-height:44px}
+.loanRow .secondary{min-height:44px}
+#modal form :where(input,select,textarea,button){scroll-margin-block:88px}
+#extra>button.primary,#cheque>button.primary,#settlement>button.primary,#budget>button.primary,#metaForm>button.primary,#loanForm>button.primary,#catForm>button.primary,#recForm>button.primary,#locForm>button.primary{position:sticky;bottom:max(4px,env(safe-area-inset-bottom));box-shadow:0 0 0 5px var(--surface);z-index:1}
+
+/* Dark Mode Palette (explicit data-theme="dark" or system preference when not forced light) */
+:root[data-theme="dark"]{
+ --ink:#e6ecf7;--muted:#9aa9c4;--blue:#6b9bff;--line:#27344f;--green:#34d399;--red:#fb7185;
+ --bg:#0d1424;--soft:#1b2948;--teal:#2dd4bf;--purple:#a78bfa;
+ --surface:#131c31;--surface-alt:#18233c;--surface-soft:#1a2642;--surface-input:#10182b;
+ --border-input:#2f3f60;--hover-row:#1a2744;
+ --hero-bg:radial-gradient(ellipse at 100% 0%,#284bb8,transparent 74%),linear-gradient(120deg,#0c1940,#152c75);
+ color-scheme:dark;
+}
+:root[data-theme="dark"] aside,:root[data-theme="dark"] .panel,:root[data-theme="dark"] dialog,:root[data-theme="dark"] .dialogHead,:root[data-theme="dark"] .shortcut,:root[data-theme="dark"] .icon,:root[data-theme="dark"] .releaseTag,:root[data-theme="dark"] .smsFoot,:root[data-theme="dark"] .migrationBar,:root[data-theme="dark"] .actions button,:root[data-theme="dark"] .chip.on,:root[data-theme="dark"] .smsTabs [aria-pressed=true],:root[data-theme="dark"] .smsKinds [aria-pressed=true],:root[data-theme="dark"] .expenseUseToggle [aria-pressed=true],:root[data-theme="dark"] .themeRow [aria-pressed=true]{background:var(--surface);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .hero{background:var(--hero-bg)}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background:var(--surface-input);border-color:var(--border-input);color:var(--ink)}
+:root[data-theme="dark"] select{background-color:var(--surface-input)}
+:root[data-theme="dark"] .choice,:root[data-theme="dark"] .leaseCard,:root[data-theme="dark"] .preview,:root[data-theme="dark"] .periodCard,:root[data-theme="dark"] .marketTile,:root[data-theme="dark"] .auditEntry,:root[data-theme="dark"] .auditFile,:root[data-theme="dark"] .smsOriginal,:root[data-theme="dark"] .catChip,:root[data-theme="dark"] .tagChip,:root[data-theme="dark"] .iconPick,:root[data-theme="dark"] .propPill,:root[data-theme="dark"] .chips,:root[data-theme="dark"] .smsTabs,:root[data-theme="dark"] .smsKinds,:root[data-theme="dark"] .expenseUseToggle,:root[data-theme="dark"] .checkLine,:root[data-theme="dark"] #smsEffect,:root[data-theme="dark"] #transferEffect,:root[data-theme="dark"] .smsPair,:root[data-theme="dark"] .themeRow{background:var(--surface-alt);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .item,:root[data-theme="dark"] .block+.block,:root[data-theme="dark"] .catRow,:root[data-theme="dark"] .marketLine,:root[data-theme="dark"] .marketManualLine,:root[data-theme="dark"] .duePick,:root[data-theme="dark"] .smsItem,:root[data-theme="dark"] .legend+.legend,:root[data-theme="dark"] .allocation .legend+.line,:root[data-theme="dark"] .line.last{border-color:var(--line)}
+:root[data-theme="dark"] .soft,:root[data-theme="dark"] nav .on{background:var(--soft);color:var(--blue)}
+:root[data-theme="dark"] .primary{background:#3462f0;color:#fff}
+:root[data-theme="dark"] .secondary,:root[data-theme="dark"] .amtQuick button{background:var(--soft);color:#9cc0ff;border-color:#2b4170}
+:root[data-theme="dark"] .danger{background:#3a1722;color:#fda4af}
+:root[data-theme="dark"] .teal,:root[data-theme="dark"] .trialOk{background:#0d332d;color:#6ee7b7}
+:root[data-theme="dark"] .purple{background:#281d45;color:#c4b5fd}
+:root[data-theme="dark"] .rose{background:#3a1c21;color:#fda4af}
+:root[data-theme="dark"] .badge.amber,:root[data-theme="dark"] .trialReview,:root[data-theme="dark"] .smsWarn{background:#382611;color:#fcd34d}
+:root[data-theme="dark"] .badge.neutral{background:#1d2a44;color:#b8c7e0}
+:root[data-theme="dark"] .meter,:root[data-theme="dark"] .budgetCard .meter{background:#253352}
+:root[data-theme="dark"] #gate{background:linear-gradient(155deg,#0d162a,#101a30 60%,#0b272c)}
+:root[data-theme="dark"] .shortcuts{background:var(--surface);border-color:var(--line)}
+:root[data-theme="dark"] .mCell.st-paid{background:#0d332d;color:#6ee7b7;border-color:#15584c}
+:root[data-theme="dark"] .mCell.st-late{background:#3b1820;color:#fda4af;border-color:#692434}
+:root[data-theme="dark"] .mCell.st-partial{background:#382611;color:#fcd34d;border-color:#66451b}
+:root[data-theme="dark"] .mCell.st-prepaid{background:#1a2b52;color:#93c5fd;border-color:#2d4a8a}
+:root[data-theme="dark"] .mCell.st-upcoming{background:#18233c;color:#9aa9c4;border-color:#2b3a59}
+:root[data-theme="dark"] #modal:has(#reportBody){background:#0d1424}
+:root[data-theme="dark"] .credit{--tone:#34d399;--tint:#0d332d}
+:root[data-theme="dark"] .debit{--tone:#fb7185;--tint:#3a1820}
+:root[data-theme="dark"] .smsHero small{color:#c9d6ee}
+:root[data-theme="dark"] .migrationInfo{background:#152445;border-color:#2b4170}
+:root[data-theme="dark"] .migrationStop{background:#332410;border-color:#5e4219;color:#fde68a}
+:root[data-theme="dark"] #agreement:not(:empty){background:var(--soft);color:#b7d0ff}
+:root[data-theme="dark"] #entry>button.primary,:root[data-theme="dark"] #pay>button.primary,:root[data-theme="dark"] #setup>button.primary{box-shadow:0 0 0 5px var(--surface)}
+:root[data-theme="dark"] .dialogBody form>button.primary:last-child{box-shadow:0 0 0 5px var(--surface)}
+:root[data-theme="dark"] #entry>label:has(>[name=amount]) input{background:var(--surface-alt);color:#9cc0ff}
+:root[data-theme="dark"] .smsTabs button,:root[data-theme="dark"] .smsKinds button{color:#b0bfd8}
+:root[data-theme="dark"] .smsOriginal>div{border-color:#2a3a59}
+:root[data-theme="dark"] .smsOriginal mark{background:#134e43;color:#a7f3d0}
+:root[data-theme="dark"] #notice{background:#23355c;color:#fff}
+@media(hover:hover) and (pointer:fine){
+ :root[data-theme="dark"] nav button:hover,:root[data-theme="dark"] .block:hover,:root[data-theme="dark"] .item:hover,:root[data-theme="dark"] .dueRow:hover,:root[data-theme="dark"] .legend:hover,:root[data-theme="dark"] .shortcut:hover,:root[data-theme="dark"] .reportCategory:hover{background:var(--hover-row)}
+}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){
+  --ink:#e6ecf7;--muted:#9aa9c4;--blue:#6b9bff;--line:#27344f;--green:#34d399;--red:#fb7185;
+  --bg:#0d1424;--soft:#1b2948;--teal:#2dd4bf;--purple:#a78bfa;
+  --surface:#131c31;--surface-alt:#18233c;--surface-soft:#1a2642;--surface-input:#10182b;
+  --border-input:#2f3f60;--hover-row:#1a2744;
+  --hero-bg:radial-gradient(ellipse at 100% 0%,#284bb8,transparent 74%),linear-gradient(120deg,#0c1940,#152c75);
+  color-scheme:dark;
+ }
+ :root:not([data-theme="light"]) aside,:root:not([data-theme="light"]) .panel,:root:not([data-theme="light"]) dialog,:root:not([data-theme="light"]) .dialogHead,:root:not([data-theme="light"]) .shortcut,:root:not([data-theme="light"]) .icon,:root:not([data-theme="light"]) .releaseTag,:root:not([data-theme="light"]) .smsFoot,:root:not([data-theme="light"]) .migrationBar,:root:not([data-theme="light"]) .actions button,:root:not([data-theme="light"]) .chip.on,:root:not([data-theme="light"]) .smsTabs [aria-pressed=true],:root:not([data-theme="light"]) .smsKinds [aria-pressed=true],:root:not([data-theme="light"]) .expenseUseToggle [aria-pressed=true],:root:not([data-theme="light"]) .themeRow [aria-pressed=true]{background:var(--surface);border-color:var(--line);color:var(--ink)}
+ :root:not([data-theme="light"]) .hero{background:var(--hero-bg)}
+ :root:not([data-theme="light"]) input,:root:not([data-theme="light"]) select,:root:not([data-theme="light"]) textarea{background:var(--surface-input);border-color:var(--border-input);color:var(--ink)}
+ :root:not([data-theme="light"]) select{background-color:var(--surface-input)}
+ :root:not([data-theme="light"]) .choice,:root:not([data-theme="light"]) .leaseCard,:root:not([data-theme="light"]) .preview,:root:not([data-theme="light"]) .periodCard,:root:not([data-theme="light"]) .marketTile,:root:not([data-theme="light"]) .auditEntry,:root:not([data-theme="light"]) .auditFile,:root:not([data-theme="light"]) .smsOriginal,:root:not([data-theme="light"]) .catChip,:root:not([data-theme="light"]) .tagChip,:root:not([data-theme="light"]) .iconPick,:root:not([data-theme="light"]) .propPill,:root:not([data-theme="light"]) .chips,:root:not([data-theme="light"]) .smsTabs,:root:not([data-theme="light"]) .smsKinds,:root:not([data-theme="light"]) .expenseUseToggle,:root:not([data-theme="light"]) .checkLine,:root:not([data-theme="light"]) #smsEffect,:root:not([data-theme="light"]) #transferEffect,:root:not([data-theme="light"]) .smsPair,:root:not([data-theme="light"]) .themeRow{background:var(--surface-alt);border-color:var(--line);color:var(--ink)}
+ :root:not([data-theme="light"]) .item,:root:not([data-theme="light"]) .block+.block,:root:not([data-theme="light"]) .catRow,:root:not([data-theme="light"]) .marketLine,:root:not([data-theme="light"]) .marketManualLine,:root:not([data-theme="light"]) .duePick,:root:not([data-theme="light"]) .smsItem,:root:not([data-theme="light"]) .legend+.legend,:root:not([data-theme="light"]) .allocation .legend+.line,:root:not([data-theme="light"]) .line.last{border-color:var(--line)}
+ :root:not([data-theme="light"]) .soft,:root:not([data-theme="light"]) nav .on{background:var(--soft);color:var(--blue)}
+ :root:not([data-theme="light"]) .primary{background:#3462f0;color:#fff}
+ :root:not([data-theme="light"]) .secondary,:root:not([data-theme="light"]) .amtQuick button{background:var(--soft);color:#9cc0ff;border-color:#2b4170}
+ :root:not([data-theme="light"]) .danger{background:#3a1722;color:#fda4af}
+ :root:not([data-theme="light"]) .teal,:root:not([data-theme="light"]) .trialOk{background:#0d332d;color:#6ee7b7}
+ :root:not([data-theme="light"]) .purple{background:#281d45;color:#c4b5fd}
+ :root:not([data-theme="light"]) .rose{background:#3a1c21;color:#fda4af}
+ :root:not([data-theme="light"]) .badge.amber,:root:not([data-theme="light"]) .trialReview,:root:not([data-theme="light"]) .smsWarn{background:#382611;color:#fcd34d}
+ :root:not([data-theme="light"]) .badge.neutral{background:#1d2a44;color:#b8c7e0}
+ :root:not([data-theme="light"]) .meter,:root:not([data-theme="light"]) .budgetCard .meter{background:#253352}
+ :root:not([data-theme="light"]) #gate{background:linear-gradient(155deg,#0d162a,#101a30 60%,#0b272c)}
+ :root:not([data-theme="light"]) .shortcuts{background:var(--surface);border-color:var(--line)}
+ :root:not([data-theme="light"]) .mCell.st-paid{background:#0d332d;color:#6ee7b7;border-color:#15584c}
+ :root:not([data-theme="light"]) .mCell.st-late{background:#3b1820;color:#fda4af;border-color:#692434}
+ :root:not([data-theme="light"]) .mCell.st-partial{background:#382611;color:#fcd34d;border-color:#66451b}
+ :root:not([data-theme="light"]) .mCell.st-prepaid{background:#1a2b52;color:#93c5fd;border-color:#2d4a8a}
+ :root:not([data-theme="light"]) .mCell.st-upcoming{background:#18233c;color:#9aa9c4;border-color:#2b3a59}
+ :root:not([data-theme="light"]) #modal:has(#reportBody){background:#0d1424}
+ :root:not([data-theme="light"]) .credit{--tone:#34d399;--tint:#0d332d}
+ :root:not([data-theme="light"]) .debit{--tone:#fb7185;--tint:#3a1820}
+ :root:not([data-theme="light"]) .smsHero small{color:#c9d6ee}
+ :root:not([data-theme="light"]) .migrationInfo{background:#152445;border-color:#2b4170}
+ :root:not([data-theme="light"]) .migrationStop{background:#332410;border-color:#5e4219;color:#fde68a}
+ :root:not([data-theme="light"]) #agreement:not(:empty){background:var(--soft);color:#b7d0ff}
+ :root:not([data-theme="light"]) #entry>button.primary,:root:not([data-theme="light"]) #pay>button.primary,:root:not([data-theme="light"]) #setup>button.primary{box-shadow:0 0 0 5px var(--surface)}
+ :root:not([data-theme="light"]) .dialogBody form>button.primary:last-child{box-shadow:0 0 0 5px var(--surface)}
+ :root:not([data-theme="light"]) #entry>label:has(>[name=amount]) input{background:var(--surface-alt);color:#9cc0ff}
+ :root:not([data-theme="light"]) .smsTabs button,:root:not([data-theme="light"]) .smsKinds button{color:#b0bfd8}
+ :root:not([data-theme="light"]) .smsOriginal>div{border-color:#2a3a59}
+ :root:not([data-theme="light"]) .smsOriginal mark{background:#134e43;color:#a7f3d0}
+ :root:not([data-theme="light"]) #notice{background:#23355c;color:#fff}
+}

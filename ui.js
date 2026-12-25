@@ -25,7 +25,18 @@ const pages={home:'خانه',finance:'مالی',exchange:'صرافی',property:'
 const colors={property:'#4564eb',finance:'#0f9f92',exchange:'#9563dc',receivable:'#db8135',investment:'#2184b7'};
 const kinds={finance:['expense','income','transfer'],exchange:fx,property:estate};
 const labels={property:'املاک',finance:'حساب‌ها',exchange:'ارزها'};
-const day=86400000,preference='studio.which.2';
+const day=86400000,preference='studio.which.2',themeKey='plus.theme.1',appNameKey='plus.appName.1';
+function getTheme(){try{const v=localStorage.getItem(themeKey);return ['light','dark','auto'].includes(v)?v:'auto'}catch{return 'auto'}}
+function applyTheme(mode=getTheme()){
+ const root=document.documentElement;
+ if(mode==='light'||mode==='dark')root.dataset.theme=mode;else delete root.dataset.theme;
+ const dark=mode==='dark'||(mode==='auto'&&typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.setAttribute('content',dark?'#0d1424':'#f5f7fb');
+}
+applyTheme();
+if(typeof matchMedia==='function')try{matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(getTheme()==='auto')applyTheme('auto')})}catch{}
+function getAppName(){try{return (localStorage.getItem(appNameKey)||'').trim()}catch{return ''}}
 let blank=false;
 try{blank=localStorage.getItem(preference)==='blank'}catch{}
 const currentKey=()=>blank?'studio.practice.2':'studio.sandbox.1';
@@ -254,8 +265,12 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · آزمایشی':'نسخهٔ آزمایشی ۲۰٫۰ · دفتر محلی';
- $('#title').textContent=page==='home'?(record.transfer?'Sarmaye PLUS':migrationSession?'نمای کلی':blank?'دفتر شخصی':'نمای کلی'):pages[page];
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۰٫۰ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ const customName=getAppName();
+ const brandEl=$('.brand');
+ if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
+ else if(brandEl){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' سرمایه '});}
+ $('#title').textContent=page==='home'?(customName||(record.transfer?'Sarmaye PLUS':migrationSession?'نمای کلی':blank?'دفتر شخصی':'نمای کلی')):pages[page];
  $('#date').textContent=page==='home'?today():(record.transfer?plusLabel(record.transfer.sample):migrationSession?'دفتر مستقل':blank?'دفتر شخصی':'دفتر نمونه')+' · تومان';
  $('#nav').innerHTML=Object.entries(pages).map(([k,n])=>link('page:'+k,I(k,23)+n,k===page?'on':'')).join('');
  $('#nav .on').setAttribute('aria-current','page');
@@ -702,7 +717,13 @@ document.addEventListener('click',ev=>{
    if(temp){toast('امکان ذخیره در این مرورگر وجود ندارد.');break}
    try{localStorage.setItem(preference,blank?'sample':'blank')}catch{toast('تعویض دفتر امکان‌پذیر نیست.');break}
    blank=!blank;key=currentKey();try{load()}catch{return failClosed()}page='home';render();window.scrollTo(0,0);break;
- case 'page':page=b;render();window.scrollTo(0,0);$('#nav .on').focus({preventScroll:true});break;
+ case 'page':page=b;render();window.scrollTo(0,0);if(ev.detail===0)$('#nav .on')?.focus({preventScroll:true});break;
+ case 'theme':if(['auto','light','dark'].includes(b)){try{localStorage.setItem(themeKey,b)}catch{}applyTheme(b);render();toast('پوسته به «'+({auto:'خودکار',light:'روشن',dark:'تیره'})[b]+'» تغییر کرد.');}break;
+ case 'editAppName':{
+   show('نام نمایشی برنامه','<form id="appNameForm"><label>نام دلخواه دفتر / برنامه<input name="name" maxlength="32" placeholder="مثلاً سرمایه پلاس" value="'+esc(getAppName())+'"></label><p class="rt">خالی بگذارید تا نام پیش‌فرض نمایش داده شود.</p><button type="submit" class="primary full mt">ذخیره</button></form>');
+   $('#appNameForm').onsubmit=ev=>{ev.preventDefault();const val=ev.target.elements.name.value.trim().slice(0,32);try{if(val)localStorage.setItem(appNameKey,val);else localStorage.removeItem(appNameKey)}catch{}modal.close();render();toast(val?'نام برنامه ذخیره شد.':'نام پیش‌فرض بازگردانی شد.');};
+   break;
+ }
  case 'eye':hidden=!hidden;render();$('#tools [data-do=eye]')?.focus({preventScroll:true});break;
  case 'range':period=Number(b);render();$('#view .periods .on')?.focus({preventScroll:true});break;
  case 'close':modal.close();break;
@@ -771,7 +792,7 @@ function setupForm(k,p){
    '<label>نشانی<input name="address" maxlength="160"></label>'+
    '<label class="checkLine"><input type="checkbox" name="excludeWealth">خارج از سبد دارایی من (فروخته‌شده / مدیریتی)</label>'+
    number('purchaseValue','قیمت کل خرید (تومان)')+
-   '<label>تاریخ خرید شمسی<input dir="ltr" name="purchaseDate" maxlength="10" placeholder="1400/6/1"></label>'+
+   '<label>تاریخ خرید شمسی<input dir="ltr" inputmode="numeric" name="purchaseDate" maxlength="10" placeholder="1400/6/1"></label>'+
    number('purchaseFees','هزینه‌های جانبی خرید (تومان)')+
    '<div id="newBuyPerSqm" class="rt"></div></details>';
   tip='این فرم برای ملکی است که از قبل دارید. پولی از حساب کم نمی‌شود.';
@@ -781,13 +802,13 @@ function setupForm(k,p){
   const tenSelect=!old&&existingTenants.length?select('existingTenant','انتخاب از مستأجران موجود',{'':'مستأجر جدید',...Object.fromEntries(existingTenants.map(t=>[t.id,esc(t.name)+(t.phone?' · '+esc(t.phone):'')]))},''):'';
   body=(old?row('مستأجر',esc(old.tenant)):tenSelect+input('tenant','نام مستأجر','مثلاً مستأجر یک')+'<label>موبایل مستأجر (اختیاری)<input name="tenantPhone" dir="ltr" inputmode="tel" maxlength="24" placeholder="09..."></label>')+
    number('amount','اجارهٔ ماهانه (برای رهن کامل ۰ بگذارید)',old?fa(old.monthly):'')+number('deposit','ودیعهٔ توافقی به تومان',old?fa(old.deposit):held?fa(held):'')+
-   '<label>تاریخ شروع شمسی<input dir="ltr" name="start" required value="'+[now.y,now.m,now.d].join('/')+'" maxlength="10"></label>'+
+   '<label>تاریخ شروع شمسی<input dir="ltr" inputmode="numeric" name="start" required value="'+[now.y,now.m,now.d].join('/')+'" maxlength="10"></label>'+
    number('term','مدت به ماه',old?fa(old.periods.at(-1).term):'۱۲')+
    '<label class="checkLine"><input type="checkbox" name="inArrears" '+(old?.periods.at(-1).inArrears?'checked':'')+'>اولین سررسید یک ماه بعد از شروع باشد</label>';
   tip='دریافت و بازگشت وجه را جدا ثبت کنید.'+(held?' ودیعهٔ ثبت‌شده '+fa(held)+' تومان است.':'');
  }
  if(['newAccount','newPlace'].includes(k))body+='<details><summary>تاریخ ماندهٔ اولیه</summary>'+dateInput('when','تاریخ شمسی')+'</details>';
- show(actionsTitle[k]+(k==='lease'||old?' · '+places[p]:''),'<form id="setup"><p class="rt">نسخهٔ آزمایشی · مبالغ به تومان</p>'+body+'<p class="rt">'+tip+'</p><div role="alert" id="problem" class="neg"></div><button type="submit" class="primary full mt">ثبت</button></form>');
+ show(actionsTitle[k]+(k==='lease'||old?' · '+places[p]:''),'<form id="setup"><p class="rt">'+(blank?'دفتر شخصی · مبالغ به تومان':'دفتر نمونه · مبالغ به تومان')+'</p>'+body+'<p class="rt">'+tip+'</p><div role="alert" id="problem" class="neg"></div><button type="submit" class="primary full mt">ثبت</button></form>');
  const f=$('#setup'),id=crypto.randomUUID();
  if(k==='newAccount'){
   f.elements.amount.inputMode='decimal';
@@ -1064,7 +1085,7 @@ function loanForm(ctx=null){
  show('وام جدید','<form id="setup"><p class="rt">برای وام جاری، از اولین قسط پرداخت‌نشده شروع کنید.</p>'+
  '<label>نام وام<input name="name" required maxlength="48" placeholder="مثلاً وام خرید" autocomplete="off"></label>'+
  number('amount','مبلغ هر قسط به تومان')+number('term','تعداد اقساط باقی‌مانده')+
- '<label>اولین سررسید شمسی<input dir="ltr" name="start" value="'+[date.y,date.m,date.d].join('/')+'" required maxlength="10"></label>'+
+ '<label>اولین سررسید شمسی<input dir="ltr" inputmode="numeric" name="start" value="'+[date.y,date.m,date.d].join('/')+'" required maxlength="10"></label>'+
  '<details><summary>ماندهٔ اصل وام را می‌دانم</summary>'+number('principal','ماندهٔ اصل طبق اعلام بانک به تومان')+select('creditAccount','واریز اصل وام',{'':'قبلاً دریافت شده',...accounts},'')+dateInput('when','تاریخ واریز اصل وام')+'</details>'+
  '<details><summary>مشخصات تکمیلی وام (اختیاری)</summary><label>بانک / وام‌دهنده<input name="lender" maxlength="48"></label><label>شماره قرارداد<input name="contractNo" maxlength="48"></label>'+number('paidBeforeCount','تعداد اقساط پرداخت‌شده قبل از ثبت','0')+'<label>یادداشت<input name="note" maxlength="200"></label></details>'+
  '<details><summary>جدول اقساط متغیر (اختیاری)</summary><button type="button" id="buildVarSched" class="secondary full">ساخت ردیف‌های قابل ویرایش</button><div id="varSchedRows" class="mt"></div></details>'+

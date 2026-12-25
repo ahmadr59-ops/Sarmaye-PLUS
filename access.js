@@ -90,8 +90,15 @@ function attemptAuto(){
  try{enabled=localStorage.getItem(autoKey)==='1'}catch{return}
  if(enabled&&vault.paired())return enterApp(null);
 }
+const failKey='plus.loginFails.1';
+function readFails(){try{const x=JSON.parse(localStorage.getItem(failKey)||'{}');return {count:Number(x.count)||0,until:Number(x.until)||0}}catch{return {count:0,until:0}}}
+function writeFails(v){try{if(v.count<=0)localStorage.removeItem(failKey);else localStorage.setItem(failKey,JSON.stringify(v))}catch{}}
 async function enterApp(pw){
  if(pw===null&&pending)return;
+ if(pw!==null){
+  const f=readFails(),wait=Math.ceil((f.until-Date.now())/1000);
+  if(wait>0){$('#accessIssue').textContent='تلاش‌های ناموفق زیاد بوده است. '+fa(wait)+' ثانیه صبر کنید.';return}
+ }
  const choice=$('#lockDelay').value;
  $('#lockDelay').disabled=true;
  pending?.abort();const ctrl=pending=new AbortController();
@@ -102,6 +109,7 @@ async function enterApp(pw){
    await vault.enter(pw,ctrl.signal);
    if(pending!==ctrl)return;
    pending=null;
+   writeFails({count:0,until:0});
    if(document.hidden)return lockScreen(false);
    const saved=Number(choice)===lockMinutes()||rememberDelay(choice);
    launch();
@@ -112,7 +120,12 @@ async function enterApp(pw){
    $('#lockDelay').disabled=false;
    if(pw===null){
       $('#accessIssue').textContent='ورود تأیید نشد. دوباره کلید دستگاه را امتحان کنید یا با رمز وارد شوید.';
-   }else $('#accessIssue').textContent='رمز نادرست است یا دفتر خوانده نشد.';
+   }else{
+      const prev=readFails(),count=prev.count+1;
+      const secs=count>=8?120:count>=7?60:count>=6?30:count>=5?10:0;
+      writeFails({count,until:secs?Date.now()+secs*1000:0});
+      $('#accessIssue').textContent=secs?'رمز نادرست است. برای امنیت، '+fa(secs)+' ثانیه صبر کنید.':'رمز نادرست است یا دفتر خوانده نشد.';
+   }
    if($('#deviceLogin'))$('#deviceLogin').disabled=false;
  }
 }
