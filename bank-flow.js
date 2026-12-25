@@ -58,14 +58,17 @@ function bankOpen(kind,ctx,pre=''){
   if(kind==='recoverCost'?n>0:incoming?n<0:n>0)choices[id]=places[id]+' · '+money(Math.abs(n));
  }
  show(types[kind],row(accounts[ctx.account],signed(ctx.flow))+row('تاریخ',esc(ctx.when))+
-  select('object','انتخاب مورد',{'':'انتخاب کنید',...choices},pre)+'<div id="bankResult" class="preview"></div><button id="bankSubmit" class="primary full" disabled>ادامه</button>');
- const pick=$('[name=object]'),btn=$('#bankSubmit'),out=$('#bankResult');
+  select('object','انتخاب مورد',{'':'انتخاب کنید',...choices},pre)+
+  '<label>توضیحات (اختیاری)<input type="text" name="bankNote" maxlength="72" autocomplete="off" value="'+esc(ctx.note||'')+'"></label>'+
+  '<div id="bankResult" class="preview"></div><button id="bankSubmit" class="primary full" disabled>ادامه</button>');
+ const pick=$('[name=object]'),noteIn=$('[name=bankNote]'),btn=$('#bankSubmit'),out=$('#bankResult');
  function preview(){
   const id=pick.value;btn.disabled=true;out.innerHTML='';
   if(!id)return;
   if(kind==='payment'){btn.disabled=false;return}
   try{
-   const e={id:crypto.randomUUID(),at:atNow(),kind,account:ctx.account,amount:ctx.amount};
+   const noteVal=(noteIn?.value||'').trim();
+   const e={id:crypto.randomUUID(),at:atNow(),kind,account:ctx.account,amount:ctx.amount,...(noteVal?{note:noteVal}:{})};
    if(kind==='settle')Object.assign(e,{order:id,currency:s.orders[id].currency,paidBefore:s.orders[id].paid});
    else{e.property=id;if(kind==='payPartner')e.direction=incoming?'in':'out'}
    const events=bankBatch(e,ctx);
@@ -76,6 +79,8 @@ function bankOpen(kind,ctx,pre=''){
  }
  pick.onchange=preview;preview();
  btn.onclick=async()=>{
+  const noteVal=(noteIn?.value||'').trim();
+  if(noteVal)ctx.note=noteVal;
   if(kind==='payment')return payForm(pick.value,ctx);
   const events=preview();if(!events)return;
   try{btn.disabled=true;await save(events);bankDone(ctx);render();detail(events.at(-1).id)}

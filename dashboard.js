@@ -45,7 +45,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 21.4</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 21.5</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -108,7 +108,7 @@ function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
  const reports=[['report','chart','کارنامه مالی'],['liquidity','rate','برنامهٔ نقدینگی'],['ai','spark','Sarmaye AI · تحلیل هوشمند'],['csvExport:unified','import','خروجی اکسل (CSV)'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
  if(trial||saved)reports.push([trial?'migrationReport':'plusReport','import','گزارش انتقال']);
- const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود صورت‌حساب JSON'],['editAppName','info','نام نمایشی برنامه'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۱٫۴']];
+ const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود گروهی صورت‌حساب (JSON)'],['editAppName','info','نام نمایشی برنامه'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۱٫۵']];
  const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  const storage=[['backups','backup','پشتیبان و بازیابی'],['cloudBackup','restore','پشتیبان ابری (GitHub / Firebase)'],['security','lock','قفل و ورود سریع']];
@@ -120,13 +120,13 @@ function morePage(){
  return '<div class="menuGroups">'+(!trial&&!saved?savedLinks():'')+themeCard+
  (!trial?menuGroup('اطلاعات و امنیت',storage):'')+menuGroup('گزارش و سوابق',reports)+
  menuGroup(trial?'دفتر موقت':saved?'دفتر منتقل‌شده':bookLabel(),books)+(!trial?menuGroup('برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':blank?'سرمایه پلاس ۲۱٫۴ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۱٫۴ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':blank?'سرمایه پلاس ۲۱٫۵ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۱٫۵ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
 }
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۱٫۴',[
- ['faceid','ورود دولایه با Face ID روی آیفون','فعال‌سازی تک‌اسکن، بدون سوختن ژست لمسی iOS، پشتیبانی از کلید سخت‌افزاری (PRF) و کلید امن غیرقابل‌استخراج روی همهٔ نسخه‌های آیفون و اندروید، با صفحهٔ ورود خلوت.'],
- ['history','قبلاً ثبت کرده‌ام','اتصال پیامک به ثبت قبلی، مانده را تغییر نمی‌دهد. برای تاریخ متفاوت هر دو تاریخ را بررسی کنید.'],
- ['transfer','یک انتقال با دو پیامک','حساب‌ها و مبلغ را بررسی کنید. با تأیید شما هر دو پیامک به یک انتقال وصل می‌شوند.'],
- ['lock','ورود سریع','لغو تأیید دستگاه، ورود خودکار دفعهٔ بعد را خاموش نمی‌کند. زمان قفل را در «بیشتر ← قفل و ورود سریع» انتخاب کنید.']
+ show('تازه‌های نسخهٔ ۲۱٫۵',[
+ ['sms','صندوق پیامک هوشمند و مرتب','مرتب‌سازی از قدیم به جدید، تشخیص هوشمند ماندهٔ حساب با توجه به پیامک‌های قبلی صف، سوییچ سادهٔ ریال/تومان و انتقال تنظیمات فنی به یک صفحهٔ مرتب.'],
+ ['calendar','تقویم شمسی لمسی','انتخاب تاریخ با یک لمس روی تقویم ماهانه، چیپ‌های فوری امروز و دیروز، و گذاشتن خودکار اسلش هنگام تایپ عددی.'],
+ ['budget','دسته‌بندی استاندارد و توضیحات همیشگی','۱۴ دستهٔ استاندارد هزینه و ۷ دستهٔ درآمد با تشخیص خودکار فروشگاه‌ها و قبوض ایرانی، نمایش دسته در فهرست تراکنش‌ها و کادر توضیحات باز در همهٔ فرم‌ها.'],
+ ['faceid','ورود سریع با Face ID','فعال‌سازی تک‌اسکن و معماری دولایهٔ سازگار با نسخه‌های مختلف آیفون و اندروید.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

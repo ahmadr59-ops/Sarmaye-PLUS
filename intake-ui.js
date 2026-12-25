@@ -32,12 +32,12 @@ function auditSample(mode){
 }
 function intakePage(){
  if(hidden)return show('بررسی فایل‌های قبلی','<p>برای مقایسهٔ مبالغ، ابتدا نمایش ارقام را روشن کنید.</p>'+link('close','بستن','secondary full mt'));
- show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۲۱٫۴ · پشتیبان یک یا چند برنامه را انتخاب کنید. اگر رسیدها به بانک وصل‌اند، فایل سرمایه را هم اضافه کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
+ show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۲۱٫۵ · پشتیبان یک یا چند برنامه را انتخاب کنید. اگر رسیدها به بانک وصل‌اند، فایل سرمایه را هم اضافه کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
  '<input hidden type="file" id="auditPick" accept=".json,application/json" multiple>'+
  actionBtn('auditChoose','انتخاب فایل‌های پشتیبان','primary')+
  '<div id="auditFiles"></div><p class="neg" id="auditIssue" role="alert"></p>'+
  '<div id="auditResult" aria-live="polite"></div>'+
- '<div id="auditExamples"><h3 class="mt">امتحان با دادهٔ ساختگی</h3>'+actionBtn('auditPartner','تسویهٔ شریک با بانک')+actionBtn('auditIncoming','دریافت از شریک با دو واریز')+actionBtn('auditGap','اختلاف ۷۹۷ و ۷۹۸ تراکنش')+actionBtn('auditThree','تطبیق هر سه بخش')+actionBtn('auditAdvanced','ملک شراکتی، دو محل ارز و اقساط متغیر')+'</div>'+
+ '<div id="auditExamples"><h3 class="mt">نمونه‌های آماده برای آشنایی با انتقال</h3>'+actionBtn('auditPartner','نمونه: تسویهٔ شریک با بانک')+actionBtn('auditIncoming','نمونه: دریافت از شریک')+actionBtn('auditGap','نمونه: مقایسهٔ دو نسخه پشتیبان')+actionBtn('auditThree','نمونه: تطبیق هر سه برنامه')+actionBtn('auditAdvanced','نمونه: پروندهٔ جامع املاک، ارز و وام')+'</div>'+
  '<p class="rt mt">فقط خواندن روی همین دستگاه. این ابزار فایل و رمز را ارسال یا ذخیره نمی‌کند. با بستن پنجره گزارش پاک می‌شود.</p>'+
  '<details><summary>کدام فایل‌ها را می‌توانم بررسی کنم؟</summary><p class="rt">حداکثر دو فایل سرمایه، یک فایل صرافی و یک فایل املاک با پسوند JSON، هر کدام تا ۸ مگابایت. فایل‌های رمزدار با رمز همان پشتیبان باز می‌شوند. نیازی به توکن GitHub نیست. «اول» و «دوم» ترتیب انتخاب‌اند و تازگی فایل را نشان نمی‌دهند.</p></details></div>');
  const panel=$('#intake'),pick=$('#auditPick'),choose=$('#auditChoose'),list=$('#auditFiles'),err=$('#auditIssue'),result=$('#auditResult'),examples=$('#auditExamples');

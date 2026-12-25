@@ -43,7 +43,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫۰|۲۱٫۱|۲۱٫۲|۲۱٫۳|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴]|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -72,7 +72,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۲۱٫۴/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۲۱٫۵/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 21.4 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 21.5 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -150,7 +150,7 @@ const server=http.createServer((req,res)=>{
    await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
    assert.match(await p.textContent('.big'),/••••••/);
    await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
-   await p.context().close();console.log('PASS 21.4 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await p.context().close();console.log('PASS 21.5 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    p=await fresh(390);await action('security');await secure();
@@ -211,7 +211,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>lockScreen(true));await p.waitForSelector('#deviceLogin:enabled');
    assert.equal(await p.evaluate(()=>window.calls),2);
    await p.context().close();
-   console.log('PASS 21.4 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
+   console.log('PASS 21.5 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -515,7 +515,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۴/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۵/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -554,7 +554,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 21.4 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 21.5 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -730,6 +730,52 @@ const server=http.createServer((req,res)=>{
   await sub('form:fxCount');await fill({units:'۹٫۵'});await submit();await p.waitForSelector('dialog [data-do^="detail:"]');
   assert.deepEqual(await p.evaluate(()=>[all.state.qty.USD,all.rows.at(-1).amount,all.rows.at(-1).expected,all.rows.at(-1).diff.net]),[1000,950,1000,0]);
   assert.deepEqual(errors,[]);console.log('PASS native partner collections without bank account and FX physical count');
+  {
+   p=await fresh(320);await action('security');await secure();
+   await action('form:newAccount');await fill({name:'رفاه تست',amount:'500000'});await submit();await sub('close');
+   const now=await p.evaluate(()=>Object.values(Book.localDay()).join('/'));
+   const hdr='###SMS\n'+new Date().toISOString()+'\nREFAH\n';
+   const sms1=hdr+'بانک رفاه\nبرداشت 100,000-\nفروشگاه سوپرمارکت بهار\nمانده 4,900,000\n'+now+' 10:00';
+   const sms2=hdr+'بانک رفاه\nبرداشت 200,000-\nمانده 4,700,000\n'+now+' 10:05';
+   await action('page:finance');await action('sms');
+   await p.fill('#pasteText',sms2+'\n'+sms1);await p.click('#messageForm button.primary');
+   const inbox=p.locator('#smsList button');await inbox.nth(1).waitFor();
+   // Default order must be oldest -> newest.
+   assert.match(await inbox.first().innerText(),/10:00/);
+   assert.match(await inbox.nth(1).innerText(),/10:05/);
+   // Opening the newer SMS must explain that an older SMS for the same account is pending.
+   await inbox.nth(1).click();
+   assert.match(await p.innerText('#smsEffect'),/قدیمی‌تر/);
+   assert.doesNotMatch(await p.innerText('#smsEffect'),/دارای اختلاف/);
+   await sub('sms');
+   // Opening the oldest SMS must show inline unit toggle, pre-selected expense, auto-category, and universal note.
+   await inbox.first().click();
+   assert.equal(await p.locator('select[name=unit]').count(),0);
+   assert.ok(await p.isVisible('.smsUnitBar'));
+   assert.equal(await p.inputValue('[name=purpose]'),'expense');
+   assert.equal(await p.inputValue('[name=category]'),'سوپرمارکت و میوه');
+   assert.ok(await p.isVisible('#smsNoteBox [name=smsNote]'));
+   await p.fill('[name=smsNote]','میوه تازه');
+   // Check Jalali calendar picker & zero overflow at 320px.
+   assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
+   await p.click('.jCalBtn[data-jcal="when"]');
+   await p.waitForSelector('.jCalSheet');
+   assert.equal(await p.evaluate(()=>document.querySelector('.jCalSheet').scrollWidth<=document.querySelector('.jCalSheet').clientWidth),true);
+   await p.click('.jCalGrid button.isToday, .jCalGrid button.isSelected');
+   await p.waitForSelector('.jCalOverlay',{state:'detached'});
+   // Verify balance match and primary "ثبت و پیامک بعدی" flow.
+   assert.match(await p.innerText('#smsEffect'),/هم‌خوان با بانک/);
+   await p.click('#smsNext');
+   await p.waitForFunction(()=>document.querySelector('#smsEffect')?.innerText.includes('هم‌خوان با بانک'));
+   await p.fill('[name=smsNote]','قبض موبایل');
+   await p.click('#smsSave');
+   await p.waitForSelector('dialog [data-do^="reverse:"]');
+   await sub('close');
+   await p.locator('#view [data-do^="detail:"]').filter({hasText:'میوه تازه'}).first().click();
+   assert.match(await p.locator('dialog[open]').innerText(),/سوپرمارکت و میوه/);
+   assert.deepEqual(errors,[]);
+   console.log('PASS 21.5 chronological SMS reconciliation, inline unit toggle, auto-category, Jalali picker and universal notes');
+  }
  }catch(e){if(p)console.error((await p.locator('body').innerText()).slice(-450));throw e}
  finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

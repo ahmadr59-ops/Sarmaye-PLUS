@@ -3,10 +3,131 @@ function usePersonal(){
  const pref=localStorage.getItem(preference);
  return pref?pref==='blank':vault.current('studio.sandbox.1')===null||vault.current('studio.practice.2')!==null;
 }
+const JALALI_MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const JALALI_WEEK=['ش','ی','د','س','چ','پ','ج'];
 function dateInput(name,title,at=Date.now()){
  const {y,m,d}=Book.localDay(at);
- return '<label>'+title+'<input autocomplete="off" dir="ltr" name="'+name+'" value="'+[y,m,d].join('/')+'" maxlength="10"></label>';
+ return '<div class="jDateField"><label>'+title+'<span class="jDateInputWrap"><input autocomplete="off" dir="ltr" inputmode="numeric" name="'+name+'" value="'+[y,m,d].join('/')+'" maxlength="10" placeholder="1405/1/1"><button type="button" class="jCalBtn" data-jcal="'+name+'" aria-label="انتخاب تاریخ از تقویم شمسی">'+I('calendar',18)+'</button></span></label>'+
+  '<div class="jDateQuick"><button type="button" data-jday="0">امروز</button><button type="button" data-jday="-1">دیروز</button><button type="button" data-jstep="-1">−۱ روز</button><button type="button" data-jstep="1">+۱ روز</button></div></div>';
 }
+function jDateWrap(name,title,value='',placeholder='1405/1/1',required=false){
+ return '<label>'+title+'<span class="jDateInputWrap"><input autocomplete="off" dir="ltr" inputmode="numeric" name="'+name+'" '+(required?'required ':'')+'value="'+esc(value)+'" maxlength="10" placeholder="'+placeholder+'"><button type="button" class="jCalBtn" data-jcal="'+name+'" aria-label="انتخاب تاریخ از تقویم شمسی">'+I('calendar',18)+'</button></span></label>';
+}
+function autoSlashDate(raw){
+ const s=digits(String(raw||'')).replace(/[-.]/g,'/').replace(/[^\d/]/g,'');
+ if((s.match(/\//g)||[]).length>=2)return s.slice(0,10);
+ if(/^\d{5,8}$/.test(s)){
+  if(s.length<=6)return s.slice(0,4)+'/'+s.slice(4);
+  return s.slice(0,4)+'/'+s.slice(4,6)+'/'+s.slice(6);
+ }
+ if(/^\d{4}\/\d{2,4}$/.test(s)){
+  const tail=s.slice(5);
+  if(tail.length>=3){
+   return s.slice(0,4)+'/'+(/^(?:0[1-9]|1[0-2])/.test(tail)?tail.slice(0,2)+'/'+tail.slice(2,4):tail[0]+'/'+tail.slice(1,3));
+  }
+  if(tail.length===2&&Number(tail)>12)return s.slice(0,4)+'/'+tail[0]+'/'+tail[1];
+ }
+ return s.slice(0,10);
+}
+function openJalaliCalendar(input){
+ if(!input||input.readOnly||input.disabled)return;
+ $('.jCalOverlay')?.remove();
+ const todayObj=Book.localDay(),todayOrd=todayObj.y*10000+todayObj.m*100+todayObj.d;
+ const allowFuture=['due','start','toDate'].includes(input.name);
+ let sel=null;
+ try{sel=Book.localDay(parseDay(input.value))}catch{}
+ let viewY=sel?.y||todayObj.y,viewM=sel?.m||todayObj.m;
+ const overlay=document.createElement('div');
+ overlay.className='jCalOverlay';
+ overlay.setAttribute('role','dialog');
+ overlay.setAttribute('aria-label','تقویم شمسی');
+ const close=()=>overlay.remove();
+ overlay.onclick=ev=>{if(ev.target===overlay)close()};
+ const paint=()=>{
+  const firstTs=Trial.dateOf({y:viewY,m:viewM-1,d:1});
+  const firstCol=(new Date(firstTs+12600000).getUTCDay()+1)%7;
+  const total=Book.days(viewY,viewM);
+  const cells=[];
+  for(let i=0;i<firstCol;i++)cells.push('<span></span>');
+  for(let d=1;d<=total;d++){
+   const ord=viewY*10000+viewM*100+d;
+   const disabled=!allowFuture&&ord>todayOrd;
+   const isToday=ord===todayOrd;
+   const isSel=!!sel&&sel.y===viewY&&sel.m===viewM&&sel.d===d;
+   cells.push('<button type="button" data-jpick="'+d+'" class="'+(isSel?'isSelected':isToday?'isToday':'')+'" '+(disabled?'disabled':'')+'>'+fa(d)+'</button>');
+  }
+  const canNextMonth=allowFuture||(viewY<todayObj.y||(viewY===todayObj.y&&viewM<todayObj.m));
+  overlay.innerHTML='<div class="jCalSheet">'+
+   '<div class="jCalHead"><div class="jCalNav"><button type="button" data-jnav="-12" aria-label="سال قبل">«</button><button type="button" data-jnav="-1" aria-label="ماه قبل">‹</button></div>'+
+   '<b>'+JALALI_MONTHS[viewM-1]+' '+fa(viewY).replace(/٬/g,'')+'</b>'+
+   '<div class="jCalNav"><button type="button" data-jnav="1" aria-label="ماه بعد" '+(canNextMonth?'':'disabled')+'>›</button><button type="button" data-jnav="12" aria-label="سال بعد" '+(allowFuture||viewY<todayObj.y?'':'disabled')+'>»</button></div></div>'+
+   '<div class="jCalWeek">'+JALALI_WEEK.map(w=>'<span>'+w+'</span>').join('')+'</div>'+
+   '<div class="jCalGrid">'+cells.join('')+'</div>'+
+   '<div class="between mt"><button type="button" class="secondary" data-jtoday>امروز</button><button type="button" class="plain" data-jclose>بستن</button></div></div>';
+  overlay.querySelectorAll('[data-jnav]').forEach(b=>b.onclick=()=>{
+   const idx=viewY*12+(viewM-1)+Number(b.dataset.jnav);
+   const ny=Math.floor(idx/12),nm=(idx%12+12)%12+1;
+   if(ny<1300||ny>=1500)return;
+   if(!allowFuture&&(ny>todayObj.y||(ny===todayObj.y&&nm>todayObj.m))){viewY=todayObj.y;viewM=todayObj.m}
+   else{viewY=ny;viewM=nm}
+   paint();
+  });
+  overlay.querySelectorAll('[data-jpick]').forEach(b=>b.onclick=()=>{
+   input.value=[viewY,viewM,Number(b.dataset.jpick)].join('/');
+   close();
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  overlay.querySelector('[data-jtoday]').onclick=()=>{
+   input.value=[todayObj.y,todayObj.m,todayObj.d].join('/');
+   close();
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  overlay.querySelector('[data-jclose]').onclick=close;
+ };
+ paint();
+ (modal?.open?modal:document.body).append(overlay);
+}
+document.addEventListener('click',ev=>{
+ const calBtn=ev.target.closest('[data-jcal]');
+ if(calBtn){
+  ev.preventDefault();
+  const wrap=calBtn.closest('.jDateInputWrap')||calBtn.closest('form')||document;
+  const input=wrap.querySelector('input[name="'+calBtn.dataset.jcal+'"]')||document.querySelector('dialog[open] input[name="'+calBtn.dataset.jcal+'"]');
+  openJalaliCalendar(input);
+  return;
+ }
+ const dayBtn=ev.target.closest('[data-jday],[data-jstep]');
+ if(!dayBtn)return;
+ const field=dayBtn.closest('.jDateField');
+ const input=field?.querySelector('input');
+ if(!input||input.readOnly||input.disabled)return;
+ let ts=Date.now();
+ if(dayBtn.dataset.jday!=null){
+  ts=Date.now()+Number(dayBtn.dataset.jday)*86400000;
+ }else{
+  try{ts=parseDay(input.value)}catch{}
+  ts+=Number(dayBtn.dataset.jstep)*86400000;
+  if(!['due','start','toDate'].includes(input.name)&&Book.dayNumber(ts)>Book.dayNumber(Date.now()))ts=Date.now();
+ }
+ const {y,m,d}=Book.localDay(ts);
+ input.value=[y,m,d].join('/');
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ input.dispatchEvent(new Event('change',{bubbles:true}));
+});
+document.addEventListener('input',ev=>{
+ const el=ev.target;
+ if(!el||el.tagName!=='INPUT'||el.readOnly||el.disabled)return;
+ if(ev.inputType&&ev.inputType.startsWith('delete'))return;
+ const isDate=!!el.closest('.jDateField')||['when','due','start','purchaseDate','fromDate','toDate'].includes(el.name)||/^(vd_|sd_|d_)/.test(el.name||'');
+ if(!isDate)return;
+ const formatted=autoSlashDate(el.value);
+ if(formatted!==el.value){
+  el.value=formatted;
+  try{el.setSelectionRange(formatted.length,formatted.length)}catch{}
+ }
+},true);
 function parseDay(value){
  let t=digits(String(value||'')).replace(/[-.]/g,'/').replace(/\s+/g,'');
  if(/^(\d{4})(\d{2})(\d{2})$/.test(t))t=t.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3');
@@ -57,7 +178,7 @@ function list(first,scope=null){
   select('pickAccount','حساب',{'':'همه',...accounts})+'</div>'+
   '<div class="fieldPair">'+select('pickCategory','دسته‌بندی',{'':'همه',...catOptions})+
   select('pickSort','مرتب‌سازی',{newest:'جدیدترین',oldest:'قدیمی‌ترین',high:'بیشترین مبلغ',low:'کمترین مبلغ'},'newest')+'</div>'+
-  (scope?'':'<div class="fieldPair"><label>از تاریخ<input name="fromDate" dir="ltr" placeholder="1405/1/1" maxlength="10"></label><label>تا تاریخ<input name="toDate" dir="ltr" placeholder="1405/12/29" maxlength="10"></label></div>')+
+  (scope?'':'<div class="fieldPair">'+jDateWrap('fromDate','از تاریخ','','1405/1/1')+jDateWrap('toDate','تا تاریخ','','1405/12/29')+'</div>')+
   '</details><div class="between"><small id="resultCount" role="status"></small><button type="button" class="plain" id="clearFilters" hidden>حذف فیلترها</button></div><div id="results"></div></div>');
  const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]'),kind=modal.querySelector('[name=pickKind]'),pickCat=modal.querySelector('[name=pickCategory]'),pickSort=modal.querySelector('[name=pickSort]');
  const from=modal.querySelector('[name=fromDate]'),to=modal.querySelector('[name=toDate]'),clear=$('#clearFilters'),count=$('#resultCount');

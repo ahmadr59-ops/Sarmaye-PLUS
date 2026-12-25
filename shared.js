@@ -264,17 +264,17 @@ function openCloudBackup(){
  const ghMeta = readJson(ghKey), fbMeta = readJson(fbKey);
  show('پشتیبان ابری رمزدار (GitHub / Firebase)',
   '<p class="rt">تمام پشتیبان‌های ابری فقط با رمزگذاری AES-GCM روی دستگاه ساخته می‌شوند. توکن‌ها و رمزها روی دستگاه ذخیره نمی‌شوند.</p>' +
-  '<details open class="mt"><summary>GitHub Private Repo (بدون VPN)</summary>' +
+  '<details open class="mt"><summary>پشتیبان ابری خصوصی در GitHub (بدون نیاز به فیلترشکن)</summary>' +
    '<label>نام مخزن خصوصی<input id="cgRepo" dir="ltr" placeholder="owner/repo" value="' + esc(ghMeta.repo || '') + '"></label>' +
-   '<label>نام فایل<input id="cgPath" dir="ltr" value="' + esc(ghMeta.path || 'sarmaye-plus-backup.json') + '"></label>' +
-   '<label>Fine-Grained PAT (فقط در حافظه)<input id="cgToken" type="password" dir="ltr" autocomplete="off"></label>' +
+   '<label>نام فایل پشتیبان<input id="cgPath" dir="ltr" value="' + esc(ghMeta.path || 'sarmaye-plus-backup.json') + '"></label>' +
+   '<label>توکن دسترسی شخصی GitHub (فقط در حافظه)<input id="cgToken" type="password" dir="ltr" autocomplete="off"></label>' +
    '<label>رمز پشتیبان / برنامه (حداقل ۱۰ نویسه)<input id="cgPass" type="password" dir="ltr" autocomplete="off"></label>' +
    '<label class="checkLine"><input id="cgPause" type="checkbox" ' + (ghMeta.paused ? 'checked' : '') + '>توقف پشتیبان‌گیری خودکار</label>' +
    '<div class="actions"><button type="button" id="cgUpload" class="primary">آپلود رمزدار</button><button type="button" id="cgHistory" class="secondary">تاریخچه و بازیابی</button></div>' +
    '<small class="rt">' + (ghMeta.lastAt ? 'آخرین آپلود: ' + fd(ghMeta.lastAt, {dateStyle: 'short', timeStyle: 'short'}) : 'هنوز آپلودی ثبت نشده است.') + '</small>' +
    '<div id="cgOut" class="mt"></div>' +
   '</details>' +
-  '<details class="mt"><summary>Firebase Firestore (REST)</summary>' +
+  '<details class="mt"><summary>پشتیبان ابری جایگزین (Firebase)</summary>' +
    '<label>Project ID<input id="cfProj" dir="ltr" value="' + esc(fbMeta.projectId || '') + '"></label>' +
    '<label>Web API Key<input id="cfKey" dir="ltr" value="' + esc(fbMeta.apiKey || '') + '"></label>' +
    '<label>Email<input id="cfEmail" dir="ltr" type="email" value="' + esc(fbMeta.email || '') + '"></label>' +

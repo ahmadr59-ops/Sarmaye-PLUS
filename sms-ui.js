@@ -41,17 +41,53 @@ const SmsBox=(()=>{
   drawList(s);
   for(const el of modal.querySelectorAll('[data-inbox]'))el.disabled=s.busy;
   if($('#smsPull'))$('#smsPull').hidden=!s.data.config;
-  if($('#smsSetup'))$('#smsSetup').textContent=s.data.config?'مدیریت دریافت خودکار':'راه‌اندازی دریافت خودکار';
+  if($('#smsSetup'))$('#smsSetup').textContent=s.data.config?'تنظیمات پیامک · همگام‌سازی فعال':'تنظیمات هوشمند و اتصال خودکار';
+ }
+ function clockMins(c){
+  if(!c)return -1;
+  const m=String(c).match(/^(\d{1,2}):(\d{2})$/);
+  return m?Number(m[1])*60+Number(m[2]):-1;
+ }
+ function compareChrono(a,b,qIdx){
+  const oa=order(a)||99999999,ob=order(b)||99999999;
+  if(oa!==ob)return oa-ob;
+  const ca=clockMins(a.clock),cb=clockMins(b.clock);
+  if(ca!==cb)return ca-cb;
+  if(qIdx)return (qIdx.get(a.receipt)||0)-(qIdx.get(b.receipt)||0);
+  return 0;
  }
  function normalized(v){return digits(String(v)).replace(/[,،٬\s*]/g,'').replaceAll('ي','ی').replaceAll('ك','ک').toLowerCase()}
  function visible(s){
   const q=normalized(s.search||'');
+  const qIdx=new Map(s.data.queue.map((x,i)=>[x.receipt,i]));
+  const asc=(s.sort||'asc')==='asc';
   return remaining(s).filter(x=>{
    if(s.direction&&x.parsed.direction!==s.direction)return false;
    if(!q)return true;
    const a=Messages.accountFor(x,accounts,s.data.rules,all.state.accountMeta);
    return [x.label,x.hint,all.state.accounts[a],x.parsed.value,Messages.tomans(x.parsed)].some(v=>v!=null&&normalized(v).includes(q));
-  }).sort((a,b)=>order(b)-order(a)||(b.clock||'').localeCompare(a.clock||''));
+  }).sort((a,b)=>{
+   const d=asc?compareChrono(a,b,qIdx):((order(b)-order(a))||(clockMins(b.clock)-clockMins(a.clock))||((qIdx.get(b.receipt)||0)-(qIdx.get(a.receipt)||0)));
+   return d;
+  });
+ }
+ function olderPendingFor(item,account){
+  const s=active;
+  if(!s||!live(s)||!item||!account)return {count:0,flowSum:0};
+  const qIdx=new Map(s.data.queue.map((x,i)=>[x.receipt,i]));
+  let count=0,flowSum=0;
+  for(const q of remaining(s)){
+   if(q.receipt===item.receipt)continue;
+   if(compareChrono(q,item,qIdx)>=0)continue;
+   const acc=Messages.accountFor(q,accounts,s.data.rules,all.state.accountMeta);
+   if(acc!==account)continue;
+   const amt=Messages.tomans(q.parsed);
+   const n=amt!=null?amt:(()=>{try{return Messages.convert(q.parsed,'ریال')}catch{return null}})();
+   if(n==null)continue;
+   count++;
+   flowSum=Book.cashAdd(flowSum,q.parsed.direction*n);
+  }
+  return {count,flowSum};
  }
  function healItem(x,data){
   const body=data?.texts?.[x.receipt];
@@ -308,29 +344,39 @@ const SmsBox=(()=>{
   const s=active;
   if(s.dirty)settled();
   if(!remaining(s).length){s.direction=0;s.search=''}
-  show('پیامک بانکی','<div id="smsUndo"></div><small>'+(s.store?'تا تأیید شما مانده تغییر نمی‌کند.':'فقط برای تمرین با دادهٔ ساختگی.')+'</small>'+
-   '<h3 id="smsCount" class="mt"></h3><div role="status" id="smsState" class="rt"></div><div id="smsFilters"><div class="smsTabs">'+
+  const asc=(s.sort||'asc')==='asc';
+  show('پیامک بانکی','<div id="smsUndo"></div><small>'+(s.store?'پیامک‌ها به ترتیب زمان (از قدیم به جدید) برای تطبیق دقیق مانده نمایش داده می‌شوند.':'فقط برای تمرین با دادهٔ ساختگی.')+'</small>'+
+   '<div class="between mt"><h3 id="smsCount" style="margin:0"></h3><button type="button" id="smsSortBtn" class="plain">'+(asc?'قدیمی‌ترین ↑':'جدیدترین ↓')+'</button></div>'+
+   '<div role="status" id="smsState" class="rt"></div><div id="smsFilters"><div class="smsTabs">'+
     ['همه','برداشت','واریز'].map((t,i)=>'<button type="button" data-dir="'+[0,-1,1][i]+'">'+t+'</button>').join('')+
    '</div><input id="smsFind" type="search" autocomplete="off" placeholder="مبلغ، بانک یا حساب" aria-label="جست‌وجوی پیامک با مبلغ، بانک یا حساب"></div><div id="smsList" class="smsQueue"></div>'+
-   (s.store?'<button id="smsPull" data-inbox class="primary full mt">دریافت دوباره</button>':'')+
-   '<details '+(remaining(s).length?'':'open')+'><summary>ورود دستی یا فایل میان‌بر</summary><form id="messageForm"><textarea id="pasteText" class="mt" aria-label="متن پیامک" maxlength="131072" autocomplete="off" spellcheck="false" placeholder="یک یا چند پیامک را اینجا بچسبانید"></textarea>'+
-   '<div class="between"><button type="button" id="tryMessage" class="plain">نمونه</button><button data-inbox class="primary">بررسی متن</button></div></form>'+
-   '<button type="button" id="chooseSms" data-inbox class="secondary full mt">دریافت از فایل متنی</button><input hidden type="file" accept=".txt,text/plain" multiple id="smsFiles"></details>'+
-   (s.store?'<button id="smsSetup" class="secondary full mt" data-inbox></button>':'')+
-   link('smsRules','قواعد دسته‌بندی پیامک','secondary full mt')+
-   '<details class="mt"><summary>میان‌بر محلی آیفون</summary><p class="rt">در Shortcuts از Automation، گزینهٔ Message را با فرستندهٔ بانک و Run Immediately بسازید. پیام‌های رمز را ابتدا کنار بگذارید. در Text چهار خط زیر را با متغیرهای تاریخ، فرستنده و محتوا بسازید.</p>'+
-   '<p dir="ltr">###SMS<br>Current Date (ISO 8601)<br>Shortcut Input → Sender<br>Shortcut Input → Content</p>'+
-   '<p class="rt">با Append to Text File و خط جدید در sarmaye-sms.txt روی آیفون ذخیره کنید. سپس فایل را از همین‌جا انتخاب کنید. فایل خام را خصوصی نگه دارید. از ارسال رمز و متن به مخزن عمومی بپرهیزید.</p></details>');
+   (s.store?'<button id="smsPull" data-inbox class="primary full mt">دریافت پیامک‌های جدید</button>':'')+
+   '<details '+(remaining(s).length?'':'open')+' class="mt"><summary>+ افزودن پیامک جدید (چسباندن متن یا فایل)</summary><form id="messageForm">'+
+   '<div class="between mt"><small class="rt">یک یا چند پیامک را وارد کنید</small><button type="button" id="pasteClipBtn" class="plain">چسباندن از حافظه</button></div>'+
+   '<textarea id="pasteText" aria-label="متن پیامک" maxlength="131072" autocomplete="off" spellcheck="false" placeholder="متن پیامک بانکی را اینجا بچسبانید"></textarea>'+
+   '<div class="between"><button type="button" id="tryMessage" class="plain">نمونهٔ آزمایشی</button><button data-inbox class="primary">بررسی و افزودن</button></div></form>'+
+   '<button type="button" id="chooseSms" data-inbox class="secondary full mt">انتخاب فایل پیامک (.txt)</button><input hidden type="file" accept=".txt,text/plain" multiple id="smsFiles"></details>'+
+   (s.store?'<button id="smsSetup" class="secondary full mt" data-inbox></button>':link('smsRules','تنظیمات تشخیص هوشمند دسته','secondary full mt')));
   const tabs=modal.querySelectorAll('[data-dir]');
   const filter=()=>{
    for(const t of tabs)t.setAttribute('aria-pressed',String(+t.dataset.dir===(s.direction||0)));
+   $('#smsSortBtn').textContent=(s.sort||'asc')==='asc'?'قدیمی‌ترین ↑':'جدیدترین ↓';
    drawList(s);$('#smsList').scrollTop=0;
   };
+  $('#smsSortBtn').onclick=()=>{s.sort=(s.sort||'asc')==='asc'?'desc':'asc';filter()};
   $('#smsFind').value=s.search||'';
   $('#smsFind').oninput=e=>{s.search=e.target.value;filter()};
   for(const t of tabs)t.onclick=()=>{s.direction=+t.dataset.dir;filter()};
   filter();notify(s);undoBar(s);
   const input=$('#pasteText'),files=$('#smsFiles');
+  $('#pasteClipBtn').onclick=async()=>{
+   try{
+    const txt=await navigator.clipboard.readText();
+    if(!txt?.trim())return toast('متنی در حافظهٔ موقت نیست.');
+    input.value=(input.value?input.value+'\n':'')+txt.trim();
+    input.focus({preventScroll:true});
+   }catch{toast('متن را مستقیم در کادر زیر بچسبانید.');input.focus({preventScroll:true})}
+  };
   $('#tryMessage').onclick=()=>{input.value='برداشت ۲۵۰٬۰۰۰ تومان\nمانده ۹۰۰٬۰۰۰ تومان'};
   $('#messageForm').onsubmit=ev=>{
    ev.preventDefault();if(!input.value.trim()||s.busy)return;
@@ -355,20 +401,34 @@ const SmsBox=(()=>{
  }
  function setup(s){
   const connected=!!s.data.config;
-  show('دریافت خودکار',(connected?'<div class="preview">'+row('مخزن متصل','<bdi>'+esc(s.data.config.repo)+'</bdi>')+
-   '<p class="rt">'+esc(s.error||s.data.last||'برای بررسی، دریافت دوباره را بزنید.')+'</p></div>':
-   '<p class="rt">برای میان‌بر آیفون که در پوشهٔ sms مخزن خصوصی فایل می‌سازد. هنگام بازگشت به دفتر و اتصال مجدد، پیامک‌ها خوانده می‌شوند.</p>')+
-   '<p class="rt mt">پیامک ارسالی در تاریخچهٔ Git می‌ماند. رمزها را در میان‌بر فیلتر کنید و دریافت سرمایهٔ قدیمی را خاموش کنید.</p>'+
+  const shortcutTpl='###SMS\nCurrent Date (ISO 8601)\nShortcut Input → Sender\nShortcut Input → Content';
+  show('تنظیمات هوشمند پیامک',
+   '<section class="preview"><h3>۱. تشخیص خودکار دسته‌بندی</h3><p class="rt">فروشگاه‌ها و قبوض رایج ایرانی به‌طور پیش‌فرض شناخته می‌شوند. می‌توانید قوانین اختصاصی خودتان را هم اضافه یا ویرایش کنید.</p>'+
+   link('smsRules','مدیریت قوانین دسته‌بندی پیامک','secondary full mt')+'</section>'+
+   '<details class="mt"><summary>۲. راهنمای دریافت خودکار از آیفون (اپ Shortcuts)</summary><p class="rt">اپل اجازهٔ خواندن مستقیم پیامک را به وب‌اپ نمی‌دهد؛ با یک Automation ساده در اپ Shortcuts آیفون می‌توانید پیامک‌های بانکی را ذخیره کنید:</p>'+
+   '<ol class="rt"><li>در <b>Shortcuts</b> بخش <b>Automation</b>، گزینهٔ <b>Message</b> را با نام فرستندهٔ بانک و حالت <b>Run Immediately</b> بسازید.</li><li>پیام‌های رمز را در شرط ابتدایی کنار بگذارید.</li><li>در مرحلهٔ <b>Text</b>، الگوی زیر را با متغیرهای تاریخ، فرستنده و متن بسازید و با <b>Append to Text File</b> در <code>sarmaye-sms.txt</code> ذخیره کنید.</li></ol>'+
+   '<pre dir="ltr" class="shortcutCode">'+esc(shortcutTpl)+'</pre>'+
+   '<button type="button" id="copyShortcutTpl" class="secondary full mt">کپی الگوی Shortcuts</button>'+
+   '<p class="rt mt">فایل خام را خصوصی نگه دارید و از بخش «افزودن پیامک جدید» انتخاب کنید.</p></details>'+
+   '<div class="mt"><h3>۳. همگام‌سازی ابری پیامک (پیشرفته · GitHub)</h3>'+
+   (connected?'<div class="preview">'+row('مخزن متصل','<bdi>'+esc(s.data.config.repo)+'</bdi>')+
+   '<p class="rt">'+esc(s.error||s.data.last||'برای بررسی، دریافت پیامک‌های جدید را بزنید.')+'</p></div>':
+   '<p class="rt">فقط اگر میان‌بر آیفون شما فایل پیامک را در پوشهٔ <code>sms</code> یک مخزن خصوصی GitHub ذخیره می‌کند، اینجا متصل شوید.</p>')+
+   '<p class="rt">توکن خواندن روی همین دستگاه رمزگذاری می‌شود و وارد پشتیبان نمی‌شود. رمزها را در میان‌بر فیلتر کنید.</p>'+
    (connected?'<details><summary>تغییر مخزن یا تمدید توکن</summary>':'')+
-   '<form id="smsConfig"><label>مخزن خصوصی مجزا<input id="smsRepo" dir="ltr" placeholder="owner/repository" autocomplete="off" required value="'+esc(s.data.config?.repo||'')+'"></label>'+
-   '<a class="plain full mt" href="https://github.com/settings/personal-access-tokens/new?name=Sarmaye-PLUS-SMS&amp;expires_in=90&amp;contents=read" target="_blank" rel="noopener noreferrer">ساخت توکن خواندن در GitHub ↗</a>'+
-   '<label>توکن اختصاصی GitHub با دسترسی خواندن<input id="smsToken" type="password" autocomplete="off" maxlength="252" dir="ltr" required></label>'+
-   '<p class="rt">در Only select repositories فقط همین مخزن را انتخاب کنید. Contents را روی Read-only بگذارید. توکن نوشتن میان‌بر را وارد نکنید. توکن خواندن روی این دستگاه رمزگذاری و از پشتیبان جدا می‌شود.</p>'+
+   '<form id="smsConfig"><label>نام مخزن خصوصی<input id="smsRepo" dir="ltr" placeholder="owner/repository" autocomplete="off" required value="'+esc(s.data.config?.repo||'')+'"></label>'+
+   '<a class="plain full mt" href="https://github.com/settings/personal-access-tokens/new?name=Sarmaye-PLUS-SMS&amp;expires_in=90&amp;contents=read" target="_blank" rel="noopener noreferrer">ساخت توکن فقط‌خواندنی در GitHub ↗</a>'+
+   '<label>توکن فقط‌خواندنی GitHub<input id="smsToken" type="password" autocomplete="off" maxlength="252" dir="ltr" required></label>'+
+   '<p class="rt">دسترسی Contents را روی Read-only بگذارید و فقط همین مخزن خصوصی را انتخاب کنید.</p>'+
    '<button class="primary full mt">آزمایش و فعال‌سازی</button></form>'+(connected?'</details>':'')+
    '<p id="smsProblem" role="alert" class="neg"></p>'+
    (s.data.config?actionBtn('smsOff','قطع اتصال و حذف توکن'):'')+
-   (s.data.ignored.length?actionBtn('resetIgnored','بررسی دوبارهٔ کنارگذاشته‌ها'):'')+
-   (s.invalid?actionBtn('discardBox','پاک کردن صندوق بازنشدنی این دستگاه'):'')+link('sms','بازگشت','plain full mt'));
+   (s.data.ignored.length?actionBtn('resetIgnored','بررسی دوبارهٔ پیامک‌های نادیده‌گرفته‌شده'):'')+
+   (s.invalid?actionBtn('discardBox','پاک کردن صندوق بازنشدنی این دستگاه'):'')+'</div>'+link('sms','بازگشت به صندوق پیامک','plain full mt'));
+  if($('#copyShortcutTpl'))$('#copyShortcutTpl').onclick=async()=>{
+   try{await navigator.clipboard.writeText(shortcutTpl);toast('الگوی Shortcuts کپی شد.')}
+   catch{toast('متن الگو را از کادر بالا انتخاب و کپی کنید.')}
+  };
   const form=$('#smsConfig');
   const run=async fn=>{
    if(!live(s)||s.busy)return;
@@ -398,5 +458,5 @@ const SmsBox=(()=>{
   const s=active;
   return s&&live(s)&&!all.receipts.has(receipt)?(s.data.texts?.[receipt]||''):'';
  }
- return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText};
+ return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono};
 })();

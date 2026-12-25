@@ -69,23 +69,31 @@ function bankBadge(meta){
 const DEFAULT_CATS = {
  income:[
   {id:'inc_salary',name:'حقوق و دستمزد',icon:'income',color:'#0f766e'},
+  {id:'inc_biz',name:'کسب‌وکار و خدمات',icon:'rate',color:'#2563eb'},
   {id:'inc_rent',name:'اجاره ملک',icon:'rent',color:'#15803d'},
-  {id:'inc_profit',name:'سود سرمایه‌گذاری',icon:'rate',color:'#0369a1'},
-  {id:'inc_bonus',name:'پاداش و هدیه',icon:'spark',color:'#7c3aed'},
+  {id:'inc_profit',name:'سود سپرده و سرمایه‌گذاری',icon:'chart',color:'#0369a1'},
+  {id:'inc_sale',name:'فروش کالا یا دارایی',icon:'sell',color:'#d97706'},
+  {id:'inc_bonus',name:'هدیه، پاداش و یارانه',icon:'spark',color:'#7c3aed'},
   {id:'inc_other',name:'سایر درآمدها',icon:'more',color:'#526885'}
  ],
  expense:[
-  {id:'exp_home',name:'مسکن و قبوض',icon:'home',color:'#c2410c'},
-  {id:'exp_food',name:'سوپرمارکت و خوراک',icon:'expense',color:'#b91c1c'},
+  {id:'exp_food',name:'سوپرمارکت و میوه',icon:'expense',color:'#0f766e'},
+  {id:'exp_dining',name:'رستوران و کافه',icon:'spark',color:'#ea580c'},
+  {id:'exp_home',name:'مسکن و اجاره',icon:'home',color:'#c2410c'},
+  {id:'exp_bills',name:'قبوض و اینترنت',icon:'sms',color:'#0284c7'},
+  {id:'exp_family',name:'خانواده و فرزندان',icon:'home',color:'#db2777'},
   {id:'exp_transport',name:'حمل‌ونقل و خودرو',icon:'transfer',color:'#4338ca'},
   {id:'exp_health',name:'سلامت و درمان',icon:'backup',color:'#be185d'},
-  {id:'exp_leisure',name:'تفریح و سفر',icon:'spark',color:'#0891b2'},
-  {id:'exp_shopping',name:'پوشاک و خرید',icon:'buy',color:'#7c3aed'},
-  {id:'exp_edu',name:'آموزش',icon:'list',color:'#0369a1'},
-  {id:'exp_other',name:'متفرقه',icon:'more',color:'#526885'}
+  {id:'exp_shopping',name:'پوشاک و مراقبت شخصی',icon:'buy',color:'#7c3aed'},
+  {id:'exp_houseware',name:'لوازم خانه و دیجیتال',icon:'device',color:'#0891b2'},
+  {id:'exp_edu',name:'آموزش و کتاب',icon:'list',color:'#0369a1'},
+  {id:'exp_leisure',name:'تفریح، ورزش و سفر',icon:'spark',color:'#15803d'},
+  {id:'exp_gift',name:'هدیه و خیریه',icon:'income',color:'#b45309'},
+  {id:'exp_debt',name:'اقساط و کارمزد بانکی',icon:'loan',color:'#b91c1c'},
+  {id:'exp_other',name:'سایر هزینه‌ها',icon:'more',color:'#526885'}
  ]
 };
-const CAT_ICONS = ['expense','income','home','rent','buy','sell','transfer','rate','loan','sms','budget','spark','backup','calendar','list','more'];
+const CAT_ICONS = ['expense','income','home','rent','buy','sell','transfer','rate','loan','sms','budget','spark','backup','calendar','device','chart','list','more'];
 
 function resolveCategory(state,direction,name){
  const raw=String(name||'').trim();
@@ -188,14 +196,35 @@ function allTags(rows,limit=18){
 }
 
 // ---- 5. SMS Keyword -> Category Rules Matching ----
+const BUILTIN_SMS_HINTS = {
+ expense:[
+  {re:/اسنپ\s*فود|تپسی\s*فود|زودفود|رستوران|کافه|پیتزا|کباب|فست\s*فود|طباخی|آشپزی/,category:'رستوران و کافه'},
+  {re:/اسنپ|تپسی|ماکسیم|پمپ\s*بنزین|جایگاه\s*سوخت|سوخت|عوارض|مترو|پارکینگ|تعمیرگاه|تعویض\s*روغن|کارواش/,category:'حمل‌ونقل و خودرو'},
+  {re:/افق\s*کوروش|جانبو|هایپراستار|شهروند|رفاه\s*مارکت|سوپرمارکت|میوه|تره\s*بار|نانوایی|قصابی|پروتئین|لبنیات|شیرینی|قنادی/,category:'سوپرمارکت و میوه'},
+  {re:/داروخانه|بیمارستان|درمانگاه|کلینیک|آزمایشگاه|پزشک|دندانپزشک|سونوگرافی|رادیولوژی/,category:'سلامت و درمان'},
+  {re:/همراه\s*اول|ایرانسل|رایتل|شاتل|آسیاتک|مخابرات|قبض\s*(?:برق|گاز|آب|تلفن|موبایل)|بسته\s*اینترنت|شارژ\s*سیم/,category:'قبوض و اینترنت'},
+  {re:/دیجی\s*کالا|باسلام|ترب|تکنولایف/,category:'لوازم خانه و دیجیتال'},
+  {re:/شهریه|مدرسه|دانشگاه|کتابفروشی|آموزشگاه/,category:'آموزش و کتاب'},
+  {re:/سینما|استخر|باشگاه|هتل|بلیط\s*(?:قطار|هواپیما|اتوبوس)|علی\s*بابا/,category:'تفریح، ورزش و سفر'},
+  {re:/خیریه|محک|کمیته\s*امداد/,category:'هدیه و خیریه'}
+ ],
+ income:[
+  {re:/سود\s*(?:سپرده|روزشمار|ماهانه|کوتاه\s*مدت|بلند\s*مدت|صندوق|سهام)/,category:'سود سپرده و سرمایه‌گذاری'},
+  {re:/حقوق|دستمزد|کارانه|اضافه\s*کار/,category:'حقوق و دستمزد'},
+  {re:/یارانه|معیشتی|بازگشت\s*وجه|استرداد/,category:'هدیه، پاداش و یارانه'}
+ ]
+};
 function matchSmsRule(state,rawText,direction){
- const rules=Object.values(state?.smsRules||{}).filter(r=>r&&r.active!==false);
- if(!rules.length)return null;
  const norm=s=>String(s||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').toLowerCase();
  const body=norm(rawText);
+ const rules=Object.values(state?.smsRules||{}).filter(r=>r&&r.active!==false);
  for(const r of rules){
   if(r.direction&&r.direction!=='any'&&r.direction!==direction)continue;
   if(r.keyword&&body.includes(norm(r.keyword)))return r;
+ }
+ const hints=BUILTIN_SMS_HINTS[direction]||[];
+ for(const h of hints){
+  if(h.re.test(body))return {category:resolveCategory(state,direction,h.category),builtin:true};
  }
  return null;
 }
@@ -724,8 +753,8 @@ function openBalanceAudit(){
 function openStatementImport(){
  const active=Object.fromEntries(Object.entries(accounts).filter(([k])=>!all.state.archivedAccounts?.[k]&&!all.state.mergedAccounts?.[k]));
  if(!Object.keys(active).length)return needs('newAccount','ابتدا یک حساب بسازید.');
- show('ورود صورت‌حساب بانکی (JSON)',
-  '<p class="rt">فایل JSON صورت‌حساب ({rows:[...]} یا آرایهٔ تراکنش‌ها) را انتخاب کنید. تکراری‌ها به‌صورت خودکار مشخص می‌شوند.</p>'+
+ show('ورود گروهی صورت‌حساب بانکی (فایل JSON)',
+  '<p class="rt">اگر خروجی صورت‌حساب را به صورت فایل متنی ساختاریافته (JSON) دارید، اینجا انتخاب کنید تا تکراری‌ها قبل از ثبت مشخص شوند.</p>'+
   select('stmtAcc','حساب مقصد',active)+
   '<label>فایل صورت‌حساب<input id="stmtFile" type="file" accept=".json,application/json"></label>'+
   '<div id="stmtPreview"></div><p id="problem" class="neg" role="alert"></p>');
@@ -1033,7 +1062,7 @@ function openAiPanel(){
  const saveCfg=c=>{try{localStorage.setItem(aiDriveKey,JSON.stringify(c))}catch{}};
  const existingCfg=loadCfg();
  show('Sarmaye AI · تحلیل هوشمند و خروجی',
-  '<p class="rt">ساخت گزارش ساخت‌یافته روی همین دستگاه بدون ارسال اطلاعات. می‌توانید خروجی JSON بگیرید، دستور تحلیلگر را کپی کنید یا به Google Sheets خصوصی متصل شوید.</p>'+
+  '<p class="rt">گزارش مالی خلاصه یا کامل روی همین دستگاه ساخته می‌شود و بدون اجازهٔ شما جایی ارسال نمی‌شود. می‌توانید فایل تحلیلی را دانلود کنید، متن دستور تحلیلگر را کپی کنید یا به Google Sheets شخصی وصل شوید.</p>'+
   select('aiScope','محدودهٔ گزارش',{summary:'خلاصهٔ مالی، املاک، ارز و نقدینگی (پیشنهادی)',full:'کامل با ریز تراکنش‌ها'},'summary')+
   '<div class="actions"><button type="button" id="aiCheck" class="primary">بررسی روی دستگاه</button><button type="button" id="aiDownload" class="secondary">دانلود کارپوشهٔ JSON</button><button type="button" id="aiPrompt" class="secondary">کپی دستور تحلیلگر</button></div>'+
   '<div id="aiOut" class="mt">'+(existingCfg.file?'<a class="secondary full fileButton" href="https://docs.google.com/spreadsheets/d/'+esc(existingCfg.file)+'/edit" target="_blank" rel="noopener noreferrer">باز کردن آخرین Google Sheet خصوصی</a>':'')+'</div>'+
