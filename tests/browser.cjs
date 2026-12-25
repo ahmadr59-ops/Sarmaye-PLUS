@@ -72,7 +72,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۲۱٫۷/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۲۱٫۸/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 21.7 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 21.8 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -150,7 +150,7 @@ const server=http.createServer((req,res)=>{
    await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
    assert.match(await p.textContent('.big'),/••••••/);
    await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
-   await p.context().close();console.log('PASS 21.7 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await p.context().close();console.log('PASS 21.8 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    p=await fresh(390);await action('security');await secure();
@@ -211,7 +211,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>lockScreen(true));await p.waitForSelector('#deviceLogin:enabled');
    assert.equal(await p.evaluate(()=>window.calls),2);
    await p.context().close();
-   console.log('PASS 21.7 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
+   console.log('PASS 21.8 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -515,7 +515,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۷/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۸/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -554,7 +554,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 21.7 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 21.8 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -962,6 +962,93 @@ const server=http.createServer((req,res)=>{
    assert.equal(await p.evaluate(()=>all.summary.cash),1900000);
    assert.deepEqual(errors,[]);
    console.log('PASS 21.7 3-mode loan overpayment (end/single), single-book fresh restore, non-empty unsecured full restore & passwordless legacy Sarmaye-APP import');
+   await p.context().close();
+  }
+  {
+   // v21.8 E2E: numeric Persian PIN, show/hide eye toggle, multi-reload Face ID (string secret),
+   // active tab preservation across lock, close-only lock (-1), 1-tap repairBio & legacy needsBioUpgrade prompt.
+   p=await fresh(360);await action('security');
+   await p.click('[data-secret-kind="pin"]');
+   await p.fill('#passOne','۱۲۳۴');await p.fill('#passTwo','۱۲۳۴');
+   assert.equal(await p.getAttribute('#passOne','inputmode'),'numeric');
+   await p.click('[data-pw-toggle="passOne"]');
+   assert.equal(await p.getAttribute('#passOne','type'),'text');
+   await p.click('[data-pw-toggle="passOne"]');
+   assert.equal(await p.getAttribute('#passOne','type'),'password');
+   await submit();await closed();
+   await action('page:property');
+   await action('form:newPlace');await fill({name:'آپارتمان تست قفل',amount:1000000000});await submit();
+   await p.waitForSelector('dialog[open] >> text=ویرایش مشخصات و خرید');await sub('close');
+   // Check lock screen remembers PIN numeric mode and unlocks with English digits
+   await action('page:more');await action('security');await p.click('#now');
+   await p.waitForSelector('#loginPass');
+   assert.equal(await p.getAttribute('#loginPass','inputmode'),'numeric');
+   assert.equal(await p.evaluate(()=>gate.scrollWidth<=gate.clientWidth),true);
+   await p.fill('#loginPass','1234');await p.click('#login button.primary');await p.waitForSelector('#view:visible');
+   assert.equal(await p.evaluate(()=>page),'more');
+   // Enroll Face ID (Tier 2 pure Base64 string secret) and verify across 2 full page reloads
+   await action('security');
+   const mockBio=()=>p.evaluate(()=>{
+    window.PublicKeyCredential=class{};
+    const raw=new Uint8Array([9,8,7,6,5,4,3,2]).buffer;
+    const auth=new Uint8Array(37);auth[32]=5;
+    window.__bioCalls=(window.__bioCalls||0);
+    Object.defineProperty(navigator,'credentials',{configurable:true,value:{
+     create:async opts=>{window.__bioCalls++;window.__lastCreateOpts=opts;return {rawId:raw,response:{getTransports:()=>['internal','hybrid'],getAuthenticatorData:()=>auth.buffer},getClientExtensionResults:()=>({})}},
+     get:async opts=>{window.__bioCalls++;window.__lastGetOpts=opts;return {rawId:raw,response:{authenticatorData:auth.buffer},getClientExtensionResults:()=>({})}}
+    }});
+   });
+   await mockBio();
+   await p.click('#register');await p.fill('#currentPass','1234');await submit();
+   await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
+   await p.waitForSelector('#repairBio');
+   assert.equal(await p.evaluate(()=>vault.bioMode()==='idb'&&!vault.needsBioUpgrade()),true);
+   // Switch to property tab, lock, reload (#1) & unlock with Face ID
+   await sub('close');await action('page:property');
+   await p.evaluate(()=>lockScreen(false));await p.waitForSelector('#deviceLogin');
+   await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
+   assert.equal(await p.evaluate(()=>page),'property');
+   await p.reload();await p.waitForSelector('#deviceLogin');await mockBio();
+   await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
+   await p.reload();await p.waitForSelector('#deviceLogin');await mockBio();
+   await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
+   assert.deepEqual(await p.evaluate(()=>window.__lastGetOpts.publicKey.allowCredentials[0].transports),['internal']);
+   // Close-only lock (-1): 1h visibility hidden/visible does NOT lock; pagehide DOES lock
+   await action('page:more');await action('security');
+   await p.selectOption('#lockDelay','-1');
+   await sub('close');await action('page:finance');
+   await p.evaluate(()=>{
+    const now=Date.now;
+    try{
+     Object.defineProperty(document,'hidden',{configurable:true,value:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+     Date.now=()=>now()+3600000;
+     Object.defineProperty(document,'hidden',{configurable:true,value:false});
+     document.dispatchEvent(new Event('visibilitychange'));
+    }finally{Date.now=now}
+   });
+   assert.equal(await p.evaluate(()=>!studioLocked&&page==='finance'),true);
+   await p.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'))});
+   await p.waitForSelector('#deviceLogin');
+   // Test 1-tap repairBio directly from unlocked securityPage
+   await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
+   assert.equal(await p.evaluate(()=>page),'finance');
+   await action('page:more');await action('security');await mockBio();
+   await p.click('#repairBio');await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
+   await p.waitForSelector('#removeKey');
+   // Simulate legacy v1 bio envelope -> password unlock shows 1-tap upgrade prompt
+   await p.evaluate(()=>{
+    const env=JSON.parse(device.getItem(vault.vaultKey));
+    delete env.bio.v;
+    return device.setItem(vault.vaultKey,JSON.stringify(env)).then(()=>lockScreen(false));
+   });
+   await p.waitForSelector('#passFallback summary');await p.click('#passFallback summary');
+   await p.fill('#loginPass','١٢٣٤');await p.click('#passFallback button[type=submit]');
+   await p.waitForSelector('#enrollFaceId');
+   await mockBio();await p.click('#enrollFaceId');await p.waitForSelector('#repairBio');
+   assert.equal(await p.evaluate(()=>!vault.needsBioUpgrade()),true);
+   assert.deepEqual(errors,[]);
+   console.log('PASS 21.8 Persian/English PIN, eye toggle, multi-reload string Face ID, tab preservation, close-only lock, 1-tap repair & legacy upgrade');
   }
  }catch(e){if(p)console.error((await p.locator('body').innerText()).slice(-450));throw e}
  finally{await b.close();server.close()}

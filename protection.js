@@ -13,9 +13,12 @@ const Protection=(()=>{
    if(len&&b.length!==len||b64(b)!==s)throw Error();
    return b;
  }
+ const isPin=s=>typeof s==='string'&&/^[0-9\u06f0-\u06f9\u0660-\u0669]{4,8}$/.test(s.trim());
+ const normPin=s=>isPin(s)?s.trim().replace(/[\u06f0-\u06f9]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[\u0660-\u0669]/g,d=>String(d.charCodeAt(0)-1632)):s;
  const aes=b=>crypto.subtle.importKey('raw',b,'AES-GCM',false,['encrypt','decrypt']);
  async function derive(pw,salt){
-   if(typeof pw!=='string'||pw.trim().length<10||pw.length>256)throw Error('رمز باید بین ۱۰ و ۲۵۶ نویسه باشد.');
+   pw=normPin(pw);
+   if(typeof pw!=='string'||pw.trim().length<4||pw.length>256)throw Error('پین یا رمز باید بین ۴ و ۲۵۶ نویسه باشد.');
    const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);
    return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:bytes(salt,16)},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
  }
@@ -60,45 +63,64 @@ const Protection=(()=>{
    if(!credential?.getClientExtensionResults().prf?.enabled)throw Error();
    return {id:b64(credential.rawId),salt:b64(random(32))};
  }
+ function validRpId(){
+   const h=globalThis.location?.hostname||'';
+   return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(h)?h:'';
+ }
+ function isAppleWebKit(){
+   const ua=globalThis.navigator?.userAgent||'';
+   return /AppleWebKit/i.test(ua)&&!/Chrome|Chromium|CriOS|Edg/i.test(ua);
+ }
+ async function bioWrapKey(secretB64,rawIdBuf){
+   const sec=bytes(secretB64,32),rid=new Uint8Array(rawIdBuf),tag=enc.encode('studio-device-v2:');
+   const buf=new Uint8Array(tag.length+sec.length+rid.length);
+   buf.set(tag,0);buf.set(sec,tag.length);buf.set(rid,tag.length+sec.length);
+   return aes(await crypto.subtle.digest('SHA-256',buf));
+ }
  // Dual-tier gesture-safe pairing: ZERO awaits before navigator.credentials.create()
  // so iPhone Safari / standalone PWA preserves transient user activation!
  async function pair(s,signal,bioStore){
    if(!globalThis.PublicKeyCredential||!navigator.credentials?.create)throw Error('این دستگاه یا مرورگر از کلید ورود (Face ID) پشتیبانی نمی‌کند.');
-   const salt=random(32),challenge=random(32),userId=random(32);
+   const salt=random(32),challenge=random(32),userId=enc.encode('sarmaye-plus-vault-local-user-v1');
+   const rpId=validRpId(),tryPrf=!isAppleWebKit();
    const credential=await navigator.credentials.create({signal,publicKey:{
-     rp:{name:'Sarmaye PLUS'},user:{id:userId,name:'sarmaye-plus-local',displayName:'دفتر سرمایه پلاس'},
+     rp:{name:'Sarmaye PLUS',...(rpId?{id:rpId}:{})},
+     user:{id:userId,name:'sarmaye-plus-local',displayName:'دفتر سرمایه پلاس'},
      challenge,pubKeyCredParams:[-7,-257].map(alg=>({type:'public-key',alg})),
      hints:['client-device'],
-     authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},
-     extensions:{prf:{eval:{first:salt}}},timeout:60000
+     authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'required',requireResidentKey:true},
+     ...(tryPrf?{extensions:{prf:{eval:{first:salt}}}}:{}),
+     timeout:60000
    }});
    if(!credential?.rawId?.byteLength)throw Error('ساخت کلید روی دستگاه کامل نشد.');
    const ad=credential.response?.getAuthenticatorData?.();
    if(ad&&(new Uint8Array(ad)[32]&5)!==5)throw Error('تأیید هویت کاربر (Face ID / اثر انگشت) انجام نشد.');
    const id=b64(credential.rawId);
-   const transports=(credential.response?.getTransports?.()||[]).filter(t=>['internal','hybrid'].includes(t));
-   const prfOut=credential.getClientExtensionResults?.()?.prf?.results?.first;
+   const prfOut=tryPrf?credential.getClientExtensionResults?.()?.prf?.results?.first:null;
    if(prfOut&&prfOut.byteLength===32){
      const wrapKey=await aes(prfOut);
      const box=await seal(wrapKey,s.secret,'studio-device-1');
      await bioStore?.clearBioKeys?.();
-     return {id,mode:'prf',salt:b64(salt),...(transports.length?{transports}:{}),box};
+     return {id,mode:'prf',salt:b64(salt),...(rpId?{rpId}:{}),transports:['internal'],box};
    }
-   // Tier 2 fallback for iOS 15/16/17, standalone PWA without PRF, or 3rd-party Passkey providers.
+   // Tier 2: pure Base64 random secret in bioStore (never a WebKit-fragile CryptoKey).
    if(!bioStore?.putBioKey)throw Error('ذخیره‌سازی کلید امن دستگاه در این مرورگر در دسترس نیست.');
-   const wrapKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-   await bioStore.putBioKey(id,wrapKey);
+   const devSecret=b64(random(32));
+   await bioStore.putBioKey(id,devSecret);
    await bioStore.clearBioKeys?.(id);
+   const wrapKey=await bioWrapKey(devSecret,credential.rawId);
    const box=await seal(wrapKey,s.secret,'studio-device-1');
-   return {id,mode:'idb',...(transports.length?{transports}:{}),box};
+   return {id,mode:'idb',v:2,...(rpId?{rpId}:{}),transports:['internal'],box};
  }
  // ZERO awaits before navigator.credentials.get() to preserve iOS transient user activation.
  async function deviceKey(info,signal,bioStore){
    if(!info?.id||!navigator.credentials?.get)throw Error('کلید Face ID در دسترس نیست.');
    const usePrf=!info.mode||info.mode==='prf';
-   const allow={type:'public-key',id:bytes(info.id),...(info.transports?.length?{transports:info.transports}:!info.mode?{transports:['internal']}:{})};
+   const rpId=info.rpId||validRpId();
+   const allow={type:'public-key',id:bytes(info.id),transports:['internal']};
    const c=await navigator.credentials.get({signal,publicKey:{
      challenge:random(32),userVerification:'required',hints:['client-device'],timeout:45000,
+     ...(rpId?{rpId}:{}),
      allowCredentials:[allow],
      ...(usePrf?{extensions:{prf:{eval:{first:bytes(info.salt,32)}}}}:{})
    }});
@@ -108,9 +130,17 @@ const Protection=(()=>{
      if(!output||output.byteLength!==32)throw Error();
      return aes(output);
    }
-   const key=await bioStore?.getBioKey?.(info.id);
-   if(!key)throw Error('کلید Face ID این دستگاه یافت نشد. با رمز وارد شوید و دوباره فعال کنید.');
-   return key;
+   const stored=await bioStore?.getBioKey?.(info.id);
+   if(!stored)throw Error('کلید Face ID این دستگاه یافت نشد. یک‌بار با پین یا رمز وارد شوید تا با یک لمس فعال شود.');
+   if(typeof stored==='string')return bioWrapKey(stored,c.rawId);
+   return stored;
+ }
+ async function rebindBio(s,oldBio,bioStore){
+   if(!oldBio?.id||oldBio.mode!=='idb')return null;
+   const stored=await bioStore?.getBioKey?.(oldBio.id);
+   if(typeof stored!=='string')return null;
+   const wrapKey=await bioWrapKey(stored,bytes(oldBio.id));
+   return {...oldBio,v:2,transports:['internal'],box:await seal(wrapKey,s.secret,'studio-device-1')};
  }
  async function verify(s,pw){
    if(await unwrap(pw,s.pass)!==s.secret)throw Error('رمز فعلی نادرست است.');
@@ -118,7 +148,14 @@ const Protection=(()=>{
  }
  async function unlock(pw,text,signal,bioStore){
    const v=envelope(text);
-   const secret=pw===null?await open(await deviceKey(v.bio,signal,bioStore),v.bio.box,'studio-device-1'):await unwrap(pw,v.pass);
+   let secret;
+   if(pw===null){
+     const key=await deviceKey(v.bio,signal,bioStore);
+     try{secret=await open(key,v.bio.box,'studio-device-1')}
+     catch{throw Error('کلید Face ID نیاز به به‌روزرسانی یک‌لمسی دارد. یک‌بار با پین یا رمز وارد شوید.')}
+   }else{
+     secret=await unwrap(pw,v.pass);
+   }
    const s=await session(secret,v.pass,v.bio);
    return {session:s,books:await open(s.key,v.data,'studio-journal-1')};
  }
@@ -145,6 +182,6 @@ const Protection=(()=>{
    return text;
  }
  return {create,pack,sealInbox:(s,k,data)=>seal(s.key,data,'plus-inbox-v1/'+k),
-   openInbox:(s,k,box)=>open(s.key,box,'plus-inbox-v1/'+k),unlock,enroll,pair,verify,change,importFile,exportFile,envelope};
+   openInbox:(s,k,box)=>open(s.key,box,'plus-inbox-v1/'+k),unlock,enroll,pair,rebindBio,verify,change,importFile,exportFile,envelope,isPin,normPin};
 })();
 if(typeof module!=='undefined')module.exports=Protection;

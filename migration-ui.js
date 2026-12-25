@@ -163,14 +163,14 @@ function preparePlus(next,previous,fromFile=false){
  accessForm(fromFile?'بازیابی دفتر PLUS':'ذخیرهٔ رمزدار',
  '<div class="preview">'+row(plusLabel(sample),fa(next.events.length)+' ثبت')+row(target.summary.unknown?'خالص با بدهی‌های مشخص به تومان':'خالص دارایی به تومان',money(target.summary.net))+'</div>'+
  '<p class="rt hint">'+tip+'</p><p class="rt">فقط روی این مرورگر ذخیره می‌شود. برای بازیابی در دستگاه دیگر فایل پشتیبان بگیرید.</p>'+
- (secured?'':freshPass('رمز برنامه · حداقل ۱۰ نویسه')),fromFile?'بازیابی در دفتر جداگانه':'ذخیره روی این دستگاه',
+ (secured?'':freshPass('پین یا رمز برنامه')),fromFile?'بازیابی در دفتر جداگانه':'ذخیره روی این دستگاه',
  async({pw,active,signal})=>{
    if(!active()||writing||vault.secured()!==secured||vault.current(dest)!==null)throw Error('وضعیت دفتر تغییر کرده است.');
    const context=migrationSession;
    writing=true;
    try{
      if(secured)await vault.commit(dest,null,next,signal);
-     else await vault.enable(pw,key,previous.raw,previous.record,signal,next);
+     else{await vault.enable(pw,key,previous.raw,previous.record,signal,next);rememberPinMode(pw)}
    }finally{writing=false}
    if(studioLocked||document.hidden||migrationSession!==context)return lockScreen(false);
    if(context)leaveMigration(false);

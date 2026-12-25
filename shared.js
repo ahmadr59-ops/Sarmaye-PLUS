@@ -268,7 +268,7 @@ function openCloudBackup(){
    '<label>نام مخزن خصوصی<input id="cgRepo" dir="ltr" placeholder="owner/repo" value="' + esc(ghMeta.repo || '') + '"></label>' +
    '<label>نام فایل پشتیبان<input id="cgPath" dir="ltr" value="' + esc(ghMeta.path || 'sarmaye-plus-backup.json') + '"></label>' +
    '<label>توکن دسترسی شخصی GitHub (فقط در حافظه)<input id="cgToken" type="password" dir="ltr" autocomplete="off"></label>' +
-   '<label>رمز پشتیبان / برنامه (حداقل ۱۰ نویسه)<input id="cgPass" type="password" dir="ltr" autocomplete="off"></label>' +
+   '<label>پین یا رمز پشتیبان / برنامه (حداقل ۴ رقم یا نویسه)<input id="cgPass" type="password" dir="ltr" autocomplete="off"></label>' +
    '<label class="checkLine"><input id="cgPause" type="checkbox" ' + (ghMeta.paused ? 'checked' : '') + '>توقف پشتیبان‌گیری خودکار</label>' +
    '<div class="actions"><button type="button" id="cgUpload" class="primary">آپلود رمزدار</button><button type="button" id="cgHistory" class="secondary">تاریخچه و بازیابی</button></div>' +
    '<small class="rt">' + (ghMeta.lastAt ? 'آخرین آپلود: ' + fd(ghMeta.lastAt, {dateStyle: 'short', timeStyle: 'short'}) : 'هنوز آپلودی ثبت نشده است.') + '</small>' +
@@ -288,7 +288,7 @@ function openCloudBackup(){
  $('#cgUpload').onclick = async () => {
   const repo = $('#cgRepo').value.trim(), path = $('#cgPath').value.trim(), token = $('#cgToken').value.trim(), pw = $('#cgPass').value;
   const out = $('#cgOut');
-  if(!repo || !token || pw.length < 10) return out.innerHTML = '<p class="neg">مخزن، توکن و رمز (حداقل ۱۰ نویسه) را وارد کنید.</p>';
+  if(!repo || !token || pw.trim().length < 4) return out.innerHTML = '<p class="neg">مخزن، توکن و پین/رمز (حداقل ۴ رقم یا نویسه) را وارد کنید.</p>';
   out.textContent = 'در حال رمزگذاری و آپلود…';
   try{
    const encryptedText = vault.secured() ? await vault.exportAll(pw) : await Protection.exportFile(pw, record.events, blank, record.transfer);
@@ -309,7 +309,7 @@ function openCloudBackup(){
    if(!list.length){out.textContent = 'هنوز نسخه‌ای در تاریخچه نیست.'; return}
    out.innerHTML = list.map(c => '<div class="preview between"><div><b>' + esc(c.date.slice(0, 16).replace('T', ' ')) + '</b><small class="captionLine">' + esc(c.message.slice(0, 48)) + '</small></div><button type="button" class="secondary" data-gh-ref="' + esc(c.sha) + '">بررسی و بازیابی</button></div>').join('');
    out.querySelectorAll('[data-gh-ref]').forEach(btn => btn.onclick = async () => {
-    if(pw.length < 10) return toast('ابتدا رمز پشتیبان را وارد کنید.');
+    if(pw.trim().length < 4) return toast('ابتدا پین یا رمز پشتیبان را وارد کنید.');
     try{
      const text = await githubCloud.downloadAtRef({repo, path, token, ref: btn.dataset.ghRef});
      const parsed = JSON.parse(text);
@@ -324,7 +324,7 @@ function openCloudBackup(){
  $('#cfUpload').onclick = async () => {
   const projectId = $('#cfProj').value.trim(), apiKey = $('#cfKey').value.trim(), email = $('#cfEmail').value.trim(), fbPass = $('#cfFbPass').value, pw = $('#cfEncPass').value;
   const out = $('#cfOut');
-  if(!projectId || !apiKey || !email || !fbPass || pw.length < 10) return out.innerHTML = '<p class="neg">تمام فیلدها را کامل کنید.</p>';
+  if(!projectId || !apiKey || !email || !fbPass || pw.trim().length < 4) return out.innerHTML = '<p class="neg">تمام فیلدها را کامل کنید.</p>';
   out.textContent = 'در حال اتصال و ذخیره…';
   try{
    const auth = await firebaseCloud.signIn({apiKey, email, password: fbPass});
@@ -337,7 +337,7 @@ function openCloudBackup(){
  $('#cfRestore').onclick = async () => {
   const projectId = $('#cfProj').value.trim(), apiKey = $('#cfKey').value.trim(), email = $('#cfEmail').value.trim(), fbPass = $('#cfFbPass').value, pw = $('#cfEncPass').value;
   const out = $('#cfOut');
-  if(!projectId || !apiKey || !email || !fbPass || pw.length < 10) return out.innerHTML = '<p class="neg">تمام فیلدها را کامل کنید.</p>';
+  if(!projectId || !apiKey || !email || !fbPass || pw.trim().length < 4) return out.innerHTML = '<p class="neg">تمام فیلدها را کامل کنید.</p>';
   out.textContent = 'در حال دریافت و بررسی…';
   try{
    const auth = await firebaseCloud.signIn({apiKey, email, password: fbPass});

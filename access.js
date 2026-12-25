@@ -1,20 +1,54 @@
 'use strict';
-const gate=$('#gate'),shell=$('.shell'),autoKey='studio.auto.4';
-const pwField=(id,title,fresh=false)=>'<label>'+title+'<input type="password" dir="ltr" id="'+id+'" required minlength="10" maxlength="256" autocomplete="'+(fresh?'new-password':'current-password')+'"></label>';
+const gate=$('#gate'),shell=$('.shell'),autoKey='studio.auto.4',pinModeKey='plus.pinMode.1';
+const isIOS=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isPinMode=()=>{try{return localStorage.getItem(pinModeKey)==='1'}catch{return false}};
+const rememberPinMode=pw=>{try{if(pw!=null)localStorage.setItem(pinModeKey,Protection.isPin(pw)?'1':'0')}catch{}};
+const pwField=(id,title,fresh=false,pinHint=false)=>'<div class="pwField"><label for="'+id+'">'+title+'</label><div class="pwWrap"><input type="password" data-secret="1" dir="ltr" id="'+id+'" required minlength="4" maxlength="256"'+(pinHint?' inputmode="numeric" placeholder="پین عددی یا رمز"':'')+' autocomplete="'+(fresh?'new-password':'current-password')+'"><button type="button" class="pwToggle" data-pw-toggle="'+id+'" aria-label="نمایش یا مخفی کردن رمز" aria-pressed="false">'+I('eye',19)+'</button></div></div>';
 const actionBtn=(id,title,css='secondary')=>'<button type="button" class="full mt '+css+'" id="'+id+'">'+title+'</button>';
 const issueBox='<p id="accessIssue" class="neg" role="alert"></p>';
-const currentPass=()=>pwField('currentPass','رمز برنامه');
-const freshPass=title=>pwField('passOne',title,true)+pwField('passTwo','تکرار رمز',true);
+const currentPass=()=>pwField('currentPass',isPinMode()?'پین یا رمز فعلی':'رمز فعلی برنامه',false,isPinMode());
+const freshPass=title=>{
+ const pin=isPinMode();
+ return '<div class="secretKindToggle" role="group" aria-label="نوع قفل">'+
+  '<button type="button" data-secret-kind="pin" aria-pressed="'+pin+'">پین عددی سریع (۴ تا ۸ رقم)</button>'+
+  '<button type="button" data-secret-kind="text" aria-pressed="'+(!pin)+'">رمز متنی دلخواه</button>'+
+  '</div>'+pwField('passOne',title,true,pin)+pwField('passTwo','تکرار پین یا رمز',true,pin);
+};
+document.addEventListener('click',e=>{
+ const toggle=e.target.closest?.('[data-pw-toggle]');
+ if(toggle){
+  const input=document.getElementById(toggle.dataset.pwToggle);
+  if(!input)return;
+  const show=input.type==='password';
+  input.type=show?'text':'password';
+  toggle.setAttribute('aria-pressed',String(show));
+  toggle.innerHTML=I(show?'hidden':'eye',19);
+  return;
+ }
+ const kindBtn=e.target.closest?.('[data-secret-kind]');
+ if(kindBtn){
+  const isP=kindBtn.dataset.secretKind==='pin';
+  const group=kindBtn.closest('.secretKindToggle');
+  group?.querySelectorAll('[data-secret-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b===kindBtn)));
+  for(const id of ['passOne','passTwo']){
+   const inp=document.getElementById(id);
+   if(!inp)continue;
+   inp.setAttribute('inputmode',isP?'numeric':'text');
+   inp.placeholder=isP?'مثلاً ۴ تا ۸ رقم':'حداقل ۴ نویسه';
+  }
+  document.getElementById('passOne')?.focus({preventScroll:true});
+ }
+});
 const bookLabel=()=>record?.transfer?plusLabel(record.transfer.sample):blank?'دفتر شخصی':'دفتر نمونه';
 // Only the chosen interval persists. The unlock session and its deadline stay in memory.
 const delayKey='plus.lockMinutes.1';
-const delays={'0':'فوری','1':'بعد از ۱ دقیقه','5':'بعد از ۵ دقیقه','15':'بعد از ۱۵ دقیقه'};
+const delays={'0':'فوری','1':'بعد از ۱ دقیقه','2':'بعد از ۲ دقیقه','5':'بعد از ۵ دقیقه','15':'بعد از ۱۵ دقیقه','-1':'فقط هنگام بستن برنامه'};
 function lockMinutes(){
  try{
   const value=localStorage.getItem(delayKey);
   if(Object.hasOwn(delays,value))return Number(value);
  }catch{}
- return 0;
+ return 5;
 }
 function delayField(initial=lockMinutes()){
  return '<label class="lockDelay">قفل پس از رفتن به برنامهٔ دیگر<select id="lockDelay">'+
@@ -22,21 +56,25 @@ function delayField(initial=lockMinutes()){
   '</select></label><p class="rt delayHint" id="delayHint" hidden>تا پایان این زمان، هرکس به گوشیِ باز دسترسی داشته باشد می‌تواند بدون رمز به دفتر برگردد.</p>';
 }
 function delayHint(){
- $('#delayHint').hidden=$('#lockDelay').value==='0';
+ const v=$('#lockDelay').value;
+ $('#delayHint').hidden=v==='0';
+ $('#delayHint').textContent=v==='-1'?'تا وقتی برنامه کاملاً بسته نشود، در جابه‌جایی بین برنامه‌ها قفل نمی‌شود.':'تا پایان این زمان، هرکس به گوشیِ باز دسترسی داشته باشد می‌تواند بدون رمز به دفتر برگردد.';
 }
 function rememberDelay(value){
  if(!Object.hasOwn(delays,value))return false;
  try{localStorage.setItem(delayKey,value);return true}catch{return false}
 }
-let away=null;
+let away=null,savedPage='home';
 function clearAway(){
- if(away)clearTimeout(away.timer);
+ if(away?.timer)clearTimeout(away.timer);
  away=null;
 }
 function expired(state){
+ const mins=lockMinutes();
+ if(mins<0)return false;
  // Background timers can be suspended. Re-check both clocks before revealing the UI.
  const elapsed=Date.now()-state.wall,active=performance.now()-state.mono;
- return !(elapsed>=0&&active>=0&&Math.max(elapsed,active)<Math.min(state.limit,lockMinutes()*60000));
+ return !(elapsed>=0&&active>=0&&Math.max(elapsed,active)<Math.min(state.limit,mins*60000));
 }
 let device;
 let pending,returnAuto=false,downloadUrl;
@@ -48,6 +86,7 @@ modal.addEventListener('close',()=>{
  if(!modal.open){modal.replaceChildren();releaseFile()}
 });
 function cover(){
+ if(!studioLocked&&page&&Object.hasOwn(pages,page))savedPage=page;
  clearAway();
  shell.hidden=true;
  leaveMigration(false);
@@ -66,33 +105,34 @@ function launch(){
  try{
    if(document.hidden&&vault.secured())return lockScreen(false);
    if(modal.open)modal.close();
-   resumePlus();load();studioLocked=false;render();
+   resumePlus();load();studioLocked=false;
+   if(savedPage&&Object.hasOwn(pages,savedPage))page=savedPage;
+   render();
    gate.replaceChildren();gate.hidden=true;shell.hidden=false;returnAuto=false;
  }catch{failClosed()}
 }
 function lockScreen(auto=false){
  cover();returnAuto=auto;
- const hasBio=vault.paired();
+ const hasBio=vault.paired(),pinMode=isPinMode();
  const appTitle=(typeof getAppName==='function'&&getAppName())||'سرمایه پلاس';
  const delayDetails='<details id="loginDelayBox" class="loginOptions"><summary>زمان قفل خودکار · '+delays[String(lockMinutes())]+'</summary>'+delayField()+'</details>';
  gate.innerHTML='<form class="panel" id="login">'+
-  '<div class="lockSymbol">'+I(hasBio?'faceid':'hidden',30)+'</div>'+
+  (hasBio?'<button type="button" class="lockSymbol bioSymbol" id="lockIconBtn" aria-label="ورود با Face ID">'+I('faceid',30)+'</button>':'<div class="lockSymbol">'+I('hidden',30)+'</div>')+
   '<h1>'+esc(appTitle)+'</h1>'+
-  '<p class="rt loginSub">'+(hasBio?'دفتر رمزدار شما قفل است':'برای باز کردن دفتر رمز را وارد کنید')+'</p>'+
+  '<p class="rt loginSub">'+(hasBio?'با Face ID یا پین وارد شوید':'پین یا رمز برنامه را وارد کنید')+'</p>'+
   (hasBio?
    '<button type="button" class="full mt primary faceIdBtn" id="deviceLogin">'+I('faceid',22)+'ورود با Face ID / اثر انگشت</button>'+
    issueBox+
-   '<details id="passFallback" class="loginMore"><summary>ورود با رمز برنامه</summary>'+
-    pwField('loginPass','رمز برنامه')+
-    '<button type="submit" class="full secondary">ورود با رمز</button>'+
+   '<details id="passFallback" class="loginMore"><summary>'+(pinMode?'ورود با پین عددی':'ورود با رمز برنامه')+'</summary>'+
+    pwField('loginPass',pinMode?'پین یا رمز برنامه':'رمز برنامه',false,pinMode)+
+    '<button type="submit" class="full secondary">ورود</button>'+
     delayDetails+
    '</details>':
-   pwField('loginPass','رمز برنامه')+
+   pwField('loginPass',pinMode?'پین یا رمز برنامه':'رمز برنامه',false,pinMode)+
    issueBox+
-   '<button type="submit" class="full primary">ورود با رمز</button>'+
+   '<button type="submit" class="full primary">ورود</button>'+
    delayDetails)+
-  actionBtn('lockInstall','نصب و کار آفلاین','plain')+
-  '<p class="rt mt" style="font-size:.8rem">برای بازیابی فایل پشتیبان، پس از ورود به «بیشتر ← پشتیبان و بازیابی» بروید.</p></form>';
+  actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
  delayHint();
  $('#lockDelay').onchange=()=>{
   delayHint();
@@ -102,10 +142,11 @@ function lockScreen(auto=false){
  $('#lockInstall').onclick=()=>PlusOffline.panel();
  $('#login').onsubmit=e=>{e.preventDefault();const pw=$('#loginPass').value;$('#loginPass').value='';enterApp(pw,false)};
  if($('#deviceLogin'))$('#deviceLogin').onclick=()=>enterApp(null,false);
+ if($('#lockIconBtn'))$('#lockIconBtn').onclick=()=>$('#deviceLogin')?.click();
  if(!document.hidden)attemptAuto();
 }
 function attemptAuto(){
- if(!studioLocked||pending||!returnAuto||document.hidden)return;
+ if(!studioLocked||pending||!returnAuto||document.hidden||isIOS())return;
  returnAuto=false;
  let enabled=false;
  try{enabled=localStorage.getItem(autoKey)==='1'}catch{return}
@@ -132,10 +173,12 @@ async function enterApp(pw,fromAuto=false){
    if(pending!==ctrl)return;
    pending=null;
    writeFails({count:0,until:0});
+   if(pw!==null)rememberPinMode(pw);
    if(document.hidden)return lockScreen(false);
    const saved=Number(choice)===lockMinutes()||rememberDelay(choice);
    launch();
    if(!saved)toast('ذخیرهٔ زمان قفل ممکن نشد. تنظیم قبلی باقی ماند.');
+   if(pw!==null&&vault.needsBioUpgrade?.())openEnrollStep(true);
  }catch(err){
    if(pending!==ctrl)return;
    pending=null;
@@ -160,7 +203,7 @@ function background(leaving=false){
  SmsBox.forgetUndo();
  for(const button of modal.querySelectorAll('.smsOriginal [aria-expanded="true"]'))button.click();
  document.documentElement.classList.add('plusAway');
- for(const field of document.querySelectorAll('input[type=password]'))field.value='';
+ for(const field of document.querySelectorAll('input[type=password],input[data-secret]')){field.value='';field.type='password'}
  if(migrationSession)leaveMigration(true);
  if(!vault?.secured()){
    if($('#accessForm')&&!$('#fileInput')){modal.close();modal.replaceChildren();releaseFile()}
@@ -168,14 +211,17 @@ function background(leaving=false){
    return;
  }
  if(studioLocked){
-   if(pending){
+   if(leaving&&pending){
     lockScreen(false);
    }
    if($('#lockDelay')){$('#lockDelay').value=String(lockMinutes());delayHint()}
    return;
  }
- const limit=lockMinutes()*60000;
- if(leaving||!limit||away&&expired(away))return lockScreen(true);
+ const mins=lockMinutes();
+ if(leaving)return lockScreen(true);
+ if(mins<0){away={wall:Date.now(),mono:performance.now(),limit:Infinity};return}
+ const limit=mins*60000;
+ if(!limit||away&&expired(away))return lockScreen(true);
  if(away)return;
  const state=away={wall:Date.now(),mono:performance.now(),limit};
  state.timer=setTimeout(()=>{if(away===state)lockScreen(true)},limit);
@@ -216,8 +262,8 @@ function accessForm(title,html,label,callback,error){
    e.preventDefault();
    if(send.disabled||studioLocked)return;
    const pw=$('#passOne')?.value,old=$('#currentPass')?.value;
-   if(pw!==undefined&&(pw.trim().length<10||pw!==$('#passTwo').value)){
-     issue.textContent='رمز باید حداقل ۱۰ نویسه باشد و با تکرار آن یکسان باشد.';return;
+   if(pw!==undefined&&(pw.trim().length<4||pw!==$('#passTwo').value)){
+     issue.textContent='پین یا رمز باید حداقل ۴ رقم/نویسه باشد و با تکرار آن یکسان باشد.';return;
    }
    send.disabled=true;issue.textContent='در حال بررسی…';
    const active=()=>!studioLocked&&modal.open&&f.isConnected&&!ctrl.signal.aborted;
@@ -226,12 +272,36 @@ function accessForm(title,html,label,callback,error){
    finally{send.disabled=false}
  };
 }
+function openEnrollStep(upgrade=false){
+   const ctrl=new AbortController();
+   modal.addEventListener('close',()=>ctrl.abort(),{once:true});
+   const heading=upgrade?'به‌روزرسانی Face ID آیفون':'فعال‌سازی Face ID';
+   const note=upgrade?'برای رفع قطعی مشکل از کار افتادن Face ID در دفعات بعد روی آیفون، یک‌بار دکمهٔ زیر را لمس کنید تا کلید جدید مقاوم ثبت شود.':'اکنون دکمهٔ زیر را لمس کنید تا پنجرهٔ Face ID یا اثر انگشت باز شود (فقط یک‌بار اسکن لازم است).';
+   show(heading,'<div id="enrollStep"><p class="rt hint">'+note+'</p>'+issueBox+'<button type="button" class="primary full mt faceIdBtn" id="enrollFaceId">'+I('faceid',22)+(upgrade?'به‌روزرسانی یک‌لمسی Face ID':'ثبت Face ID روی این دستگاه')+'</button>'+(upgrade?actionBtn('skipBioUpgrade','فعلاً رد کردن','plain'):'')+'</div>');
+   const btn=$('#enrollFaceId'),issue=$('#accessIssue');
+   if($('#skipBioUpgrade'))$('#skipBioUpgrade').onclick=()=>modal.close();
+   // Run vault.pairDevice synchronously on tap — ZERO awaits beforehand!
+   btn.onclick=()=>{
+    if(btn.disabled||studioLocked)return;
+    btn.disabled=true;issue.textContent='در انتظار تأیید Face ID…';
+    vault.pairDevice(ctrl.signal).then(mode=>{
+     if(studioLocked||!modal.open||!btn.isConnected)return;
+     securityPage();
+     toast(mode==='prf'?'Face ID سخت‌افزاری (PRF) فعال شد.':'Face ID پایدار روی این دستگاه فعال شد.');
+    }).catch(e=>{
+     if(studioLocked||!modal.open||!btn.isConnected)return;
+     btn.disabled=false;
+     issue.textContent=e?.name==='NotAllowedError'?'ثبت Face ID لغو شد یا در تنظیمات دستگاه غیرفعال است. دوباره امتحان کنید.':(e?.name==='Error'&&e.message?e.message:'ثبت کلید انجام نشد. این مرورگر را بررسی کنید یا از پین/رمز استفاده کنید.');
+    });
+   };
+}
 function securityPage(){
  if(!vault.secured()){
-   accessForm('قفل مشترک','<p class="rt hint">هر دو دفتر روی این مرورگر رمزگذاری می‌شوند و پس از بستن کامل برنامه قفل می‌شوند. رمز فراموش‌شده قابل بازیابی نیست. ابتدا یک فایل پشتیبان بگیرید.</p>'+
-   freshPass('رمز برنامه · حداقل ۱۰ نویسه')+delayField(localStorage.getItem(delayKey)===null?5:lockMinutes()),'فعال‌سازی قفل',async({pw,active,signal})=>{
+   accessForm('قفل مشترک','<p class="rt hint">هر سه بخش روی این مرورگر رمزگذاری می‌شوند و پس از بستن کامل برنامه قفل می‌شوند. پین یا رمز فراموش‌شده قابل بازیابی نیست. ابتدا یک فایل پشتیبان بگیرید.</p>'+
+   freshPass('پین عددی یا رمز برنامه')+delayField(localStorage.getItem(delayKey)===null?5:lockMinutes()),'فعال‌سازی قفل',async({pw,active,signal})=>{
      const delay=$('#lockDelay').value;
      await vault.enable(pw,key,raw,record,signal);
+     rememberPinMode(pw);
      rememberDelay(delay);
      if(document.hidden)return lockScreen(false);
      if(!studioLocked){localStorage.setItem(preference,blank?'blank':'sample');load();render();if(active())modal.close();toast('قفل هر سه بخش فعال شد.')}
@@ -239,13 +309,16 @@ function securityPage(){
    delayHint();$('#lockDelay').onchange=delayHint;return;
  }
  const paired=vault.paired();
- const modeLabel=paired?(vault.bioMode()==='idb'?'فعال · کلید امن دستگاه':'فعال · سخت‌افزاری (PRF)'):'تنظیم نشده';
+ const modeLabel=paired?(vault.bioMode()==='idb'?(vault.needsBioUpgrade?.()?'نیاز به به‌روزرسانی یک‌لمسی':'فعال · کلید پایدار دستگاه'):'فعال · سخت‌افزاری (PRF)'):'تنظیم نشده';
  show('قفل و ورود سریع','<div class="preview">'+row('قفل هر سه بخش','فعال')+row('Face ID / اثر انگشت',modeLabel)+'</div>'+
  delayField()+'<p class="rt">بستن کامل یا بارگذاری مجدد برنامه همیشه به ورود نیاز دارد.</p>'+
  actionBtn('now','قفل کردن','primary')+
- (paired?'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار هنگام باز کردن</label><p class="rt">در آیفون به دلیل سیاست امنیتی iOS، باز کردن قفل با یک لمس روی دکمهٔ Face ID انجام می‌شود.</p>'+actionBtn('removeKey','قطع ورود با Face ID','danger'):
- actionBtn('register','فعال‌سازی ورود با Face ID یا اثر انگشت')+'<p class="rt mt">پشتیبانی از کلید سخت‌افزاری (PRF) روی iOS 18+ و کلید امن غیرقابل‌استخراج روی تمام نسخه‌های آیفون و اندروید. ورود با رمز همیشه در دسترس است.</p>')+
- actionBtn('rekey','تغییر رمز برنامه'));
+ (paired?
+  (isIOS()?'<p class="rt mt">در آیفون، باز کردن قفل با یک لمس سریع روی دکمهٔ Face ID انجام می‌شود.</p>':'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار هنگام باز کردن</label>')+
+  actionBtn('repairBio','بازسازی یک‌لمسی کلید Face ID','secondary')+
+  actionBtn('removeKey','قطع ورود با Face ID','danger'):
+  actionBtn('register','فعال‌سازی ورود با Face ID یا اثر انگشت')+'<p class="rt mt">سازگار با تمام نسخه‌های آیفون، آیپد و اندروید با ذخیرهٔ پایدار کلید روی دستگاه. ورود با پین یا رمز همیشه در دسترس است.</p>')+
+ actionBtn('rekey','تغییر پین یا رمز برنامه'));
  delayHint();
  $('#lockDelay').onchange=e=>{
    if(!rememberDelay(e.target.value)){
@@ -255,37 +328,18 @@ function securityPage(){
    delayHint();
  };
  $('#now').onclick=()=>lockScreen(false);
- $('#rekey').onclick=()=>accessForm('تغییر رمز برنامه',currentPass()+freshPass('رمز جدید · حداقل ۱۰ نویسه'),'ذخیرهٔ رمز',async({pw,old,active,signal})=>{
-   await vault.change('password',old,pw,signal);if(active()){securityPage();toast('رمز تغییر کرد.')}
+ $('#rekey').onclick=()=>accessForm('تغییر پین یا رمز برنامه',currentPass()+freshPass('پین یا رمز جدید'),'ذخیرهٔ رمز',async({pw,old,active,signal})=>{
+   await vault.change('password',old,pw,signal);rememberPinMode(pw);if(active()){securityPage();toast('پین یا رمز تغییر کرد.')}
  },'رمز فعلی بررسی نشد.');
- function openEnrollStep(){
-   const ctrl=new AbortController();
-   modal.addEventListener('close',()=>ctrl.abort(),{once:true});
-   show('فعال‌سازی Face ID · گام ۲ از ۲','<div id="enrollStep"><p class="rt hint">رمز تأیید شد. اکنون دکمهٔ زیر را لمس کنید تا پنجرهٔ Face ID یا اثر انگشت باز شود (فقط یک‌بار اسکن لازم است).</p>'+issueBox+'<button type="button" class="primary full mt faceIdBtn" id="enrollFaceId">'+I('faceid',22)+'ثبت Face ID روی این دستگاه</button></div>');
-   const btn=$('#enrollFaceId'),issue=$('#accessIssue');
-   // Run vault.pairDevice synchronously on tap — ZERO awaits beforehand!
-   btn.onclick=()=>{
-    if(btn.disabled||studioLocked)return;
-    btn.disabled=true;issue.textContent='در انتظار تأیید Face ID…';
-    vault.pairDevice(ctrl.signal).then(mode=>{
-     if(studioLocked||!modal.open||!btn.isConnected)return;
-     securityPage();
-     toast(mode==='prf'?'Face ID سخت‌افزاری (PRF) فعال شد.':'Face ID با کلید امن دستگاه فعال شد.');
-    }).catch(e=>{
-     if(studioLocked||!modal.open||!btn.isConnected)return;
-     btn.disabled=false;
-     issue.textContent=e?.name==='NotAllowedError'?'ثبت Face ID لغو شد یا در تنظیمات دستگاه غیرفعال است. دوباره امتحان کنید.':(e?.name==='Error'&&e.message?e.message:'ثبت کلید انجام نشد. این مرورگر را بررسی کنید یا از رمز استفاده کنید.');
-    });
-   };
- }
  if(paired){
-   $('#autoLogin').onchange=e=>{try{localStorage.setItem(autoKey,e.target.checked?'1':'0')}catch{e.target.checked=false;toast('ذخیرهٔ تنظیم ممکن نشد.')}};
+   if($('#autoLogin'))$('#autoLogin').onchange=e=>{try{localStorage.setItem(autoKey,e.target.checked?'1':'0')}catch{e.target.checked=false;toast('ذخیرهٔ تنظیم ممکن نشد.')}};
+   $('#repairBio').onclick=()=>openEnrollStep(vault.needsBioUpgrade?.()||false);
    $('#removeKey').onclick=()=>accessForm('قطع ورود با Face ID','<p class="rt hint">کلید ورود سریع از این دفتر جدا می‌شود و کلید محلی دستگاه پاک می‌شود.</p>'+currentPass(),'قطع ورود با Face ID',async({old,active,signal})=>{
      await vault.change('remove',old,null,signal);localStorage.removeItem(autoKey);if(active())securityPage();
    },'رمز فعلی بررسی نشد.');
- }else $('#register').onclick=()=>accessForm('فعال‌سازی Face ID · گام ۱ از ۲','<p class="rt hint">ابتدا رمز فعلی برنامه را تأیید کنید تا در مرحلهٔ بعد فقط با یک‌بار اسکن Face ID ثبت شود.</p>'+currentPass(),'ادامه',async({old,active})=>{
+ }else $('#register').onclick=()=>accessForm('فعال‌سازی Face ID · گام ۱ از ۲','<p class="rt hint">ابتدا پین یا رمز فعلی برنامه را تأیید کنید تا در مرحلهٔ بعد فقط با یک‌بار اسکن Face ID ثبت شود.</p>'+currentPass(),'ادامه',async({old,active})=>{
    await vault.verify(old);
-   if(active())openEnrollStep();
+   if(active())openEnrollStep(false);
  },'رمز فعلی نادرست است.');
 }
 function activateBestRestoredBook(books){
@@ -302,12 +356,12 @@ function installPracticeBackup(d){
  const target=vault.validate(d.events,true);
  accessForm('بازیابی و رمزگذاری دفتر شخصی',
   '<div class="preview">'+row('دفتر شخصی',fa(d.events.length)+' ثبت')+row(target.summary.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی',money(target.summary.net)+' تومان')+'</div>'+
-  '<p class="rt hint">برای محافظت از این دفتر روی این دستگاه، یک رمز حداقل ۱۰ نویسه‌ای تعیین کنید. رمز فراموش‌شده قابل بازیابی نیست.</p>'+
-  freshPass('رمز برنامه روی این دستگاه · حداقل ۱۰ نویسه'),
+  '<p class="rt hint">برای محافظت از این دفتر روی این دستگاه، یک پین عددی (۴ تا ۸ رقم) یا رمز دلخواه تعیین کنید. رمز فراموش‌شده قابل بازیابی نیست.</p>'+
+  freshPass('پین یا رمز برنامه روی این دستگاه'),
   'بازیابی و رمزگذاری',async({pw,signal,active})=>{
    if(writing||!active()||vault.secured())throw Error('وضعیت دفتر تغییر کرده است.');
    writing=true;
-   try{await vault.enable(pw,'studio.practice.2',null,{events:d.events},signal)}finally{writing=false}
+   try{await vault.enable(pw,'studio.practice.2',null,{events:d.events},signal);rememberPinMode(pw)}finally{writing=false}
    if(studioLocked||document.hidden||!active())return lockScreen(false);
    localStorage.removeItem(plusResume);localStorage.setItem(preference,'blank');
    blank=true;key='studio.practice.2';load();render();window.scrollTo(0,0);
@@ -327,6 +381,7 @@ function restoreBundle(books,labels){
      device.removeItem('studio.practice.2');
     }
     await vault.install(pw,books,signal);
+    rememberPinMode(pw);
    }finally{writing=false}
    if(studioLocked||document.hidden||!active())return lockScreen(false);
    try{
@@ -417,7 +472,7 @@ function backupPage(){
  if($('#cloudBackup'))$('#cloudBackup').onclick=()=>Shared.openCloudBackup();
  if($('#prior'))$('#prior').onclick=()=>reviewRestore(record.previous.events,record.previous.at,'نسخهٔ قبلی');
  if($('#undoRestore'))$('#undoRestore').onclick=()=>reviewRestore(record.beforeRestore.events,record.beforeRestore.at,'قبل از بازیابی');
- $('#makeFile').onclick=()=>accessForm('ساخت پشتیبان رمزدار','<p class="rt hint">'+bookLabel()+' · رمز فایل را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.</p>'+freshPass('رمز فایل · حداقل ۱۰ نویسه'),'ساخت فایل',async({pw,active})=>{
+ $('#makeFile').onclick=()=>accessForm('ساخت پشتیبان رمزدار','<p class="rt hint">'+bookLabel()+' · رمز فایل را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.</p>'+freshPass('پین یا رمز فایل'),'ساخت فایل',async({pw,active})=>{
    const text=await Protection.exportFile(pw,record.events,blank,record.transfer);
    if(text.length>64*1024*1024)throw Error('حجم فایل بیشتر از حد قابل بازیابی است.');
    if(!active())return;
@@ -430,7 +485,7 @@ function backupPage(){
    '<p class="rt hint">هر نوع فایل پشتیبان کامل <b>سرمایه پلاس</b>، <b>پشتیبان تک‌دفتر</b> یا <b>خروجی کامل سرمایه، املاک و صرافی (بدون‌رمز یا رمزدار)</b> را انتخاب کنید.</p>'+
    '<label>فایل پشتیبان (.json)<input id="fileInput" type="file" accept=".json,application/json" required></label>'+
    '<div id="detectedBackupInfo" class="rt"></div>'+
-   '<div id="filePassWrap"><label>رمز فایل (اگر رمزدار است)<input type="password" dir="ltr" id="currentPass" maxlength="256" autocomplete="current-password" placeholder="برای فایل‌های بدون رمز خالی بگذارید"></label></div>',
+   '<div id="filePassWrap" class="pwField"><label for="currentPass">رمز فایل (اگر رمزدار است)</label><div class="pwWrap"><input type="password" data-secret="1" dir="ltr" id="currentPass" maxlength="256" autocomplete="current-password" placeholder="برای فایل‌های بدون رمز خالی بگذارید"><button type="button" class="pwToggle" data-pw-toggle="currentPass" aria-label="نمایش یا مخفی کردن رمز" aria-pressed="false">'+I('eye',19)+'</button></div></div>',
    'بررسی و ادامه',async({old,active})=>{
     const file=$('#fileInput').files[0];
     if(!file||file.size>64*1024*1024)throw Error('فایل باید حداکثر ۶۴ مگابایت باشد.');
@@ -441,12 +496,12 @@ function backupPage(){
     }catch{throw Error('فایل JSON معتبر نیست.')}
     if(parsed?.Meta&&parsed?.Summary)throw Error('این فایل خروجی تحلیلی Sarmaye AI است، نه فایل پشتیبان دفتر.');
     if(parsed?.format==='studio-journal-1'){
-     if(!old||old.trim().length<10)throw Error('رمز فایل پشتیبان کامل (حداقل ۱۰ نویسه) را وارد کنید.');
+     if(!old||old.trim().length<4)throw Error('پین یا رمز فایل پشتیبان کامل (حداقل ۴ رقم/نویسه) را وارد کنید.');
      try{return await recoverDevice(text,old,active)}
      catch(e){throw Error(e?.message&&e.name==='Error'?e.message:'رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}
     }
     if(parsed?.format==='sarmaye-plus-backup-1'||parsed?.format==='studio-backup-1'){
-     if(!old||old.trim().length<10)throw Error('رمز فایل پشتیبان (حداقل ۱۰ نویسه) را وارد کنید.');
+     if(!old||old.trim().length<4)throw Error('پین یا رمز فایل پشتیبان (حداقل ۴ رقم/نویسه) را وارد کنید.');
      let d;
      try{d=await Protection.importFile(old,text)}
      catch{throw Error('رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}

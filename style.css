@@ -185,7 +185,19 @@ textarea{width:100%;font:inherit;color:inherit;resize:vertical;border:1px solid 
 .loginMore>summary::-webkit-details-marker,.loginOptions>summary::-webkit-details-marker{display:none}
 .loginOptions{margin-top:10px;border-top:1px dashed var(--line);padding-top:2px}
 .loginOptions>summary{color:var(--muted);font-weight:500;font-size:.84rem}
-.lockSymbol{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 16px;border-radius:18px;background:var(--blue);color:white}
+.lockSymbol{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:var(--blue);color:white;border:0;padding:0}
+button.lockSymbol.bioSymbol{cursor:pointer;box-shadow:0 8px 20px color-mix(in srgb,var(--blue) 32%,transparent)}
+.pwField{margin-bottom:14px}
+.pwField>label{display:block;font-weight:600;font-size:.9rem;margin:0}
+#gate .pwField{margin-top:16px}
+#gate .pwField>label{margin:0}
+.pwWrap{position:relative;display:flex;align-items:center;margin-top:5px}
+.pwWrap input{margin-top:0;padding-left:48px;width:100%;min-width:0}
+.pwToggle{position:absolute;left:3px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;width:44px;height:44px;border-radius:10px;color:var(--muted);background:transparent;padding:0}
+.pwToggle[aria-pressed=true]{color:var(--blue)}
+.secretKindToggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:var(--surface-soft);margin:8px 0 12px}
+.secretKindToggle button{min-height:44px;border-radius:10px;color:var(--muted);font-size:.82rem;padding:4px 6px}
+.secretKindToggle button[aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px #11284c18;font-weight:750}
 #accessIssue:not(:empty),.hint{margin-bottom:16px;line-height:1.95}
 .fileButton{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;padding:13px}
 #fileInput{overflow:hidden;max-width:100%;font-size:.88rem;padding:10px}
@@ -871,6 +883,10 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 :root[data-theme="dark"] .excessBox{background:var(--surface-alt);border-color:#2b4170}
 :root[data-theme="dark"] .excessModes button{background:var(--surface);border-color:var(--line);color:var(--ink)}
 :root[data-theme="dark"] .excessModes button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:#9cc0ff}
+:root[data-theme="dark"] .secretKindToggle{background:var(--surface-alt)}
+:root[data-theme="dark"] .secretKindToggle button[aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+:root[data-theme="dark"] .pwToggle{color:var(--muted)}
+:root[data-theme="dark"] .pwToggle[aria-pressed=true]{color:#9cc0ff}
 :root[data-theme="dark"] #notice{background:#23355c;color:#fff}
 @media(hover:hover) and (pointer:fine){
  :root[data-theme="dark"] nav button:hover,:root[data-theme="dark"] .block:hover,:root[data-theme="dark"] .item:hover,:root[data-theme="dark"] .dueRow:hover,:root[data-theme="dark"] .legend:hover,:root[data-theme="dark"] .shortcut:hover,:root[data-theme="dark"] .reportCategory:hover{background:var(--hover-row)}
@@ -949,5 +965,9 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
  :root:not([data-theme="light"]) .excessBox{background:var(--surface-alt);border-color:#2b4170}
  :root:not([data-theme="light"]) .excessModes button{background:var(--surface);border-color:var(--line);color:var(--ink)}
  :root:not([data-theme="light"]) .excessModes button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:#9cc0ff}
+ :root:not([data-theme="light"]) .secretKindToggle{background:var(--surface-alt)}
+ :root:not([data-theme="light"]) .secretKindToggle button[aria-pressed=true]{background:var(--surface);color:#9cc0ff}
+ :root:not([data-theme="light"]) .pwToggle{color:var(--muted)}
+ :root:not([data-theme="light"]) .pwToggle[aria-pressed=true]{color:#9cc0ff}
  :root:not([data-theme="light"]) #notice{background:#23355c;color:#fff}
 }

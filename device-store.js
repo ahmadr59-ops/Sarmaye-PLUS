@@ -2,19 +2,42 @@
 // Only authenticated envelopes go in IndexedDB. A local marker prevents older
 // releases from treating a migrated vault as a new, empty installation.
 async function deviceStore(local,dbFactory=globalThis.indexedDB){
- const key='studio.protected.4',prefix='plus-idb-1:',dbName='sarmaye-plus-v1';
+ const key='studio.protected.4',prefix='plus-idb-1:',dbName='sarmaye-plus-v1',bioPrefix='plus.bio.1:';
  const unavailable=()=>Error('دسترسی به پایگاه داده ممکن نیست. داده‌های مرورگر را پاک نکنید.');
- const db=await new Promise((resolve,reject)=>{
-  const r=dbFactory.open(dbName,1);
-  r.onupgradeneeded=()=>r.result.createObjectStore('vault');
-  r.onsuccess=()=>resolve(r.result);
-  r.onerror=r.onblocked=()=>reject(unavailable());
- });
- db.onversionchange=()=>db.close();
- const read=id=>new Promise((resolve,reject)=>{
-  const r=db.transaction('vault').objectStore('vault').get(id);
-  r.onerror=()=>reject(unavailable());r.onsuccess=()=>resolve(r.result);
- });
+ let db=null,opening=null;
+ const openDb=()=>{
+  if(db)return Promise.resolve(db);
+  if(opening)return opening;
+  opening=new Promise((resolve,reject)=>{
+   const r=dbFactory.open(dbName,1);
+   r.onupgradeneeded=()=>r.result.createObjectStore('vault');
+   r.onsuccess=()=>{
+    const conn=r.result;
+    conn.onversionchange=()=>{conn.close();if(db===conn)db=null};
+    conn.onclose=()=>{if(db===conn)db=null};
+    db=conn;opening=null;resolve(conn);
+   };
+   r.onerror=r.onblocked=()=>{opening=null;reject(unavailable())};
+  });
+  return opening;
+ };
+ async function txStore(mode='readonly'){
+  let conn=await openDb();
+  try{return conn.transaction('vault',mode)}
+  catch{
+   db=null;
+   conn=await openDb();
+   return conn.transaction('vault',mode);
+  }
+ }
+ await openDb();
+ const read=async id=>{
+  const tx=await txStore('readonly');
+  return new Promise((resolve,reject)=>{
+   const r=tx.objectStore('vault').get(id);
+   r.onerror=()=>reject(unavailable());r.onsuccess=()=>resolve(r.result);
+  });
+ };
  async function fingerprint(text){
    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).join('-');
  }
@@ -63,8 +86,9 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
   const previous=entry,auth=security(text),same=lastSecurity===auth;
   const newDay=previous&&day(previous.time)<day(next.time);
   if(!entry&&marker)next.legacy=await fingerprint(marker);
-  try{await new Promise((resolve,reject)=>{
-    const tx=db.transaction('vault','readwrite'),os=tx.objectStore('vault');
+  try{
+   const tx=await txStore('readwrite'),os=tx.objectStore('vault');
+   await new Promise((resolve,reject)=>{
     const req=os.get('active');
     let conflict=false;
     req.onsuccess=()=>{
@@ -87,7 +111,8 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
     };
     tx.oncomplete=resolve;
     tx.onabort=()=>reject(tx.error?.name==='QuotaExceededError'?tx.error:Error(conflict?'دفتر در پنجرهٔ دیگری تغییر کرد. صفحه را دوباره باز کنید.':'ذخیره نشد. فضای آزاد دستگاه را بررسی کنید.'));
-  })}catch(e){
+   });
+  }catch(e){
    if(e.name!=='QuotaExceededError')throw e;
    // Never trade a successful journal save for an optional daily copy.
    if(rotate&&same&&newDay)return publish(text,false);
@@ -121,24 +146,34 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    if(!point||point.marker!==marker||security(point.text)!==lastSecurity)throw unavailable();
    return point;
   },
-  async putBioKey(id,cryptoKey){
+  async putBioKey(id,value){
    if(typeof id!=='string'||!id)throw unavailable();
+   const tx=await txStore('readwrite');
    await new Promise((resolve,reject)=>{
-    const tx=db.transaction('vault','readwrite');
-    tx.objectStore('vault').put({key:cryptoKey,time:Date.now()},'bioKey:'+id);
+    tx.objectStore('vault').put({key:value,time:Date.now()},'bioKey:'+id);
     tx.oncomplete=resolve;
     tx.onerror=tx.onabort=()=>reject(unavailable());
    });
+   if(typeof value==='string'){
+    try{local.setItem?.(bioPrefix+id,value)}catch{}
+   }
   },
   async getBioKey(id){
    if(typeof id!=='string'||!id)return null;
-   const row=await read('bioKey:'+id);
-   return row?.key||null;
+   try{
+    const row=await read('bioKey:'+id);
+    if(row?.key)return row.key;
+   }catch{}
+   try{
+    const s=local.getItem?.(bioPrefix+id);
+    if(s){this.putBioKey(id,s).catch(()=>{});return s}
+   }catch{}
+   return null;
   },
   async clearBioKeys(keepId=''){
    const keep=keepId?'bioKey:'+keepId:'';
+   const tx=await txStore('readwrite'),os=tx.objectStore('vault');
    await new Promise((resolve,reject)=>{
-    const tx=db.transaction('vault','readwrite'),os=tx.objectStore('vault');
     const req=os.getAllKeys();
     req.onsuccess=()=>{
      for(const k of req.result||[]){
@@ -148,6 +183,17 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
     tx.oncomplete=resolve;
     tx.onerror=tx.onabort=()=>reject(unavailable());
    });
+   try{
+    if(typeof local.key==='function'&&typeof local.removeItem==='function'){
+     const keepLocal=keepId?bioPrefix+keepId:'';
+     const toDel=[];
+     for(let i=0;i<(local.length||0);i++){
+      const k=local.key(i);
+      if(typeof k==='string'&&k.startsWith(bioPrefix)&&k!==keepLocal)toDel.push(k);
+     }
+     for(const k of toDel)local.removeItem(k);
+    }
+   }catch{}
   },
   async upgrade(){if(!entry&&marker)await publish(marker)},
   async choose(){
@@ -157,7 +203,7 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
   },
   stop(){directory=null;folderStatus=''},
   status:()=>folderStatus,active:()=>!!directory,
-  close:()=>db.close()
+  close:()=>{db?.close();db=null}
  };
 }
 if(typeof module!=='undefined')module.exports=deviceStore;

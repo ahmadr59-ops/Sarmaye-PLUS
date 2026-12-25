@@ -93,7 +93,16 @@ const fs=require('node:fs'),path=require('node:path');
     const saved=performance.now()-t;
     const prev=await Protection.unlock(pw,(await db.previous()).text);
     if(prev.books[key]!==previous)throw Error('previous');
-    const reload=journalStore(await deviceStore(localStorage),Protection,Book);
+    // Verify bioKey pure-string persistence, localStorage mirror, IDB reconnect after close, and clearBioKeys cleanup.
+    await db.putBioKey('cred-a', 'secret-string-a');
+    if(localStorage.getItem('plus.bio.1:cred-a')!=='secret-string-a')throw Error('bio localStorage mirror missing');
+    db.close();
+    if(await db.getBioKey('cred-a')!=='secret-string-a')throw Error('bio get after close/reconnect failed');
+    const reopenedBio=await deviceStore(localStorage);
+    if(await reopenedBio.getBioKey('cred-a')!=='secret-string-a')throw Error('bio reload mismatch');
+    await reopenedBio.clearBioKeys('cred-keep');
+    if(await reopenedBio.getBioKey('cred-a')!==null||localStorage.getItem('plus.bio.1:cred-a')!==null)throw Error('bio clear failed');
+    const reload=journalStore(reopenedBio,Protection,Book);
     await reload.enter(pw);
     if(reload.current(key)!==v.current(key))throw Error('round trip');
     return [JSON.parse(reload.current(key)).events.length,Math.round(saved),db.getItem(v.vaultKey).length,nativeFiles];

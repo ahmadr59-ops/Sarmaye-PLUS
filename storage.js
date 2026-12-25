@@ -244,6 +244,7 @@ function journalStore(storage,codec,ledger){
  }
  function paired(){try{return !!codec.envelope(get(vaultKey)).bio}catch{return false}}
  function bioMode(){try{const b=codec.envelope(get(vaultKey)).bio;return b?(b.mode||'prf'):''}catch{return ''}}
+ function needsBioUpgrade(){try{const b=codec.envelope(get(vaultKey)).bio;return !!(b&&b.mode==='idb'&&b.v!==2)}catch{return false}}
  // Device-only sidecar. Never include an inbox or its credential in a journal or backup.
  async function inbox(k,value,seal){
    if(!session||!synced()||!isPlus(k)&&k!==keys[1])stale();
@@ -257,7 +258,17 @@ function journalStore(storage,codec,ledger){
    if(!session)stale();
    check(version);
    checkBundle(bundle);
-   const {text}=await codec.create(pw,bundle),test=await codec.unlock(pw,text);
+   let oldBio=null;
+   try{oldBio=codec.envelope(get(vaultKey)).bio}catch{}
+   let {session:newSession,text}=await codec.create(pw,bundle);
+   if(oldBio&&codec.rebindBio){
+     const rebound=await codec.rebindBio(newSession,oldBio,storage).catch(()=>null);
+     if(rebound){
+       newSession={...newSession,bio:rebound};
+       text=await codec.pack(newSession,bundle);
+     }
+   }
+   const test=await codec.unlock(pw,text);
    if(JSON.stringify(test.books)!==JSON.stringify(bundle))throw Error('بررسی بازخوانی پشتیبان ناموفق بود.');
    await locked(async()=>{
      check(version);
@@ -267,7 +278,7 @@ function journalStore(storage,codec,ledger){
      base=text;session=test.session;books=test.books;revision++;
    });
  }
- return {checkBundle,empty,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
+ return {checkBundle,empty,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,needsBioUpgrade,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);
