@@ -167,9 +167,10 @@ function chequePanel(p){
  return '<details><summary>چک‌ها · '+fa(checks.length)+'</summary>'+checks.map(x=>{
   const open=['pending','bounced'].includes(x.status);
   return '<div class="preview">'+row((x.purpose==='rent'?'اجاره':'ضمانت')+' · '+fd(x.due,{dateStyle:'short'}),money(x.amount))+
-   row(hidden?'چک':esc(x.note||'چک'),chequeStatus[x.status])+
+   row(hidden?'چک':esc([x.note||'چک',x.bank].filter(Boolean).join(' · ')),chequeStatus[x.status])+
    (open?link('clearCheque:'+x.id,'وصول و ثبت اجاره','secondary full mt'):'')+
-   (open||x.status==='held'?link('checkState:'+x.id,x.status==='held'?'استرداد ضمانت':x.status==='pending'?'ثبت برگشت چک':'بازگشت به انتظار وصول','plain full'):'')+'</div>';
+   (open||x.status==='held'?link('checkState:'+x.id,x.status==='held'?'استرداد ضمانت':x.status==='pending'?'ثبت برگشت چک':'بازگشت به انتظار وصول','plain full'):'')+
+   link('chequeEdit:'+x.id,'ویرایش چک','plain full')+'</div>';
  }).join('')+(all.state.leases[p]?link('newCheque:'+p,'ثبت چک جدید','secondary full mt'):'')+'</details>';
 }
 function handleCheque(action,id){
@@ -188,7 +189,7 @@ function handleCheque(action,id){
  const attach=available.length?'<h3>اجاره قبلاً ثبت شده؟</h3>'+available.map(r=>'<button class="secondary full mt" type="button" data-attach="'+r.id+'">اتصال بدون دریافت دوباره · '+fd(r.at,{dateStyle:'short'})+' · '+(accounts[r.account]||'شریک')+' · ماه '+r.diff.rentParts.map(x=>fa(x.index+1)).join('، ')+'</button>').join('')+'<h3 class="mt">دریافت جدید</h3>':'';
  show(clear?'وصول و ثبت اجاره':'ثبت چک','<form id="cheque">'+(clear?
   row('مبلغ چک',money(ch.amount))+attach+'<div id="chequeIncome"></div>'+('<label class="checkLine" id="distinctLabel" hidden><input type="checkbox" name="distinct">دریافت هم‌مبلغ قبلی مربوط به این چک نیست.</label>')+(byPartner?'<p>وصول توسط شریک · سهم شما به طلب اضافه می‌شود.</p>':select('account','حساب دریافت',accounts))+dueChoices(l,Book.period(l).index,'سررسید اجاره')+dateInput('when','تاریخ وصول'):
-  select('purpose','نوع چک',{rent:'اجاره',guarantee:'ضمانت'})+number('amount','مبلغ به تومان')+dateInput('due','تاریخ چک')+'<label>شماره چک<input name="note" maxlength="72"></label>')+
+  select('purpose','نوع چک',{rent:'اجاره',guarantee:'ضمانت'})+number('amount','مبلغ به تومان')+dateInput('due','تاریخ چک')+'<label>بانک<input name="bank" maxlength="48" placeholder="مثلاً ملی، ملت"></label><label>شماره چک<input name="note" maxlength="72"></label>')+
   '<p class="rt">'+(clear?'فقط اگر این اجاره قبلاً ثبت نشده است، وصول را ثبت کنید.':'ثبت چک به‌تنهایی دریافت وجه نیست.')+'</p><p id="problem" role="alert"></p><button class="primary full mt">ثبت</button></form>');
  const f=$('#cheque');
  function checkDuplicate(){
@@ -215,7 +216,7 @@ function handleCheque(action,id){
    if(checkDuplicate()&&!v.distinct)throw Error('ابتدا دریافت قبلی را بررسی کنید. برای همان دریافت از اتصال چک استفاده کنید.');
    const event={id:crypto.randomUUID(),property:p,at,lease:l.id,...(clear?
     {kind:'rent',...(byPartner?{external:true}:{account:v.account}),cheque:id,dueIndex:Number(v.dueIndex),amount:ch.amount,effective:dated(v.when,at)}:
-    {kind:'cheque',purpose:v.purpose,note:v.note.trim(),status:v.purpose==='rent'?'pending':'held',due:parseDay(v.due),amount:parse(v.amount)})};
+    {kind:'cheque',purpose:v.purpose,bank:(v.bank||'').trim(),note:v.note.trim(),status:v.purpose==='rent'?'pending':'held',due:parseDay(v.due),amount:parse(v.amount)})};
    await save([...record.events,event]);render();propertyDetails(p);
   }catch(e){if($('#problem'))$('#problem').textContent=e.message}
  };

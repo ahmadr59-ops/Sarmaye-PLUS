@@ -80,6 +80,15 @@ function upcoming(){
    '<small class="captionLine '+(over?'neg':'')+'">'+(over?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(due)+'</small></span>'+
    '<span class="dueAmount">'+money(r.amount)+'<small class="captionLine">تکراری</small></span>'+I('next',16),'dueRow')});
  }
+ for(const ch of Object.values(all.state.cheques||{})){
+  if(ch.purpose!=='rent'||!['pending','bounced'].includes(ch.status))continue;
+  const cd=Book.localDay(ch.due),d=dateKey(cd),over=ch.status==='bounced'||d<dateKey(now);
+  if(ch.status!=='bounced'&&d>dateKey(now)+7)continue;
+  lines.push({d,html:link('clearCheque:'+ch.id,
+   badge('rent',over?'rose':'amber')+'<span class="dueName">'+(ch.status==='bounced'?'چک برگشتی · ':'چک اجاره · ')+(places[ch.property]||'ملک')+
+   '<small class="captionLine '+(over?'neg':'')+'">'+(ch.status==='bounced'?'برگشتی · ':d<dateKey(now)?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(cd)+'</small></span>'+
+   '<span class="dueAmount">'+money(ch.amount)+'<small class="captionLine">وصول چک</small></span>'+I('next',16),'dueRow')});
+ }
  if(!lines.length)return '';
  lines.sort((a,b)=>a.d-b.d);
  return '<section class="panel dues"><div class="between"><h2>سررسیدها</h2><small>تومان</small></div>'+lines.slice(0,2).map(x=>x.html).join('')+

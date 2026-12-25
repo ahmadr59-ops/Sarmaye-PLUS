@@ -604,3 +604,19 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 .budgetCard .meter.over span{background:var(--red)}
 .marketManualLine{padding:9px 0;border-bottom:1px solid var(--line);font-size:.9rem}
 .stmtList{max-height:40dvh;overflow:auto;display:grid;gap:6px;margin-top:8px}
+
+/* Module 2 (Amlak-APP parity) UI components */
+.monthStrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px;margin:8px 0}
+.mCell{display:flex;align-items:center;justify-content:center;min-height:28px;border-radius:7px;font-size:.76rem;font-weight:700;border:1px solid transparent}
+.mCell.st-paid{background:#e7f8f2;color:#06735b;border-color:#bcead8}
+.mCell.st-late{background:#fff0f2;color:#b33446;border-color:#f6c7ce}
+.mCell.st-partial{background:#fff5e3;color:#9a5200;border-color:#f7dfb1}
+.mCell.st-prepaid{background:#ebf2ff;color:#284fd7;border-color:#cad9ff}
+.mCell.st-upcoming{background:#f2f4f8;color:#66758c;border-color:#e2e7f0}
+.duePick{min-height:44px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.duePick input{width:20px;height:20px;flex-shrink:0}
+.propMetaRow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.propPill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:8px;background:#f0f4fc;color:#425475;font-size:.78rem;font-weight:600}
+.propPill.sold{background:#fff0f2;color:#b33446}
+.tenCard{margin-bottom:8px}
+.tenCard .fileButton{min-height:44px;padding:0 12px;display:inline-flex;align-items:center}

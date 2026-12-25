@@ -390,6 +390,18 @@ function buildAiTables(book,scope='summary',prices={}){
    ['name','type','balance_toman','archived'],
    ...Object.entries(s.accounts).map(([id,name])=>[name,s.investments?.[id]?'investment':'bank',s.cash[id]||0,!!s.archivedAccounts?.[id]])
   ],
+  Properties:[
+   ['name','type','share_pct','value_toman','held_deposit_me','held_deposit_partner','monthly_rent','excluded'],
+   ...Object.entries(s.places).map(([id,name])=>[
+    name,B.propertyTypes[s.propertyTypes[id]]||s.propertyTypes[id]||'',
+    s.owners[id]?.share??100,s.value[id]||0,s.held[id]||0,s.partnerHeld?.[id]||0,
+    s.leases[id]?.monthly||0,!!s.placeMeta?.[id]?.excludeWealth
+   ])
+  ],
+  FX:[
+   ['currency','units','basis_toman','value_toman','realized_gain'],
+   ...Object.keys(B.names).filter(c=>s.qty[c]||s.realized[c]).map(c=>[c,s.qty[c]/100,s.basis[c],B.fxValue(s,c),s.realized[c]])
+  ],
   Loans:[
    ['name','principal_remaining','total_remaining','next_due'],
    ...Object.values(s.loans).map(l=>{
@@ -788,6 +800,11 @@ function collectNotifications(){
   const p=B.period(l,now);
   if(p.next&&keyIdx(p.next)<=todayK+7)items.push({title:'اجارهٔ '+(s.places[id]||''),sub:(keyIdx(p.next)<todayK?'معوق · ':'')+stamp(p.next)+' · '+money(p.installment)+' تومان',action:'form:rent:'+id,urgent:keyIdx(p.next)<todayK});
  }
+ for(const ch of Object.values(s.cheques||{})){
+  if(ch.purpose!=='rent'||!['pending','bounced'].includes(ch.status))continue;
+  const cd=B.localDay(ch.due),ck=keyIdx(cd);
+  if(ch.status==='bounced'||ck<=todayK+7)items.push({title:(ch.status==='bounced'?'چک برگشتی · ':'چک اجاره · ')+(s.places[ch.property]||'ملک'),sub:stamp(cd)+' · '+money(ch.amount)+' تومان',action:'clearCheque:'+ch.id,urgent:ch.status==='bounced'||ck<todayK});
+ }
  for(const r of Object.values(s.recurring||{})){
   if(r.active===false||s.recurringDone?.[r.id]?.[curM])continue;
   if(now.d>=r.day-3)items.push({title:'تکراری: '+r.name,sub:'روز '+fa(r.day)+' · '+money(r.amount)+' تومان',action:'recurring',urgent:now.d>r.day});
@@ -863,20 +880,171 @@ function openLoanEdit(id){
  };
 }
 
+function openAccountDelete(id){
+ const s=all.state;
+ const deps=all.rows.filter(e=>
+  !(e.id===id&&e.kind==='newAccount')&&
+  !(e.account===id&&e.kind==='accountMeta')&&
+  (e.account===id||e.to===id||e.id===id)
+ );
+ const recDeps=Object.values(s.recurring||{}).filter(r=>r.account===id);
+ const smsDeps=Object.values(s.smsRules||{}).filter(r=>r.account===id);
+ if(deps.length||recDeps.length||smsDeps.length){
+  show('حذف حساب · '+accounts[id],
+   '<p>این حساب دارای '+fa(deps.length+recDeps.length+smsDeps.length)+' ثبت یا قاعدهٔ وابسته است و برای حفظ دقت تاریخچهٔ مالی قابل حذف کامل نیست.</p>'+
+   '<p class="rt mt">می‌توانید ماندهٔ آن را به حساب دیگری ادغام کنید یا آن را بایگانی نمایید تا در فهرست‌های ثبت جدید نمایش داده نشود.</p>'+
+   '<div class="actions mt">'+link('accMerge:'+id,'ادغام در حساب دیگر','primary')+link('accArchive:'+id,s.archivedAccounts?.[id]?'خروج از بایگانی':'بایگانی حساب','secondary')+'</div>');
+  return;
+ }
+ confirm('حذف حساب · '+accounts[id],'این حساب هیچ تراکنش وابسته‌ای ندارد و به همراه سوابق مشخصاتش برگشت داده می‌شود.',async()=>{
+  const metas=all.rows.filter(e=>e.kind==='accountMeta'&&e.account===id).reverse();
+  const at=atNow();
+  const revs=[...metas.map(m=>({id:crypto.randomUUID(),kind:'reverse',target:m.id,at})),{id:crypto.randomUUID(),kind:'reverse',target:id,at}];
+  await save([...record.events,...revs]);
+ });
+}
+
+function openLoanRelink(loanId){
+ const l=all.state.loans[loanId];if(!l)return;
+ const cands=all.rows.filter(r=>r.kind==='expense'&&canConvert(r)).reverse();
+ show('اتصال هزینهٔ بانکی به قسط · '+esc(l.name),
+  (cands.length?'<p class="rt">یکی از هزینه‌های بانکی ثبت‌شده را انتخاب کنید تا بدون تغییر ماندهٔ حساب، به عنوان پرداخت قسط بازثبت شود.</p>'+
+   cands.map(r=>'<button type="button" class="choice full mt" data-relink="'+r.id+'"><div><b>'+describe(r)+'</b><small class="captionLine">'+fd(r.at)+' · '+accounts[r.account]+'</small></div><b class="value">'+money(r.amount)+'</b></button>').join(''):
+   '<p class="empty">هزینهٔ بانکی قابل اتصالی پیدا نشد.</p>')+
+  link('loanDetail:'+loanId,'بازگشت به وام','plain full mt'));
+ modal.querySelectorAll('[data-relink]').forEach(b=>b.onclick=()=>{
+  const r=all.rows.find(x=>x.id===b.dataset.relink);if(!r)return;
+  const t=Book.localDay(r.at);
+  payForm(loanId,{account:r.account,amount:r.amount,flow:r.diff.flow,receipt:r.receipt,old:r,when:[t.y,t.m,t.d].join('/')});
+ });
+}
+
+// ---- 9b. Google Drive / Sheets OAuth2 Atomic Publisher ----
+const aiDrive = (()=>{
+ const MIME='application/vnd.google-apps.spreadsheet';
+ const FILES='https://www.googleapis.com/drive/v3/files';
+ const SHEETS='https://sheets.googleapis.com/v4/spreadsheets/';
+ const FIELDS='id,mimeType,ownedByMe,shared,trashed,appProperties,driveId,permissions(type,role,deleted)';
+ const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{8,180}$/.test(id);
+ const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ async function hashObj(v){
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)));
+  return Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ function assertPrivate(file,config){
+  if(!validId(file.id)||file.id!==config.file||file.mimeType!==MIME||file.trashed!==false)throw Error('فایل Google Sheets پیدا نشد یا حذف شده است.');
+  if(file.ownedByMe!==true||file.shared!==false||file.driveId||file.appProperties?.sarmayeExport!==config.tag||
+   file.permissions?.length!==1||file.permissions[0].type!=='user'||file.permissions[0].role!=='owner'||file.permissions[0].deleted)
+   throw Error('حریم خصوصی فایل Google Sheets تأیید نشد. دسترسی اشتراکی نباید فعال باشد.');
+ }
+ function cellVal(v){
+  if(v===null||v===undefined)return {};
+  if(typeof v==='number'&&Number.isFinite(v))return {userEnteredValue:{numberValue:v}};
+  if(typeof v==='boolean')return {userEnteredValue:{boolValue:v}};
+  return {userEnteredValue:{stringValue:String(v)}};
+ }
+ function batch(tables,oldIds){
+  const used=new Set(oldIds);
+  const newId=()=>{let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff}while(used.has(n));used.add(n);return n};
+  const guard=newId();
+  const requests=[{addSheet:{properties:{sheetId:guard,title:'Stage_'+guard}}},...oldIds.map(sheetId=>({deleteSheet:{sheetId}}))];
+  for(const [title,rows] of Object.entries(tables)){
+   const sheetId=newId(),width=rows[0]?.length||1;
+   requests.push(
+    {addSheet:{properties:{sheetId,title,gridProperties:{rowCount:Math.max(rows.length,2),columnCount:width,frozenRowCount:1}}}},
+    {updateCells:{start:{sheetId,rowIndex:0,columnIndex:0},rows:rows.map(r=>({values:r.map(cellVal)})),fields:'userEnteredValue'}},
+    {repeatCell:{range:{sheetId,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{backgroundColor:{red:0.07,green:0.25,blue:0.45},textFormat:{bold:true,foregroundColor:{red:1,green:1,blue:1}}}},fields:'userEnteredFormat(backgroundColor,textFormat)'}},
+    {updateDimensionProperties:{range:{sheetId,dimension:'COLUMNS',startIndex:0,endIndex:width},properties:{pixelSize:200},fields:'pixelSize'}}
+   );
+  }
+  requests.push({deleteSheet:{sheetId:guard}});
+  return {requests};
+ }
+ function decode(data){
+  const tables=Object.create(null),ids=[];
+  if(!Array.isArray(data?.sheets)||!data.sheets.length)throw Error('پاسخ Google Sheets نامعتبر است.');
+  for(const sheet of data.sheets){
+   const {title,sheetId}=sheet.properties;
+   if(!Number.isInteger(sheetId)||Object.hasOwn(tables,title))throw Error('ساختار تب‌های Google Sheets نامعتبر است.');
+   ids.push(sheetId);
+   const rows=(sheet.data?.[0]?.rowData||[]).map(r=>(r.values||[]).map(c=>{
+    const v=c.userEnteredValue;if(!v)return null;
+    if(Object.hasOwn(v,'formulaValue'))throw Error('فرمول غیرمجاز در فایل مقصد یافت شد.');
+    return v.stringValue??v.numberValue??v.boolValue??null;
+   }));
+   const width=rows[0]?.length||0;
+   for(const row of rows){while(row.length<width)row.push(null)}
+   tables[title]=rows;
+  }
+  return {tables,ids};
+ }
+ async function publish({token,tables,config,persist}){
+  if(!token||typeof token!=='string')throw Error('توکن OAuth معتبر نیست.');
+  if(!/^[0-9a-f]{32}$/.test(config.tag||''))config.tag=nonce();
+  async function req(url,body){
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),30000);
+   try{
+    const res=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body,signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+    if(!res.ok)throw Error('خطای Google API ('+res.status+') — مجوز یا اتصال را بررسی کنید.');
+    return await res.json();
+   }finally{clearTimeout(timer)}
+  }
+  const saveCfg=patch=>{Object.assign(config,patch);if(persist)persist(config)};
+  if(!config.file){
+   if(config.creating){
+    const q=encodeURIComponent("appProperties has { key='sarmayeExport' and value='"+config.tag+"' } and trashed=false");
+    const list=await req(FILES+'?spaces=drive&fields=files(id)&q='+q);
+    if(list.files?.length!==1)throw Error('نتیجهٔ ایجاد فایل قبلی مشخص نیست. لطفاً دوباره امتحان کنید.');
+    saveCfg({file:list.files[0].id,creating:false});
+   }else{
+    saveCfg({creating:true});
+    const made=await req(FILES+'?fields=id',JSON.stringify({name:'Sarmaye AI · '+config.tag.slice(0,8),mimeType:MIME,appProperties:{sarmayeExport:config.tag}}));
+    if(!validId(made.id))throw Error('ساخت فایل در Google Drive ناموفق بود.');
+    saveCfg({file:made.id,creating:false});
+   }
+  }
+  const inspect=async()=>assertPrivate(await req(FILES+'/'+config.file+'?fields='+FIELDS),config);
+  const read=async()=>decode(await req(SHEETS+config.file+'?fields=sheets(properties(sheetId,title),data(rowData(values(userEnteredValue))))'));
+  await inspect();
+  const current=await read();
+  const history=current.tables.History||[['snapshot_utc','scope','events']];
+  const metaMap=Object.fromEntries((tables.Meta||[]).slice(1));
+  const nextTables={...tables,History:[...history.slice(-19),[metaMap.snapshot_utc||new Date().toISOString(),metaMap.scope||'summary',metaMap.event_count||0]]};
+  const body=JSON.stringify(batch(nextTables,current.ids));
+  if(new TextEncoder().encode(body).length>8000000)throw Error('حجم داده‌ها از سقف Google Sheets بیشتر است.');
+  const expectedDigest=await hashObj(nextTables);
+  await inspect();
+  await req(SHEETS+config.file+':batchUpdate',body);
+  const verified=await read();
+  const actualDigest=await hashObj(verified.tables);
+  if(actualDigest!==expectedDigest)throw Error('بررسی بازخوانی داده‌های ارسالی ناموفق بود.');
+  saveCfg({lastAt:new Date().toISOString(),lastDigest:expectedDigest});
+  return {fileId:config.file,url:'https://docs.google.com/spreadsheets/d/'+config.file+'/edit',digest:expectedDigest};
+ }
+ return {validId,nonce,assertPrivate,batch,decode,publish};
+})();
+
 function openAiPanel(){
  const prices=unitPriceMap();
  const aiCfgKey='plus.ai.1.client';
+ const aiDriveKey='plus.ai.1.drive';
  let savedClient='';try{savedClient=localStorage.getItem(aiCfgKey)||''}catch{}
+ const loadCfg=()=>{try{return JSON.parse(localStorage.getItem(aiDriveKey)||'{}')||{}}catch{return {}}};
+ const saveCfg=c=>{try{localStorage.setItem(aiDriveKey,JSON.stringify(c))}catch{}};
+ const existingCfg=loadCfg();
  show('Sarmaye AI · تحلیل هوشمند و خروجی',
   '<p class="rt">ساخت گزارش ساخت‌یافته روی همین دستگاه بدون ارسال اطلاعات. می‌توانید خروجی JSON بگیرید، دستور تحلیلگر را کپی کنید یا به Google Sheets خصوصی متصل شوید.</p>'+
-  select('aiScope','محدودهٔ گزارش',{summary:'خلاصهٔ مالی و نقدینگی (پیشنهادی)',full:'کامل با ریز تراکنش‌ها'},'summary')+
+  select('aiScope','محدودهٔ گزارش',{summary:'خلاصهٔ مالی، املاک، ارز و نقدینگی (پیشنهادی)',full:'کامل با ریز تراکنش‌ها'},'summary')+
   '<div class="actions"><button type="button" id="aiCheck" class="primary">بررسی روی دستگاه</button><button type="button" id="aiDownload" class="secondary">دانلود کارپوشهٔ JSON</button><button type="button" id="aiPrompt" class="secondary">کپی دستور تحلیلگر</button></div>'+
-  '<div id="aiOut" class="mt"></div>'+
-  '<details class="mt"><summary>ارسال به Google Drive / Sheets (اختیاری)</summary>'+
-  '<p class="rt">با شناسهٔ OAuth وب خود، فایل خصوصی Google Sheets بسازید. هیچ کلید خصوصی ذخیره نمی‌شود.</p>'+
+  '<div id="aiOut" class="mt">'+(existingCfg.file?'<a class="secondary full fileButton" href="https://docs.google.com/spreadsheets/d/'+esc(existingCfg.file)+'/edit" target="_blank" rel="noopener noreferrer">باز کردن آخرین Google Sheet خصوصی</a>':'')+'</div>'+
+  '<details class="mt"><summary>اتصال و ارسال به Google Sheets خصوصی</summary>'+
+  '<p class="rt">با شناسهٔ OAuth وب خود (یا توکن دسترسی موقت) گزارش را به‌صورت خصوصی و اتمیک به Google Sheets ارسال کنید. هیچ کلید یا توکنی ذخیره نمی‌شود.</p>'+
   '<label>Google OAuth Client ID<input id="aiClient" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" value="'+esc(savedClient)+'"></label>'+
-  '<button type="button" id="aiSaveClient" class="secondary full mt">ذخیرهٔ Client ID</button>'+
-  '<small class="rt" style="display:block;margin-top:8px">نشانی مجاز OAuth: <bdi dir="ltr">'+esc(location.origin)+'</bdi></small></details>');
+  '<div class="actions"><button type="button" id="aiSaveClient" class="secondary">ذخیرهٔ Client ID</button><button type="button" id="aiOauthSend" class="primary">اتصال با Google و ارسال به Sheets</button></div>'+
+  '<details class="mt"><summary>ارسال با توکن OAuth دستی (اختیاری)</summary>'+
+  '<label>توکن دسترسی موقت (فقط در حافظهٔ نشست)<input id="aiToken" type="password" dir="ltr" autocomplete="off" placeholder="ya29..."></label>'+
+  '<button type="button" id="aiTokenSend" class="secondary full mt">ارسال با این توکن</button></details>'+
+  '<small class="rt" style="display:block;margin-top:8px">نشانی مجاز OAuth: <bdi dir="ltr">'+esc(location.origin+location.pathname)+'</bdi></small></details>');
  $('#aiCheck').onclick=()=>{
   const tables=buildAiTables(all,$('[name=aiScope]').value,prices);
   $('#aiOut').innerHTML='<div class="preview">'+Object.entries(tables).map(([k,rows])=>row(k,fa(rows.length-1)+' ردیف')).join('')+'</div>';
@@ -894,6 +1062,48 @@ function openAiPanel(){
  $('#aiSaveClient').onclick=()=>{
   const v=$('#aiClient').value.trim();
   try{localStorage.setItem(aiCfgKey,v);toast('تنظیم ذخیره شد.')}catch{toast('ذخیره نشد.')}
+ };
+ async function runPublish(token){
+  const out=$('#aiOut');
+  out.innerHTML='<p class="rt">در حال ارسال و راستی‌آزمایی فایل خصوصی در Google Drive…</p>';
+  try{
+   const cfg=loadCfg();
+   const tables=buildAiTables(all,$('[name=aiScope]').value,prices);
+   const res=await aiDrive.publish({token,tables,config:cfg,persist:saveCfg});
+   out.innerHTML='<div class="preview">'+row('وضعیت ارسال','موفق و تأییدشده')+row('امضای صحت',res.digest.slice(0,12))+'</div><a class="primary full mt fileButton" href="'+esc(res.url)+'" target="_blank" rel="noopener noreferrer">باز کردن Google Sheet</a>';
+   toast('گزارش در Google Sheets ذخیره شد.');
+  }catch(err){out.innerHTML='<p class="neg">'+esc(err.message)+'</p>'}
+ }
+ $('#aiTokenSend').onclick=()=>{
+  const t=$('#aiToken').value.trim();
+  if(!t)return toast('توکن را وارد کنید.');
+  $('#aiToken').value='';
+  runPublish(t);
+ };
+ $('#aiOauthSend').onclick=()=>{
+  const clientId=$('#aiClient').value.trim();
+  if(!clientId)return toast('ابتدا Google OAuth Client ID را وارد کنید.');
+  const state=aiDrive.nonce();
+  const redirect=location.origin+location.pathname;
+  const authUrl='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({
+   client_id:clientId,redirect_uri:redirect,response_type:'token',
+   scope:'https://www.googleapis.com/auth/drive.file',state,prompt:'consent'
+  }).toString();
+  const pop=window.open(authUrl,'sarmaye_oauth','width=520,height=640');
+  if(!pop)return toast('پنجرهٔ ورود Google توسط مرورگر مسدود شد. از توکن دستی استفاده کنید.');
+  const started=Date.now();
+  const poll=setInterval(()=>{
+   if(pop.closed||Date.now()-started>180000){clearInterval(poll);return}
+   try{
+    if(pop.location.origin===location.origin&&pop.location.hash.includes('access_token=')){
+     const hash=new URLSearchParams(pop.location.hash.slice(1));
+     const token=hash.get('access_token'),gotState=hash.get('state');
+     pop.close();clearInterval(poll);
+     if(gotState!==state||!token)return toast('تطابق امنیتی OAuth ناموفق بود.');
+     runPublish(token);
+    }
+   }catch{}
+  },500);
  };
 }
 
@@ -935,6 +1145,6 @@ function attachAmountHelper(inputEl,formEl,onChange){
  refresh();
 }
 
-return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,unitPriceMap,liveAccountValue,openAccountEdit,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openAiPanel,attachAmountHelper};
+return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanRelink,openAiPanel,attachAmountHelper};
 })();
 if(typeof module!=='undefined')module.exports=Finance;

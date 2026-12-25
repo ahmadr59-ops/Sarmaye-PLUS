@@ -6,9 +6,17 @@ function dueChoices(l,index,label){
  });
  return select('dueIndex',label,choices,String(index));
 }
-function dueRows(l){
+function dueRows(l,selectable=false){
  const current=Book.period(l).due;
- return l.schedule.map((s,i)=>row(fa(i+1)+' · '+stamp(s.date)+(l.variable?' · '+money(s.amount):''),s.amount===s.paid?'تسویه':(s.paid?'مانده ':i<current?'سررسیدشده ':'آتی ')+money(s.amount-s.paid))).join('');
+ return l.schedule.map((s,i)=>{
+  const left=s.amount-s.paid;
+  const label=fa(i+1)+' · '+stamp(s.date)+(l.variable?' · '+money(s.amount):'');
+  const status=left===0?'تسویه':(s.paid?'مانده ':i<current?'سررسیدشده ':'آتی ')+money(left);
+  if(selectable&&left>0){
+   return '<label class="checkLine between duePick"><span class="right"><input type="checkbox" data-loan-due="'+i+'" data-rem="'+left+'"><span>'+label+'</span></span><b>'+status+'</b></label>';
+  }
+  return row(label,status);
+ }).join('');
 }
 function canEditPayment(e){
  if(!e||migrationSession||e.kind!=='payment'||e.receipt||e.link)return false;
@@ -18,9 +26,16 @@ function canEditPayment(e){
 function editPayment(id){
  const e=all.rows.find(r=>r.id===id);
  if(!canEditPayment(e))return;
+ const pos=all.rows.findIndex(r=>r.id===id);
+ const laterPays=all.rows.slice(pos+1).filter(r=>r.kind==='payment'&&r.loan===e.loan);
+ if(laterPays.some(r=>r.receipt||r.link||record.transfer&&record.events.slice(0,record.transfer.count).some(x=>x.id===r.id))){
+  return toast('پرداخت بعدی به پیامک یا سابقهٔ قفل‌شده متصل است. ابتدا آن را بررسی کنید.');
+ }
  try{
-  const events=[...record.events,{kind:'reverse',target:id,id:crypto.randomUUID(),at:atNow()}];
-  payForm(e.loan,null,{e,events,book:readBook(events)});
+  const at=atNow();
+  const revLater=[...laterPays].reverse().map(r=>({kind:'reverse',target:r.id,id:crypto.randomUUID(),at}));
+  const events=[...record.events,...revLater,{kind:'reverse',target:id,id:crypto.randomUUID(),at}];
+  payForm(e.loan,null,{e,events,book:readBook(events),laterPays});
  }catch{toast('ابتدا ثبت‌های وابسته را بررسی کنید.')}
 }
 function orderName(o){

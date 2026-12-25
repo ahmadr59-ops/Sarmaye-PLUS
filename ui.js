@@ -33,7 +33,8 @@ let key=currentKey();
 let renderedEvents=null,renderedBlank=null;
 const readBook=events=>Book.read(events,blank);
 const setup=['renewal','newAccount','newPlace','lease'];
-const sections={accountMeta:'finance',balanceAdjust:'finance',mergeAccount:'finance',categoryConfig:'finance',recurring:'finance',recurringSkip:'finance',loanMeta:'finance',smsRule:'finance',wealthPlan:'finance',recoverCost:'property',propertyMirror:'finance',fxCount:'exchange',budget:'finance',cheque:'property',chequeState:'property',fxSpend:'exchange',fxSwap:'exchange',fxStart:'exchange',payPartner:'property',closeLease:'property',investMark:'finance',investDelta:'finance',bankRecord:'finance',priorFx:'exchange',priorRent:'property',priorDeposit:'property',fxMark:'exchange',relocate:'exchange',custody:'exchange',renewal:'property',order:'exchange',settle:'exchange',deliver:'exchange',balanceCheck:'finance',loan:'finance',payment:'finance',sms:'finance',newAccount:'finance',newPlace:'property',lease:'property'};
+const sections={placeMeta:'property',leaseMeta:'property',tenantRecord:'property',propertyConfig:'property',chequeMeta:'property',rentTarget:'property',accountMeta:'finance',balanceAdjust:'finance',mergeAccount:'finance',categoryConfig:'finance',recurring:'finance',recurringSkip:'finance',loanMeta:'finance',smsRule:'finance',wealthPlan:'finance',recoverCost:'property',propertyMirror:'finance',fxCount:'exchange',budget:'finance',cheque:'property',chequeState:'property',fxSpend:'exchange',fxSwap:'exchange',fxStart:'exchange',payPartner:'property',closeLease:'property',investMark:'finance',investDelta:'finance',bankRecord:'finance',priorFx:'exchange',priorRent:'property',priorDeposit:'property',fxMark:'exchange',relocate:'exchange',custody:'exchange',renewal:'property',order:'exchange',settle:'exchange',deliver:'exchange',balanceCheck:'finance',loan:'finance',payment:'finance',sms:'finance',newAccount:'finance',newPlace:'property',lease:'property'};
+const configKinds=new Set(['accountMeta','categoryConfig','recurring','recurringSkip','loanMeta','smsRule','wealthPlan','placeMeta','leaseMeta','tenantRecord','propertyConfig','chequeMeta','rentTarget']);
 const actionsTitle={renewal:'تمدید قرارداد',newAccount:'حساب جدید',newPlace:'ملک جدید',lease:'قرارداد اجاره'};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});
@@ -130,6 +131,21 @@ function allocation(){
 }
 function describe(e){
  const k=e.kind,c=e.currency;
+ if(k==='placeMeta')return 'ویرایش مشخصات · '+(places[e.property]||'ملک');
+ if(k==='leaseMeta')return 'ویرایش قرارداد · '+(places[e.property]||'ملک');
+ if(k==='tenantRecord')return 'مستأجر · '+esc(e.name||'حذف');
+ if(k==='propertyConfig')return 'تنظیمات یادآور املاک';
+ if(k==='chequeMeta')return 'ویرایش چک · '+(places[e.property]||'ملک');
+ if(k==='rentTarget')return 'تغییر ماه اجاره · '+(places[e.property]||'ملک');
+ if(k==='accountMeta')return 'ویرایش حساب · '+(accounts[e.account]||'حساب');
+ if(k==='balanceAdjust')return 'اصلاح مانده · '+(accounts[e.account]||'حساب');
+ if(k==='mergeAccount')return 'ادغام به '+(accounts[e.to]||'حساب');
+ if(k==='categoryConfig')return (e.deleted?'حذف دسته · ':'دسته · ')+esc(e.name||'');
+ if(k==='recurring')return (e.deleted?'حذف تکراری · ':'تکراری · ')+esc(e.name||'');
+ if(k==='recurringSkip')return 'رد نوبت تکراری';
+ if(k==='loanMeta')return 'ویرایش وام · '+esc(all.state.loans[e.loan]?.name||e.name||'');
+ if(k==='smsRule')return (e.deleted?'حذف قاعده پیامک':'قاعده پیامک · '+esc(e.keyword||''));
+ if(k==='wealthPlan')return 'به‌روزرسانی برنامهٔ نقدینگی';
  if(k==='recoverCost')return types[k]+' · '+places[e.property];
  if(k==='propertyMirror')return types[k]+' · '+accounts[e.account];
  if(k==='fxCount')return 'شمارش '+names[c]+' · '+(hidden?'محل':esc(e.location));
@@ -163,12 +179,13 @@ function describe(e){
 }
 function item(e,account){
  const k=e.kind,clr=fx.includes(k)?'purple':e.diff.income?'teal':e.diff.expense?'rose':'';
- const label=({fxCount:'بدون تغییر موجودی',budget:'سقف ماهانه',cheque:'بدون اثر بانکی',chequeState:'بدون اثر بانکی',fxStart:'بهای اولیه',fxSpend:'بهای مصرف',fxSwap:'تبدیل',closeLease:'قرارداد',priorRent:'رسید املاک',priorDeposit:'رسید املاک',priorFx:'بهای تمام‌شده',fxMark:'بدون اثر نقدی',relocate:'انتقال داخلی',custody:'صرافی',order:'مبلغ نهایی',deliver:'ارزش معامله',renewal:'اجارهٔ ماهانه',balanceCheck:'طبق اعلام بانک',loan:e.installments?'قسط اول':'مبلغ هر قسط',newPlace:'ارزش اولیه',newAccount:'ماندهٔ اولیه',lease:'اجارهٔ ماهانه'})[k]||(k==='mark'||k==='rate'?'ارزش‌گذاری':k==='transfer'?'انتقال داخلی':e.external?'خارج از بانک':accounts[e.account]);
- return link('detail:'+e.id,badge(art(k),clr)+'<div class="main">'+describe(e)+'<small>'+fd(e.at)+'<span class="mobileAccount"> · '+(k==='transfer'?accounts[e.account]:label)+'</span></small></div><span class="acc muted">'+(k==='transfer'?accounts[e.account]:label)+'</span><div class="value '+(e.diff.income?'pos':e.diff.expense?'neg':'')+'">'+(k==='closeLease'?'تسویه':k==='fxSwap'?money(e.received/100)+' '+names[e.dest]:['relocate','fxCount'].includes(k)?money(e.amount/100)+'<small>'+names[e.currency]+'</small>':k==='custody'?fa(e.amount)+' محل':(e.diff.flow?signed(e.to&&account===e.to?e.amount:e.diff.flow):money(k==='fxSpend'?e.diff.expense:k==='order'?all.state.orders[e.id].total:e.amount))+'<small>تومان</small>')+'</div>'+I('next',16),'item');
+ const label=({placeMeta:'ویرایش ملک',leaseMeta:'قرارداد',tenantRecord:'دفترچه مستأجران',propertyConfig:'تنظیمات',chequeMeta:'چک',rentTarget:'تخصیص اجاره',accountMeta:'ویرایش حساب',balanceAdjust:'اصلاح مانده',mergeAccount:'ادغام حساب',categoryConfig:'تنظیمات',recurring:'تکراری',recurringSkip:'رد نوبت',loanMeta:'ویرایش وام',smsRule:'قاعده پیامک',wealthPlan:'نقدینگی',fxCount:'بدون تغییر موجودی',budget:'سقف ماهانه',cheque:'بدون اثر بانکی',chequeState:'بدون اثر بانکی',fxStart:'بهای اولیه',fxSpend:'بهای مصرف',fxSwap:'تبدیل',closeLease:'قرارداد',priorRent:'رسید املاک',priorDeposit:'رسید املاک',priorFx:'بهای تمام‌شده',fxMark:'بدون اثر نقدی',relocate:'انتقال داخلی',custody:'صرافی',order:'مبلغ نهایی',deliver:'ارزش معامله',renewal:'اجارهٔ ماهانه',balanceCheck:'طبق اعلام بانک',loan:e.installments?'قسط اول':'مبلغ هر قسط',newPlace:'ارزش اولیه',newAccount:'ماندهٔ اولیه',lease:'اجارهٔ ماهانه'})[k]||(k==='mark'||k==='rate'?'ارزش‌گذاری':k==='transfer'?'انتقال داخلی':e.external?'خارج از بانک':accounts[e.account]);
+ const right=configKinds.has(k)?(k==='recurring'&&!e.deleted?money(e.amount)+'<small>تومان</small>':'ثبت تنظیمات'):k==='closeLease'?'تسویه':k==='fxSwap'?money(e.received/100)+' '+names[e.dest]:['relocate','fxCount'].includes(k)?money(e.amount/100)+'<small>'+names[e.currency]+'</small>':k==='custody'?fa(e.amount)+' محل':(e.diff.flow?signed(e.to&&account===e.to?e.amount:e.diff.flow):money(k==='fxSpend'?e.diff.expense:k==='order'?all.state.orders[e.id].total:e.amount))+'<small>تومان</small>';
+ return link('detail:'+e.id,badge(art(k),clr)+'<div class="main">'+describe(e)+'<small>'+fd(e.at)+'<span class="mobileAccount"> · '+(k==='transfer'?accounts[e.account]:label)+'</span></small></div><span class="acc muted">'+(k==='transfer'?accounts[e.account]:label)+'</span><div class="value '+(e.diff.income?'pos':e.diff.expense?'neg':'')+'">'+right+'</div>'+I('next',16),'item');
 }
 function items(rows,account){return rows.length?[...rows].reverse().map(e=>item(e,account)).join(''):'<div class="empty">موردی پیدا نشد.</div>'}
 function recent(){
- const rows=all.rows.filter(e=>page==='home'||page==='finance'&&e.diff.flow||pageOf(e.kind)===page);
+ const rows=all.rows.filter(e=>!configKinds.has(e.kind)&&(page==='home'||page==='finance'&&e.diff.flow||pageOf(e.kind)===page));
  return '<div class="panel activities"><div class="between"><h2>آخرین فعالیت‌ها</h2>'+link('list:'+page,'مشاهده همه','plain')+'</div>'+items(rows.slice(-5))+'</div>';
 }
 function card(label,val,ic,cl=''){return '<div class="panel"><div class="right">'+badge(ic,cl)+'<h3>'+label+'</h3></div><div class="balance">'+money(val)+'<small>تومان</small></div></div>'}
@@ -208,7 +225,21 @@ function currencies(){
 }
 function estatePage(){
  const s=all.state;
- return '<div class="panel between"><h2>ارزش املاک</h2><b>'+money(all.summary.property)+' <small>تومان</small></b></div>'+actions()+'<div class="workspace"><div>'+buttonPanel('ملک‌ها','form:newPlace','ملک جدید',Object.entries(places).map(([p,n])=>link('place:'+p,'<div>'+n+'<small style="display:block">'+(s.owners[p]?'سهم من '+money(s.owners[p].share)+'٪ · ':'')+leaseLabel(p)+'</small></div><span class="right">'+money(s.value[p])+'<small>تومان</small>'+I('next',16)+'</span>','block between')).join(''))+ '</div>'+recent()+'</div>'
+ const tools='<div class="actions">'+link('tenants','مستأجران و یادآورها')+link('chequesView','چک‌ها')+link('propReport','گزارش بازده و ودیعه')+link('propIcs','تقویم سررسید (.ics)')+'</div>';
+ const propCard=([p,n])=>{
+  const meta=s.placeMeta?.[p]||{},l=s.leases?.[p];
+  const fullVal=s.fullValue?.[p]??(s.owners[p]?.total??s.value[p]??0);
+  const pm=Property.pricePerSqm(fullVal,meta.area);
+  const pills=[
+   Book.propertyTypes[s.propertyTypes[p]],
+   meta.usage?Property.USAGES[meta.usage]:'',
+   meta.mode==='sold'?'فروخته‌شده':meta.mode?Property.MODES[meta.mode]:'',
+   meta.area?fa(meta.area)+' متر':'',
+   pm?'متری '+money(pm):''
+  ].filter(Boolean);
+  return link('place:'+p,'<div style="min-width:0;flex:1">'+n+'<div class="propMetaRow">'+pills.map(x=>'<span class="propPill '+(x==='فروخته‌شده'?'sold':'')+'">'+esc(x)+'</span>').join('')+'</div><small style="display:block">'+(s.owners[p]?'سهم من '+money(s.owners[p].share)+'٪ · ':'')+leaseLabel(p)+'</small>'+(l?Property.monthStripHtml(l):'')+'</div><span class="right">'+money(s.value[p])+'<small>تومان</small>'+I('next',16)+'</span>','block between');
+ };
+ return '<div class="panel between"><h2>ارزش املاک</h2><b>'+money(all.summary.property)+' <small>تومان</small></b></div>'+actions()+tools+'<div class="workspace"><div>'+buttonPanel('ملک‌ها','form:newPlace','ملک جدید',Object.entries(places).map(propCard).join(''))+'</div>'+recent()+'</div>';
 }
 function render(){
  if(studioLocked)return;
@@ -357,6 +388,9 @@ function form(k,pre='',edit=null,ctx=null){
  (trade&&Object.keys(all.state.locations).length?select('loc','محل نگهداری',locationNames()):'')+
  (trade?number('quantity','مقدار ارز','',true):'')+
  number('amount',trade?'نرخ معامله برای هر واحد':k==='rate'?'نرخ روز هر واحد':k==='mark'?'ارزش روز کل ملک':'مبلغ',trade&&all.state.rates[code]?fa(all.state.rates[code]):'')+
+ (k==='rent'?select('method','روش دریافت',{transfer:'کارت یا واریز',cash:'نقد'},edit?.method||'transfer'):'')+
+ (['deposit','refund'].includes(k)&&!ctx?select('holder','طرف ودیعه',{me:'نزد من (حساب بانکی)',partner:'نزد شریک (بدون اثر بر حساب من)'},edit?.holder||'me'):'')+
+ (k==='mark'?select('source','منبع برآورد',Property.APPRAISAL_SOURCES,edit?.source||'personal')+'<div id="markPerSqm" class="rt"></div><details><summary>نرخ دستی دلار و طلا (اختیاری)</summary>'+number('usdRate','نرخ دلار در تاریخ ارزیابی (تومان)')+number('goldRate','نرخ طلای ۱۸ عیار (تومان)')+'</details>':'')+
  (k==='repair'?select('costType','نوع هزینه',{op:'جاری',cap:'سرمایه‌ای'},edit?.costType)+
  '<div id="splitCost" hidden>'+select('shareMode','تقسیم هزینه',{mine:'تماماً با من',ratio:'به نسبت مالکیت',custom:'سهم مشخص'},edit?.shareMode)+number('mine','سهم من به تومان',edit?.mine!=null?fa(edit.mine):'')+'</div>':'')+
  (trade&&!edit&&!ctx?'<label class="checkLine"><input type="checkbox" name="staged">پرداخت و تحویل جداگانه</label>':'')+
@@ -399,15 +433,24 @@ function form(k,pre='',edit=null,ctx=null){
  }
  function suggest(){
   const h=$('#agreement');if(!h)return;
-  const p=f.elements.property.value,l=prior.state.leases[p],held=prior.state.held[p];
+  const p=f.elements.property.value,l=prior.state.leases[p],held=prior.state.held[p]||0,pHeld=prior.state.partnerHeld?.[p]||0;
   let msg='',amount=0;
   h.innerHTML='';
   if(k==='rent'&&l){
    const due=Book.period(l);amount=due.installment;
    msg=!due.left?'اجارهٔ کل قرارداد دریافت شده است.':(due.arrears?'تا امروز '+fa(due.arrears)+' تومان مانده است.':'پرداخت زودتر از سررسید')+' مازاد به ماه‌های بعد می‌رسد.';
   }
-  if(k==='deposit'&&l){amount=Math.max(0,l.deposit-held);msg='ودیعهٔ توافقی '+fa(l.deposit)+' · نزد شما '+fa(held);}
-  if(k==='refund'){amount=l&&held>l.deposit?held-l.deposit:held;msg='ودیعهٔ قابل استرداد '+fa(held)+' تومان';}
+  if(k==='deposit'&&l){amount=Math.max(0,l.deposit-(held+pHeld));msg='ودیعهٔ توافقی '+fa(l.deposit)+' · نزد شما '+fa(held)+(pHeld?' · نزد شریک '+fa(pHeld):'');}
+  if(k==='refund'){
+   const byPartnerHolder=f.elements.holder?.value==='partner';
+   amount=byPartnerHolder?pHeld:(l&&held>l.deposit?held-l.deposit:held);
+   msg=byPartnerHolder?'ودیعهٔ نزد شریک '+fa(pHeld)+' تومان':'ودیعهٔ قابل استرداد نزد شما '+fa(held)+' تومان';
+  }
+  if(['deposit','refund'].includes(k)&&f.elements.holder){
+   const isP=f.elements.holder.value==='partner';
+   f.elements.account.disabled=isP;
+   f.elements.account.closest('label').hidden=!!ctx||isP;
+  }
   if(k==='rent'){
    const byPartner=prior.state.owners[p]?.collector==='partner';
    f.elements.account.disabled=byPartner;
@@ -416,6 +459,15 @@ function form(k,pre='',edit=null,ctx=null){
    else if(!Object.keys(accounts).length)msg='برای دریافت توسط خودتان ابتدا حساب بسازید.';
   }
   h.textContent=msg;if(k==='rent'&&l&&amount)h.insertAdjacentHTML('beforeend',dueChoices(l,Book.period(l).index,'بابت کدام ماه'));if(!ctx)f.elements.amount.value=amount?fa(amount):'';
+ }
+ function updateMarkSqm(){
+  if(k!=='mark'||!$('#markPerSqm'))return;
+  const area=all.state.placeMeta?.[f.elements.property.value]?.area;
+  try{
+   const v=f.elements.amount.value?parse(f.elements.amount.value):0;
+   const pm=Property.pricePerSqm(v,area);
+   $('#markPerSqm').textContent=pm?'ارزش هر متر: '+money(pm)+' تومان':'';
+  }catch{$('#markPerSqm').textContent=''}
  }
  const send=f.querySelector('[type=submit]');
  let done=false;
@@ -431,6 +483,11 @@ function form(k,pre='',edit=null,ctx=null){
      const event={...v,id,kind:k,at,...(edit?{replaces:edit.id}:{}),...(effective===at?{}:{effective}),amount:['expense','income','transfer'].includes(k)?parseCash(v.amount):parse(v.amount),note:v.note.trim()};
      if(k==='transfer')event.fee=v.fee?parse(v.fee):0;
      if(k==='rent'&&prior.state.owners[v.property]?.collector==='partner'){event.external=true;delete event.account}
+     if(['deposit','refund'].includes(k)&&v.holder==='partner'){event.external=true;event.holder='partner';delete event.account}
+     if(k==='mark'){
+       if(v.usdRate)event.usdRate=parse(v.usdRate);else delete event.usdRate;
+       if(v.goldRate)event.goldRate=parse(v.goldRate);else delete event.goldRate;
+     }
      if(k==='repair'){
        if(v.shareMode==='custom')event.mine=digits(v.mine)==='0'?0:parse(v.mine);
        else delete event.mine;
@@ -461,7 +518,7 @@ function form(k,pre='',edit=null,ctx=null){
  f.oninput=ev=>{
    const el=ev.target;
    if(el.id!=='separate')$('#separate').checked=false;
-   if(el.name==='property')suggest();splitCost();
+   if(el.name==='property'||el.name==='holder')suggest();splitCost();updateMarkSqm();
    if(el.name==='staged'){
     f.elements.account.closest('label').hidden=el.checked;
     send.textContent=el.checked?'ثبت معاملهٔ مرحله‌ای':'ثبت';
@@ -475,7 +532,7 @@ function form(k,pre='',edit=null,ctx=null){
    compute(false);
  };
  f.onsubmit=async ev=>{ev.preventDefault();compute(true)};
- suggest();splitCost();
+ suggest();splitCost();updateMarkSqm();
  if(!ctx&&!edit&&['income','expense','transfer','repair'].includes(k))f.elements.amount.focus({preventScroll:true});
  if(edit){
    for(const name of ['account','to','currency','loc','property','category','note','dueIndex']){
@@ -502,6 +559,8 @@ function detail(id){
  (e.inLink?link('unlink:'+e.inLink,'لغو تطبیق پیامک مقصد','plain full'):'')+
  migrationOrigin(id)+
  (e.note&&!hidden?Finance.extractTags(e.note).map(t=>'<span class="tagBadge">#'+esc(t)+'</span>').join(' '):'')+
+ (['rent','priorRent'].includes(e.kind)?link('rentReceipt:'+id,'تصویر رسید اجاره (PNG)','secondary full mt'):'')+
+ (['rent','priorRent'].includes(e.kind)&&all.state.leases[e.property]?.allocations?.[id]?link('rentRetarget:'+id,'تغییر ماه اجاره','secondary full mt'):'')+
  (editable(e)?link('edit:'+id,'ویرایش','secondary full mt'):'')+
  (['income','expense','transfer'].includes(e.kind)&&!hidden?link('repeat:'+id,'ثبت مشابه با تاریخ امروز','secondary full mt'):'')+
  (canEditPayment(e)?link('form:editPayment:'+id,'ویرایش پرداخت','secondary full mt'):'')+
@@ -529,7 +588,7 @@ function inspect(act,id){
    (live!=null?'<button type="button" id="applyLiveVal" class="secondary full mt">به‌روزرسانی دفتر به نرخ روز</button>':'')+
    '<div class="preview">'+row('موجودی به تومان',money(s.cash[id]))+metaRows+'</div>'+
    '<div class="actions">'+['expense','income','transfer'].map(k=>link('form:'+k+':'+id,types[k])).join('')+'</div>'+
-   '<div class="actions">'+link('accEdit:'+id,'ویرایش مشخصات')+link('balAdj:'+id,'اصلاح مانده')+link('accMerge:'+id,'ادغام حساب')+link('accArchive:'+id,s.archivedAccounts?.[id]?'خروج از بایگانی':'بایگانی')+'</div>'+
+   '<div class="actions">'+link('accEdit:'+id,'ویرایش مشخصات')+link('balAdj:'+id,'اصلاح مانده')+link('accMerge:'+id,'ادغام حساب')+link('accArchive:'+id,s.archivedAccounts?.[id]?'خروج از بایگانی':'بایگانی')+link('accDelete:'+id,'حذف حساب')+'</div>'+
    items(all.rows.filter(e=>(e.account===id&&(e.diff.flow||['investMark','investDelta'].includes(e.kind)))||e.kind==='transfer'&&e.to===id||e.id===id&&e.kind==='newAccount'),id));
   if($('#applyLiveVal'))$('#applyLiveVal').onclick=async()=>{
    try{await save([...record.events,{id:crypto.randomUUID(),kind:'investMark',at:atNow(),account:id,amount:live}]);render();inspect('account',id);toast('ارزش روز ثبت شد.')}
@@ -576,6 +635,21 @@ document.addEventListener('click',ev=>{
  case 'notifications':Finance.openNotifications();break;
  case 'ai':Finance.openAiPanel();break;
  case 'accEdit':Finance.openAccountEdit(b);break;
+ case 'accDelete':Finance.openAccountDelete(b);break;
+ case 'loanRelink':Finance.openLoanRelink(b);break;
+ case 'tenants':Property.openTenants(b||'');break;
+ case 'chequesView':Property.openChequesView(b||'open');break;
+ case 'chequeEdit':Property.openChequeEdit(b);break;
+ case 'propReport':Property.openPropertyReport();break;
+ case 'propIcs':Property.exportICS();break;
+ case 'placeEdit':Property.openPlaceEdit(b);break;
+ case 'placeDelete':Property.openPlaceDelete(b);break;
+ case 'placeRoi':Property.openPlaceRoi(b);break;
+ case 'leaseEdit':Property.openLeaseEdit(b);break;
+ case 'leaseStmt':Property.shareStatement(b).catch(e=>toast(e.message));break;
+ case 'leaseSms':Property.sendReminderSms(b);break;
+ case 'rentReceipt':Property.shareReceipt(b).catch(e=>toast(e.message));break;
+ case 'rentRetarget':Property.openRentRetarget(b);break;
  case 'balAdj':Finance.openBalanceAdjust(b);break;
  case 'accMerge':Finance.openAccountMerge(b);break;
  case 'accArchive':{
@@ -666,16 +740,28 @@ function setupForm(k,p){
    '</details>';
   tip='ماندهٔ اولیه درآمد محسوب نمی‌شود. برای حساب خالی مبلغ را خالی بگذارید.';
  }else if(k==='newPlace'){
-  body=input('name','نام ملک','مثلاً آپارتمان سرو')+select('type','نوع ملک',Book.propertyTypes,'flat')+number('amount','ارزش روز کل ملک به تومان')+'<details><summary>مالکیت شراکتی</summary>'+number('share','درصد سهم من','',true)+input('partner','نام شریک','نام')+select('collector','اجاره را چه کسی می‌گیرد؟',{me:'من',partner:'شریک'},'me')+'</details>';
+  body=input('name','نام ملک','مثلاً آپارتمان سرو')+select('type','نوع ملک',Book.propertyTypes,'flat')+number('amount','ارزش روز کل ملک به تومان')+
+   '<details><summary>مالکیت شراکتی</summary>'+number('share','درصد سهم من','',true)+input('partner','نام شریک','نام')+select('collector','اجاره را چه کسی می‌گیرد؟',{me:'من',partner:'شریک'},'me')+'</details>'+
+   '<details class="mt"><summary>مشخصات تکمیلی و اطلاعات خرید (اختیاری)</summary>'+
+   '<div class="fieldPair">'+select('usage','کاربری',Property.USAGES,'')+select('mode','وضعیت بهره‌برداری',Property.MODES,'')+'</div>'+
+   '<div class="fieldPair">'+number('area','مساحت (متر مربع)','',true)+number('yearBuilt','سال ساخت شمسی','')+'</div>'+
+   '<label>نشانی<input name="address" maxlength="160"></label>'+
+   '<label class="checkLine"><input type="checkbox" name="excludeWealth">خارج از سبد دارایی من (فروخته‌شده / مدیریتی)</label>'+
+   number('purchaseValue','قیمت کل خرید (تومان)')+
+   '<label>تاریخ خرید شمسی<input dir="ltr" name="purchaseDate" maxlength="10" placeholder="1400/6/1"></label>'+
+   number('purchaseFees','هزینه‌های جانبی خرید (تومان)')+
+   '<div id="newBuyPerSqm" class="rt"></div></details>';
   tip='این فرم برای ملکی است که از قبل دارید. پولی از حساب کم نمی‌شود.';
  }else{
-  const held=all.state.held[p];
-  body=(old?row('مستأجر',esc(old.tenant)):input('tenant','نام مستأجر','مثلاً مستأجر یک'))+
-   number('amount','اجارهٔ ماهانه به تومان',old?fa(old.monthly):'')+number('deposit','ودیعهٔ توافقی به تومان',old?fa(old.deposit):held?fa(held):'')+
+  const held=(all.state.held[p]||0)+(all.state.partnerHeld?.[p]||0);
+  const existingTenants=Object.values(all.state.tenants||{});
+  const tenSelect=!old&&existingTenants.length?select('existingTenant','انتخاب از مستأجران موجود',{'':'مستأجر جدید',...Object.fromEntries(existingTenants.map(t=>[t.id,esc(t.name)+(t.phone?' · '+esc(t.phone):'')]))},''):'';
+  body=(old?row('مستأجر',esc(old.tenant)):tenSelect+input('tenant','نام مستأجر','مثلاً مستأجر یک')+'<label>موبایل مستأجر (اختیاری)<input name="tenantPhone" dir="ltr" inputmode="tel" maxlength="24" placeholder="09..."></label>')+
+   number('amount','اجارهٔ ماهانه (برای رهن کامل ۰ بگذارید)',old?fa(old.monthly):'')+number('deposit','ودیعهٔ توافقی به تومان',old?fa(old.deposit):held?fa(held):'')+
    '<label>تاریخ شروع شمسی<input dir="ltr" name="start" required value="'+[now.y,now.m,now.d].join('/')+'" maxlength="10"></label>'+
    number('term','مدت به ماه',old?fa(old.periods.at(-1).term):'۱۲')+
    '<label class="checkLine"><input type="checkbox" name="inArrears" '+(old?.periods.at(-1).inArrears?'checked':'')+'>اولین سررسید یک ماه بعد از شروع باشد</label>';
-  tip='دریافت و بازگشت وجه را جدا ثبت کنید.'+(held?' ودیعهٔ نزد شما '+fa(held)+' تومان است.':'');
+  tip='دریافت و بازگشت وجه را جدا ثبت کنید.'+(held?' ودیعهٔ ثبت‌شده '+fa(held)+' تومان است.':'');
  }
  if(['newAccount','newPlace'].includes(k))body+='<details><summary>تاریخ ماندهٔ اولیه</summary>'+dateInput('when','تاریخ شمسی')+'</details>';
  show(actionsTitle[k]+(k==='lease'||old?' · '+places[p]:''),'<form id="setup"><p class="rt">نسخهٔ آزمایشی · مبالغ به تومان</p>'+body+'<p class="rt">'+tip+'</p><div role="alert" id="problem" class="neg"></div><button type="submit" class="primary full mt">ثبت</button></form>');
@@ -686,19 +772,38 @@ function setupForm(k,p){
   f.elements.expiry.oninput=()=>{f.elements.expiry.value=Finance.fmtExp(f.elements.expiry.value)};
  }
  if(f.elements.amount)Finance.attachAmountHelper(f.elements.amount,f);
- f.oninput=ev=>formatNumber(ev.target);
+ f.oninput=ev=>{
+  formatNumber(ev.target);
+  if(k==='newPlace'&&$('#newBuyPerSqm')){
+   const pm=Property.pricePerSqm(Number(Finance.cleanNumText(f.elements.purchaseValue?.value||'')),Number(Finance.cleanNumText(f.elements.area?.value||'')));
+   $('#newBuyPerSqm').textContent=pm?'قیمت خرید هر متر: '+money(pm)+' تومان':'';
+  }
+  if((k==='lease')&&ev.target.name==='existingTenant'){
+   const t=all.state.tenants?.[ev.target.value];
+   if(t){f.elements.tenant.value=t.name;if(f.elements.tenantPhone)f.elements.tenantPhone.value=t.phone||''}
+  }
+ };
  let submitted=false;
  f.onsubmit=async ev=>{
   ev.preventDefault();if(submitted)return;
+  let extraEvents=[];
   try{
-   const v=Object.fromEntries(new FormData(f)),event={id,at:atNow(),kind:k,amount:k==='newAccount'?parseCash(v.amount||'0'):parse(v.amount)};
+   const v=Object.fromEntries(new FormData(f)),rawAmt=Finance.cleanNumText(v.amount||'0');
+   const event={id,at:atNow(),kind:k,amount:k==='newAccount'?parseCash(v.amount||'0'):((k==='lease'||old)&&rawAmt==='0'?0:parse(v.amount))};
    if(v.when)event.effective=dated(v.when,event.at);
    if(k==='lease'||old){
     if(old)event.lease=old.id;
     const date=digits(v.start);
     if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(date))throw Error('تاریخ را به صورت سال/ماه/روز وارد کنید.');
     const [y,m,d]=date.split('/').map(Number);
-    Object.assign(event,{property:p,start:{y,m,d},inArrears:!!v.inArrears,tenant:old?old.tenant:v.tenant.trim(),deposit:v.deposit?parse(v.deposit):0,term:parse(v.term)});
+    const tenantName=old?old.tenant:v.tenant.trim();
+    const tenantId=!old?(v.existingTenant||('ten_'+crypto.randomUUID().slice(0,8))):old.tenantId;
+    if(!old&&!v.existingTenant&&v.tenantPhone){
+     extraEvents.push({id:crypto.randomUUID(),kind:'tenantRecord',at:event.at,amount:0,tenantId,name:tenantName,phone:Finance.normInput(v.tenantPhone).trim()});
+    }else if(!old&&!v.existingTenant){
+     extraEvents.push({id:crypto.randomUUID(),kind:'tenantRecord',at:event.at,amount:0,tenantId,name:tenantName,phone:''});
+    }
+    Object.assign(event,{property:p,start:{y,m,d},inArrears:!!v.inArrears,tenant:tenantName,...(tenantId?{tenantId}:{}),deposit:v.deposit?parse(v.deposit):0,term:parse(v.term)});
 
    }else{
     event.name=v.name.trim();
@@ -717,6 +822,16 @@ function setupForm(k,p){
     }
     if(k==='newPlace'){
      event.type=v.type;
+     if(v.usage)event.usage=v.usage;
+     if(v.mode)event.mode=v.mode;
+     if(v.address)event.address=v.address.trim();
+     if(v.excludeWealth||v.mode==='sold')event.excludeWealth=true;
+     if(v.area){const a=Number(Finance.cleanNumText(v.area));if(Number.isFinite(a)&&a>0)event.area=a}
+     if(v.yearBuilt){const yb=Number(Finance.cleanNumText(v.yearBuilt));if(Number.isInteger(yb)&&yb>=1200&&yb<=1500)event.yearBuilt=yb}
+     if(v.purchaseValue){
+      if(!v.purchaseDate)throw Error('تاریخ خرید را وارد کنید.');
+      event.purchase={at:parseDay(v.purchaseDate),value:parse(v.purchaseValue),fees:v.purchaseFees?parse(v.purchaseFees):0};
+     }
      if(v.share||v.partner||v.collector==='partner'){
        const share=parse(v.share,true)/100;
        event.owner={share,total:event.amount,partner:v.partner.trim(),...(v.collector==='partner'?{collector:'partner'}:{})};
@@ -724,7 +839,7 @@ function setupForm(k,p){
      }
     }
    }
-   await save([...record.events,event]);submitted=true;
+   await save([...record.events,...extraEvents,event]);submitted=true;
   }catch(err){if($('#problem'))$('#problem').textContent=err.message;return}
   page=sections[k];render();window.scrollTo(0,0);
   inspect(k==='newAccount'?'account':'place',k==='lease'||old?p:id);
@@ -747,41 +862,57 @@ function formatNumber(el){
 }
 function leaseLabel(p){
  const s=all.state,l=s.leases[p];
- if(!l)return Book.propertyTypes[s.propertyTypes[p]]+' · ودیعه '+money(s.held[p]);
+ if(!l)return Book.propertyTypes[s.propertyTypes[p]]+' · ودیعه '+money((s.held[p]||0)+(s.partnerHeld?.[p]||0));
  const d=Book.period(l);
- return d.arrears?'اجارهٔ مانده '+money(d.arrears):d.next?'سررسید بعدی '+stamp(d.next):'اجاره تسویه شده';
+ return l.monthly===0?'رهن کامل · ودیعه '+money(l.deposit):d.arrears?'اجارهٔ مانده '+money(d.arrears):d.next?'سررسید بعدی '+stamp(d.next):'اجاره تسویه شده';
 }
 function propertyDetails(p){
- const s=all.state,l=s.leases[p],held=s.held[p];
+ const s=all.state,l=s.leases[p],held=s.held[p]||0,pHeld=s.partnerHeld?.[p]||0,meta=s.placeMeta?.[p]||{};
+ const fullVal=s.fullValue?.[p]??(s.owners[p]?.total??s.value[p]??0);
+ const pm=Property.pricePerSqm(fullVal,meta.area);
+ const metaRows=(meta.usage?row('کاربری',Property.USAGES[meta.usage]||meta.usage):'')+
+  (meta.mode?row('وضعیت بهره‌برداری',Property.MODES[meta.mode]||meta.mode):'')+
+  (meta.area?row('مساحت',fa(meta.area)+' متر مربع'):'')+
+  (pm?row('ارزش هر متر مربع',money(pm)+' تومان'):'')+
+  (meta.yearBuilt?row('سال ساخت',fa(meta.yearBuilt).replace(/٬/g,'')):'')+
+  (meta.address?row('نشانی',esc(meta.address)):'')+
+  (meta.excludeWealth?row('وضعیت در سبد','خارج از ارزش کل دارایی'):'')+
+  (pHeld?row('ودیعهٔ نزد شریک',money(pHeld)+' تومان'):'');
  let lease='';
  if(l){
-  const due=Book.period(l),pct=Math.floor(l.paid*100/due.total);
+  const due=Book.period(l),pct=due.total>0?Math.floor(l.paid*100/due.total):100;
   const schedule=dueRows(l);
-  lease='<div class="leaseCard"><div class="between"><h3>'+(hidden?'قرارداد اجاره':esc(l.tenant))+'</h3><small>'+fa(l.term)+' ماه</small></div>'+
-    row('اجارهٔ ماهانه',money(l.monthly))+row('ماندهٔ سررسیدشده',money(due.arrears))+
+  lease='<div class="leaseCard"><div class="between"><h3>'+(hidden?'قرارداد اجاره':esc(l.tenant))+'</h3><small>'+fa(l.term)+' ماه'+(l.monthly===0?' · رهن کامل':'')+'</small></div>'+
+    Property.monthStripHtml(l)+
+    row('اجارهٔ ماهانه',l.monthly===0?'رهن کامل (۰)':money(l.monthly))+row('ماندهٔ سررسیدشده',money(due.arrears))+
     (due.next?row('اولین سررسید تسویه‌نشده',stamp(due.next)):row('اجاره','تسویه شده'))+
     (!hidden?'<progress max="100" value="'+pct+'" aria-label="درصد پرداخت قرارداد"></progress>':'')+
     row('کل دریافتی قرارداد',money(l.paid))+row('ماندهٔ کل قرارداد',money(due.left))+
     row('ودیعهٔ توافقی',money(l.deposit))+row('ودیعهٔ دریافتی نزد شما',money(held))+
+    (pHeld?row('ودیعهٔ نزد شریک',money(pHeld)):'')+
     (held>l.deposit?row('مازاد ودیعه برای بازگشت',money(held-l.deposit)):'')+
     (due.advance?row('پیش‌دریافت اجاره',money(due.advance)):'')+
     '<details><summary>برنامهٔ اجاره</summary>'+schedule+'</details>'+
     '<details><summary>دوره‌های قرارداد</summary>'+l.periods.map(t=>row('از '+stamp(t.start),fa(t.term)+' ماه')+row('اجارهٔ ماهانه',money(t.amount))+row('ودیعه',money(t.deposit))).join('')+'</details>'+
+    '<div class="actions">'+link('leaseEdit:'+p,'ویرایش / پایان زودهنگام','secondary')+link('leaseStmt:'+p,'صورت‌حساب PNG','secondary')+link('leaseSms:'+p,'پیامک یادآور','secondary')+'</div>'+
     link('form:renewal:'+p,'تمدید قرارداد','secondary full mt')+link('closeLease:'+p,'پایان قرارداد','plain full mt')+'</div>';
  }else lease=link('form:lease:'+p,I('add',20)+'قرارداد اجاره','secondary full mt');
- const available=['rent','deposit','refund','repair','mark'].filter(k=>k==='refund'?held:k==='rent'&&l?Book.period(l).left:k==='deposit'&&l?held<l.deposit:true);
+ const available=['rent','deposit','refund','repair','mark'].filter(k=>k==='refund'?(held||pHeld):k==='rent'&&l?Book.period(l).left:k==='deposit'&&l?(held+pHeld)<l.deposit:true);
  const btn=k=>link('form:'+k+':'+p,types[k]);
- const initialPlace=all.rows.find(e=>e.kind==='newPlace'&&e.id===p),purchase=initialPlace?.purchase;
- const prices=initialPlace?.prices;
- const valuations=prices?'<details><summary>سوابق ارزش کل ملک در املاک</summary>'+prices.slice().reverse().map(v=>row(fd(v.at,{dateStyle:'short'}),money(v.value))).join('')+'</details>':'';
- const bought=purchase?'<details><summary>خرید ملک</summary><div class="preview">'+row('تاریخ خرید',fd(purchase.at,{dateStyle:'short'}))+row('مبلغ خرید ثبت‌شده',money(purchase.value))+row('هزینه‌های خرید',money(purchase.fees))+'</div></details>':'';
+ const initialPlace=all.rows.find(e=>e.kind==='newPlace'&&e.id===p),purchase=meta.purchase!==undefined?meta.purchase:initialPlace?.purchase;
+ const prices=meta.appraisals?.length?meta.appraisals:initialPlace?.prices;
+ const valuations=prices?'<details><summary>سوابق ارزش کل ملک در املاک</summary>'+prices.slice().reverse().map(v=>row(fd(v.at,{dateStyle:'short'})+(v.source?' · '+(Property.APPRAISAL_SOURCES[v.source]||''):''),money(v.value))).join('')+'</details>':'';
+ const bought=purchase?'<details><summary>خرید ملک</summary><div class="preview">'+row('تاریخ خرید',fd(purchase.at,{dateStyle:'short'}))+row('مبلغ خرید ثبت‌شده',money(purchase.value))+row('هزینه‌های خرید',money(purchase.fees))+(meta.area?row('قیمت خرید هر متر',money(Property.pricePerSqm(purchase.value,meta.area))):'')+'</div></details>':'';
  const owner=s.owners[p],owed=s.partnerDue[p]||0;
  const shareRent=all.rows.filter(e=>['rent','priorRent'].includes(e.kind)&&e.property===p).reduce((n,e)=>Book.cashAdd(n,e.diff.income),0);
  const share=owner?'<div class="leaseCard">'+row('ارزش کل ملک',money(owner.total))+row('سهم من',money(owner.share)+'٪')+row('سهم من از اجاره',money(shareRent))+row('دریافت‌کنندهٔ اجاره',owner.collector==='partner'?'شریک':'من')+row((owner.collector==='partner'?'طلب از ':'بدهی اجاره به ')+(hidden?'شریک':esc(owner.partner)),money(Math.abs(owed)))+(s.costDue?.[p]?row('طلب بابت هزینه',money(s.costDue[p]))+link('recover:'+p,'دریافت سهم هزینه از شریک','secondary full mt'):'')+(owed?link('form:payPartner:'+p,owed<0?'دریافت از شریک':'تسویه با شریک','primary full mt'):'')+'</div>':'';
  const past=Object.values(s.closed||{}).filter(x=>x.property===p);
  const archive=past.length?'<details><summary>قراردادهای پایان‌یافته · '+fa(past.length)+'</summary>'+past.reverse().map(x=>
    '<div class="preview">'+row('مستأجر',hidden?'••••':esc(x.tenant))+row('شروع',stamp(x.periods[0].start))+row('تعداد دوره‌ها',fa(x.periods.length))+row('اجارهٔ وصول‌شده',money(x.paid))+row('ودیعهٔ توافق‌شدهٔ آخر',money(x.deposit))+'</div>').join('')+'</details>':'';
- show(places[p],'<div class="between"><span class="rt">'+Book.propertyTypes[s.propertyTypes[p]]+' · تومان</span><b>'+(owner?'ارزش سهم من · ':'')+money(s.value[p])+'</b></div>'+share+bought+valuations+lease+chequePanel(p)+archive+
+ show(places[p],'<div class="between"><span class="rt">'+Book.propertyTypes[s.propertyTypes[p]]+' · تومان</span><b>'+(owner?'ارزش سهم من · ':'')+money(s.value[p])+'</b></div>'+
+ (metaRows?'<div class="preview mt">'+metaRows+'</div>':'')+
+ '<div class="actions">'+link('placeEdit:'+p,'ویرایش مشخصات و خرید','secondary')+link('placeRoi:'+p,'بازده و ارزیابی','secondary')+link('placeDelete:'+p,'حذف ملک','plain')+'</div>'+
+ share+bought+valuations+lease+chequePanel(p)+archive+
  '<div class="actions">'+available.map(btn).join('')+'</div>'+
  '<details><summary>عملکرد ملک</summary><div class="preview">'+row('کل اجارهٔ دریافتی',money(s.rent[p]))+row('هزینه‌ها',money(s.repairs[p]))+row('خالص اجارهٔ من',signed(shareRent-s.repairs[p]))+'</div></details>'+
  (!l?row('ودیعهٔ قابل استرداد',money(held)):'')+'<h3 class="mt">گردش ملک</h3>'+items(all.rows.filter(e=>e.property===p||e.partnerParts?.some(t=>t.property===p)||e.kind==='newPlace'&&e.id===p).map(e=>{
@@ -865,7 +996,7 @@ function loanStrip(){
 }
 function loanDetails(id){
  const l=all.state.loans[id],p=Book.period(l),meta=all.state.loanMeta?.[id]||{};
- const schedule=dueRows(l);
+ const schedule=dueRows(l,true);
  show(esc(l.name),'<div class="leaseCard"><div class="between"><h3>'+(p.left?fa(l.term-p.full)+' قسط باقی مانده':'تسویه شده')+'</h3><small>تومان</small></div>'+
  (meta.lender?row('بانک / وام‌دهنده',esc(meta.lender)):'')+
  (meta.contractNo?row('شماره قرارداد',esc(meta.contractNo)):'')+
@@ -877,9 +1008,23 @@ function loanDetails(id){
  (p.advance?row('پیش‌پرداخت اقساط',money(p.advance)):'')+row('جمع اقساط مانده',money(p.left))+row('ماندهٔ اصل وام',l.principal===null?'نامشخص':money(l.principal))+
  (l.principal===null?link('form:balanceCheck:'+id,'ثبت ماندهٔ اصل طبق اعلام بانک','plain full'):'')+
  link('loanEdit:'+id,'ویرایش مشخصات و جدول اقساط','secondary full mt')+
- '<details><summary>جدول اقساط'+(l.variable?' · مبالغ و تاریخ‌های متغیر':'')+'</summary>'+schedule+'</details></div>'+
+ (p.left?link('loanRelink:'+id,'اتصال هزینهٔ بانکی قبلی به قسط','secondary full mt'):'')+
+ '<details><summary>جدول اقساط'+(l.variable?' · مبالغ و تاریخ‌های متغیر':'')+'</summary>'+schedule+'<div id="loanSelBar" class="preview mt" hidden></div></details></div>'+
  (p.left?link('form:payment:'+id,'پرداخت قسط','primary full'):'')+
  '<h3 class="mt">سوابق وام</h3>'+items(all.rows.filter(r=>r.loan===id||r.id===id)));
+ const bar=$('#loanSelBar');
+ if(bar){
+  const updateSel=()=>{
+   const checks=[...modal.querySelectorAll('[data-loan-due]:checked')];
+   if(!checks.length){bar.hidden=true;bar.innerHTML='';return}
+   const idxs=checks.map(x=>+x.dataset.loanDue).sort((a,b)=>a-b);
+   const sum=checks.reduce((n,x)=>n+Number(x.dataset.rem),0);
+   bar.hidden=false;
+   bar.innerHTML=row(fa(checks.length)+' قسط انتخاب شده',money(sum)+' تومان')+'<button type="button" id="paySelectedDues" class="primary full mt">پرداخت اقساط انتخابی</button>';
+   $('#paySelectedDues').onclick=()=>payForm(id,null,null,{dueIndex:idxs[0],amount:sum,coverNext:idxs.length>1});
+  };
+  modal.querySelectorAll('[data-loan-due]').forEach(cb=>cb.onchange=updateSel);
+ }
 }
 function loanForm(ctx=null){
  const date=Book.localDay();
@@ -889,6 +1034,7 @@ function loanForm(ctx=null){
  '<label>اولین سررسید شمسی<input dir="ltr" name="start" value="'+[date.y,date.m,date.d].join('/')+'" required maxlength="10"></label>'+
  '<details><summary>ماندهٔ اصل وام را می‌دانم</summary>'+number('principal','ماندهٔ اصل طبق اعلام بانک به تومان')+select('creditAccount','واریز اصل وام',{'':'قبلاً دریافت شده',...accounts},'')+dateInput('when','تاریخ واریز اصل وام')+'</details>'+
  '<details><summary>مشخصات تکمیلی وام (اختیاری)</summary><label>بانک / وام‌دهنده<input name="lender" maxlength="48"></label><label>شماره قرارداد<input name="contractNo" maxlength="48"></label>'+number('paidBeforeCount','تعداد اقساط پرداخت‌شده قبل از ثبت','0')+'<label>یادداشت<input name="note" maxlength="200"></label></details>'+
+ '<details><summary>جدول اقساط متغیر (اختیاری)</summary><button type="button" id="buildVarSched" class="secondary full">ساخت ردیف‌های قابل ویرایش</button><div id="varSchedRows" class="mt"></div></details>'+
  '<p class="rt">تا وقتی اصل وام مشخص نباشد، بدهی این وام در خالص دارایی محاسبه نمی‌شود.</p>'+
  '<div class="preview" id="plan"></div><div role="alert" class="neg" id="problem"></div><button class="primary full">ثبت وام</button></form>');
  const f=$('#setup'),id=crypto.randomUUID();
@@ -896,17 +1042,44 @@ function loanForm(ctx=null){
   f.querySelector('details').open=true;f.elements.principal.value=fa(ctx.amount);f.elements.principal.readOnly=true;
   f.elements.creditAccount.value=ctx.account;f.elements.when.value=ctx.when;f.elements.when.readOnly=true;
  }
+ if($('#buildVarSched'))$('#buildVarSched').onclick=()=>{
+  try{
+   const d=digits(f.elements.start.value);
+   if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(d))throw Error('ابتدا تاریخ اولین سررسید را درست وارد کنید.');
+   const [y,m,day]=d.split('/').map(Number);
+   const term=parse(f.elements.term.value),amt=parse(f.elements.amount.value);
+   if(term<2||term>120)throw Error('برای جدول متغیر دستی، تعداد اقساط باید بین ۲ تا ۱۲۰ باشد.');
+   const box=$('#varSchedRows');
+   box.innerHTML=Array.from({length:term-1},(_,i)=>{
+    const idx=i+1,dt=Book.dueAt({start:{y,m,d:day}},idx);
+    return '<div class="fieldPair varLoanRow" data-i="'+idx+'"><label>قسط '+fa(idx+1)+' تاریخ<input dir="ltr" name="vd_'+idx+'" value="'+[dt.y,dt.m,dt.d].join('/')+'" maxlength="10"></label><label>مبلغ (تومان)<input inputmode="numeric" name="va_'+idx+'" value="'+fa(amt)+'"></label></div>';
+   }).join('');
+  }catch(err){$('#problem').textContent=err.message}
+ };
  function build(){
   const v=Object.fromEntries(new FormData(f)),d=digits(v.start);
   if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(d))throw Error('تاریخ را به صورت سال/ماه/روز وارد کنید.');
   const [y,m,day]=d.split('/').map(Number);
-  const at=atNow();return {id,kind:'loan',...(v.creditAccount?{credit:true,account:v.creditAccount,effective:dated(v.when,at)}:{}),at,name:v.name.trim(),amount:parse(v.amount),term:parse(v.term),start:{y,m,d:day},principal:v.principal?parse(v.principal):null,...(v.lender?{lender:v.lender.trim()}:{}),...(v.contractNo?{contractNo:v.contractNo.trim()}:{}),...(v.note?{note:v.note.trim()}:{}),...(v.paidBeforeCount?{paidBeforeCount:parse(v.paidBeforeCount)}:{})};
+  const amt=parse(v.amount),term=parse(v.term);
+  let installments;
+  const varRows=[...f.querySelectorAll('.varLoanRow')];
+  if(varRows.length===term-1&&term>1){
+   installments=[{date:{y,m,d:day},amount:amt}];
+   for(const rEl of varRows){
+    const idx=+rEl.dataset.i,rawD=digits(f.elements['vd_'+idx].value);
+    if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(rawD))throw Error('تاریخ قسط '+fa(idx+1)+' نامعتبر است.');
+    const [vy,vm,vd]=rawD.split('/').map(Number);
+    installments.push({date:{y:vy,m:vm,d:vd},amount:parse(f.elements['va_'+idx].value)});
+   }
+  }
+  const at=atNow();return {id,kind:'loan',...(v.creditAccount?{credit:true,account:v.creditAccount,effective:dated(v.when,at)}:{}),at,name:v.name.trim(),amount:amt,term,start:{y,m,d:day},principal:v.principal?parse(v.principal):null,...(installments?{installments}:{}),...(v.lender?{lender:v.lender.trim()}:{}),...(v.contractNo?{contractNo:v.contractNo.trim()}:{}),...(v.note?{note:v.note.trim()}:{}),...(v.paidBeforeCount?{paidBeforeCount:parse(v.paidBeforeCount)}:{})};
  }
  f.oninput=ev=>{
   formatNumber(ev.target);$('#problem').textContent='';$('#plan').innerHTML='';
   try{
    const e=build(),l=readBook([...record.events,e]).state.loans[id];
-   $('#plan').innerHTML=row('جمع اقساط',fa(l.term*l.monthly))+row('آخرین سررسید',stamp(Book.dueAt(l,l.term-1)));
+   const total=l.schedule.reduce((n,x)=>n+x.amount,0);
+   $('#plan').innerHTML=row('جمع اقساط',fa(total))+row('آخرین سررسید',stamp(Book.dueAt(l,l.term-1)));
   }catch{}
  };
  f.onsubmit=async ev=>{
@@ -915,16 +1088,17 @@ function loanForm(ctx=null){
   page='finance';render();loanDetails(id);
  };
 }
-function payForm(id,message=null,edit=null){
+function payForm(id,message=null,edit=null,preselect=null){
  if(!Object.keys(accounts).length)return needs('newAccount','ابتدا یک حساب بسازید.');
  const base=edit?.events||record.events,book=edit?.book||all;
  const l=book.state.loans[id],p=Book.period(l);
  if(!p.left)return loanDetails(id);
  const needPart=l.principal!==null&&p.left!==l.principal;
- const amount=message?message.amount:edit?.e.amount??p.installment;
+ const amount=message?message.amount:preselect?.amount??edit?.e.amount??p.installment;
+ const startIdx=preselect?.dueIndex??edit?.e.dueIndex??p.index;
  show((edit?'ویرایش پرداخت':'پرداخت قسط')+' · '+esc(l.name),'<form id="pay">'+
- (edit?'<p class="rt">تاریخ پرداخت قبلی حفظ می‌شود، مگر اینکه آن را تغییر دهید.</p>':'')+
- dueChoices(l,edit?.e.dueIndex??p.index,'انتخاب قسط')+
+ (edit?'<p class="rt">تاریخ پرداخت قبلی حفظ می‌شود، مگر اینکه آن را تغییر دهید.'+(edit.laterPays?.length?' '+fa(edit.laterPays.length)+' پرداخت بعدی نیز به صورت خودکار بازمحاسبه می‌شود.':'')+'</p>':'')+
+ dueChoices(l,startIdx,'انتخاب قسط')+
    (message?'':'<details><summary>تاریخ پرداخت</summary>'+dateInput('when','تاریخ شمسی',edit?.e.at)+'</details>')+
  (message?'<div class="preview">'+row(accounts[message.account],money(amount)+' تومان')+row('تاریخ پرداخت',esc(message.when))+'</div>':number('amount','مبلغ پرداخت به تومان',fa(amount))+select('account','حساب پرداخت',accounts,edit?.e.account))+
  (needPart?'<div id="part">'+number('part','سهم اصل از این پرداخت طبق اعلام بانک',edit?.e.part!=null?fa(edit.e.part):'')+'</div>':'')+
@@ -933,7 +1107,7 @@ function payForm(id,message=null,edit=null){
  '<label class="checkLine" hidden id="cover"><input name="cover" type="checkbox">مازاد را به اقساط بعدی اختصاص بده</label>'+
  '<div class="preview" id="effect" aria-live="polite"></div><button class="primary full">'+(edit?'ذخیرهٔ اصلاح':'ثبت پرداخت')+'</button></form>');
  const f=$('#pay'),eid=crypto.randomUUID(),out=$('#effect');
- f.elements.cover.checked=!!edit?.e.coverNext;
+ f.elements.cover.checked=!!(edit?.e.coverNext||preselect?.coverNext);
  let done=false;
  async function preview(commit){
   if(done)return;
@@ -952,7 +1126,17 @@ function payForm(id,message=null,edit=null){
    if(repeated&&!f.elements.separate.checked)throw Error('برای جلوگیری از تکرار، ثبت قبلی را بررسی کنید.');
    if(message?.receipt)event.receipt=message.receipt;
    if(needPart&&n!==p.left&&f.elements.part.value)event.part=parse(f.elements.part.value);
-   const events=bankBatch(event,message,base),next=readBook(events),after=next.state.loans[id],status=Book.period(after);
+   const events=bankBatch(event,message,base);
+   if(edit?.laterPays?.length){
+    let runBook=readBook(events);
+    for(const orig of edit.laterPays){
+     const curLoan=runBook.state.loans[id];
+     const replay={id:crypto.randomUUID(),kind:'payment',at:event.at,effective:orig.at,replaces:orig.id,loan:id,account:orig.account,amount:orig.amount,paidBefore:curLoan.paid,dueIndex:orig.dueIndex,coverNext:orig.coverNext,...(orig.part!=null&&curLoan.principal!==null?{part:Math.min(orig.part,curLoan.principal)}:{})};
+     events.push(replay);
+     runBook=readBook(events);
+    }
+   }
+   const next=readBook(events),after=next.state.loans[id],status=Book.period(after);
    out.innerHTML=impact(next.rows.find(r=>r.id===eid))+row('جمع اقساط مانده',money(status.left))+(status.next?row('سررسید باز بعد از ثبت',stamp(status.next))+row('مبلغ باقیماندهٔ آن',money(status.installment)):row('وضعیت','تسویه شد'));
    if(!commit)return;
    await save(events);done=true;
