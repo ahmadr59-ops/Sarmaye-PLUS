@@ -28,7 +28,7 @@ test('a damaged bundle cannot replace the running worker',async()=>{
 });
 test('public launch with stale network cache gets one consistent release',async()=>{
  const w=worker();
- for(const n of ['',tag,'index.html','index.html'+tag,'?v=16.0','index.html?v=16.0','?v=16.1','index.html?v=16.1','?v=16.2','index.html?v=16.2','?v=16.3','index.html?v=16.3','?v=17.0','index.html?v=17.0','?v=17.5','index.html?v=17.5','?v=17.5.1','index.html?v=17.5.1','?v=17.6','index.html?v=17.6','?v=18.0','index.html?v=18.0','?v=18.1','index.html?v=18.1','?v=18.2','index.html?v=18.2','?v=19.0','index.html?v=19.0','?v=19.1','index.html?v=19.1'])assert.equal(await (await w.get(n,'navigate')).text(),html);
+ for(const n of ['',tag,'index.html','index.html'+tag,'?v=16.0','index.html?v=16.0','?v=16.1','index.html?v=16.1','?v=16.2','index.html?v=16.2','?v=16.3','index.html?v=16.3','?v=17.0','index.html?v=17.0','?v=17.5','index.html?v=17.5','?v=17.5.1','index.html?v=17.5.1','?v=17.6','index.html?v=17.6','?v=18.0','index.html?v=18.0','?v=18.1','index.html?v=18.1','?v=18.2','index.html?v=18.2','?v=19.0','index.html?v=19.0','?v=19.1','index.html?v=19.1','?v=20.0','index.html?v=20.0'])assert.equal(await (await w.get(n,'navigate')).text(),html);
  for(const n of files.filter(n=>/\.(js|css)/.test(n))){
    assert.ok(n.endsWith(tag));
    assert.deepEqual(Buffer.from(await (await w.get(n)).arrayBuffer()),read(n.split('?')[0]));
