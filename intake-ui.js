@@ -32,7 +32,7 @@ function auditSample(mode){
 }
 function intakePage(){
  if(hidden)return show('بررسی فایل‌های قبلی','<p>برای مقایسهٔ مبالغ، ابتدا نمایش ارقام را روشن کنید.</p>'+link('close','بستن','secondary full mt'));
- show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۲۱٫۰ · پشتیبان یک یا چند برنامه را انتخاب کنید. اگر رسیدها به بانک وصل‌اند، فایل سرمایه را هم اضافه کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
+ show('بررسی فایل‌های قبلی','<div id="intake"><p class="rt">نسخهٔ ۲۱٫۱ · پشتیبان یک یا چند برنامه را انتخاب کنید. اگر رسیدها به بانک وصل‌اند، فایل سرمایه را هم اضافه کنید. برای مقایسه، دو نسخهٔ سرمایه را با هم انتخاب کنید.</p>'+
  '<input hidden type="file" id="auditPick" accept=".json,application/json" multiple>'+
  actionBtn('auditChoose','انتخاب فایل‌های پشتیبان','primary')+
  '<div id="auditFiles"></div><p class="neg" id="auditIssue" role="alert"></p>'+

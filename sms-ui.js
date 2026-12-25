@@ -78,11 +78,13 @@ const SmsBox=(()=>{
     (status?'<small class="smsTag '+(pair?'blueTag':'')+'">'+status+'</small>':'')+'</button>';
   }).join('')||(count?'<p class="rt">موردی پیدا نشد.</p>':'');
  }
- function next(){
+ function next(after=''){
   const s=active;
   if(!s||!live(s))return;
-  const item=visible(s)[0];
-  if(item)review(s,item.receipt);
+  const list=visible(s);
+  const idx=after?list.findIndex(x=>x.receipt===after):-1;
+  const item=idx>=0&&list.length>1?list[(idx+1)%list.length]:list[0];
+  if(item&&item.receipt!==after)review(s,item.receipt);
   else start();
  }
  function forgetUndo(){
@@ -259,7 +261,8 @@ const SmsBox=(()=>{
   const x=remaining(s).find(x=>x.receipt===r);
   if(!x)return;
   forgetUndo();
-  smsReview(x,s.data.rules,remaining(s),visible(s).length);
+  const list=visible(s),pos=list.findIndex(i=>i.receipt===r)+1;
+  smsReview(x,s.data.rules,remaining(s),list.length,pos>0?pos:1);
   $('#ignoreSms').onclick=async ev=>{
    if(s.busy||writing)return;
    const b=ev.currentTarget,body=s.data.texts?.[r];

@@ -192,3 +192,24 @@ test('corrupted storage, wrong password, tampered ciphertext & malformed backup 
   await a.rejects(() => Prot.importFile('StrongPass123!', tampered));
   await a.rejects(() => Prot.importFile('StrongPass123!', '{not json'));
 });
+
+test('SMS-linked expense supports custom note, #tag extraction, and durable expenseUse', () => {
+  const store = journalStore({}, Prot, B);
+  const events = [
+    ev(1, 'newAccount', 50000000, {id: 'a1', name: 'بانک ملت'}),
+    ev(2, 'expense', 25000000, {
+      account: 'a1',
+      category: 'تجهیزات',
+      note: 'خرید لپ‌تاپ #کار',
+      expenseUse: 'durable',
+      receipt: 'a'.repeat(64)
+    })
+  ];
+  const book = store.validate(events, true);
+  a.equal(book.receipts.has('a'.repeat(64)), true);
+  const row = book.rows.find(r => r.id === 'qa_2');
+  a.equal(row.note, 'خرید لپ‌تاپ #کار');
+  a.equal(row.expenseUse, 'durable');
+  a.deepEqual(F.extractTags(row.note), ['کار']);
+  a.equal(S.performance(book.rows).other, 0);
+});
