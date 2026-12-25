@@ -53,6 +53,24 @@ const SmsBox=(()=>{
    return [x.label,x.hint,all.state.accounts[a],x.parsed.value,Messages.tomans(x.parsed)].some(v=>v!=null&&normalized(v).includes(q));
   }).sort((a,b)=>order(b)-order(a)||(b.clock||'').localeCompare(a.clock||''));
  }
+ function healItem(x,data){
+  const body=data?.texts?.[x.receipt];
+  if(!body)return x;
+  try{
+   const fresh=Messages.extract(body);
+   if(fresh.day){x.parsed.day=fresh.day;delete x.parsed.inferred;delete x.parsed.received}
+   if(fresh.unit&&!x.parsed.unit)x.parsed.unit=fresh.unit;
+   if(/قسط|اقساط|تسهیلات/.test(body))x.installment=true;
+   if(!x.hint){
+    const m=body.match(/(?:^|\n|(?:برداشت|کسر|خرید)\s+از\s+|از\s+(?=(?:شماره *)?(?:حساب|سپرده))|واریز(?:\s+(?:پایا|ساتنا|پل))?\s+به\s+)\s*(?:شماره *)?(?:حساب|سپرده|کارت)[ \t]*[:#]?[ \t]*([\d*xX.-]*\d)(?![\d.-])/);
+    if(m){const d=m[1].replace(/\D/g,'');if(d.length>=4)x.hint=d.slice(-4)}
+   }
+  }catch{}
+  return x;
+ }
+ function healQueue(data){
+  for(const x of data?.queue||[])if(!all.receipts.has(x.receipt))healItem(x,data);
+ }
  function drawList(s){
   const items=visible(s),count=remaining(s).length;
   $('#smsFilters').hidden=!count;
@@ -70,11 +88,12 @@ const SmsBox=(()=>{
    const id=Messages.accountFor(x,accounts,s.data.rules,all.state.accountMeta);
    const pair=id&&same?.length===2&&!same.some(y=>y.parsed.inferred||y.parsed.received)&&same.includes(x)&&Messages.transferPeer(x,same,accounts,s.data.rules,id,n,p.day)?.other;
    const label=[x.label?.replaceAll('*',''),x.hint].filter(Boolean).join(' · ');
-   const status=!p.day||p.inferred||n==null?'تاریخ یا واحد را بررسی کنید':p.fee?'کارمزد':x.installment?'قسط':pair?'انتقال احتمالی':'';
+   const status=!p.day||p.inferred?'تاریخ را بررسی کنید':n==null?'ریال بانکی':p.fee?'کارمزد':x.installment?'قسط':pair?'انتقال احتمالی':'';
+   const shown=n??(p.value/10);
    return '<button class="smsItem '+(credit?'credit':'debit')+'" type="button" data-sms="'+x.receipt+'">'+
     '<span class="smsArrow" aria-hidden="true">'+(credit?'↙':'↗')+'</span><span class="smsInfo"><b>'+(credit?'واریز':'برداشت')+'</b>'+
     '<small>'+esc(label||all.state.accounts[id]||'انتخاب حساب')+'</small></span>'+
-    '<span class="smsValue"><b><bdi dir="ltr">'+(credit?'+':'−')+fa(n??p.value)+'</bdi>'+(n===null?' ؟':' تومان')+'</b><small>'+(p.day?stamp(p.day):'بدون تاریخ')+' · '+esc(x.clock)+'</small></span>'+
+    '<span class="smsValue"><b><bdi dir="ltr">'+(credit?'+':'−')+fa(shown)+'</bdi> تومان</b><small>'+(p.day?stamp(p.day):'بدون تاریخ')+' · '+esc(x.clock)+'</small></span>'+
     (status?'<small class="smsTag '+(pair?'blueTag':'')+'">'+status+'</small>':'')+'</button>';
   }).join('')||(count?'<p class="rt">موردی پیدا نشد.</p>':'');
  }
@@ -125,6 +144,7 @@ const SmsBox=(()=>{
   try{
    s.raw=localStorage.getItem(s.store);
    if(s.raw)s.data=await vault.inbox(s.id,JSON.parse(s.raw),false);
+   healQueue(s.data);
   }catch{s.error='صندوق رمزدار باز نشد. دفتر مالی تغییری نکرد. دریافت را دوباره تنظیم کنید.';s.invalid=true}
   if(!live(s))return;
   s.busy=false;s.cleanup=false;await settled();
@@ -260,6 +280,7 @@ const SmsBox=(()=>{
  function review(s,r){
   const x=remaining(s).find(x=>x.receipt===r);
   if(!x)return;
+  healItem(x,s.data);
   forgetUndo();
   const list=visible(s),pos=list.findIndex(i=>i.receipt===r)+1;
   smsReview(x,s.data.rules,remaining(s),list.length,pos>0?pos:1);

@@ -433,7 +433,7 @@ function openPlaceEdit(pid){
   '<label class="checkLine"><input type="checkbox" name="excludeWealth" ' + (meta.excludeWealth ? 'checked' : '') + '>خارج از سبد دارایی من (فروخته‌شده / صرفاً مدیریتی)</label>' +
   '<details class="mt"><summary>اطلاعات خرید و قیمت هر متر</summary>' +
    number('purchaseValue', 'قیمت کل خرید (تومان)', purchase?.value ? fa(purchase.value) : '') +
-   '<label>تاریخ خرید شمسی<input dir="ltr" inputmode="numeric" name="purchaseDate" maxlength="10" placeholder="1400/6/1" value="' + (pDay ? [pDay.y, pDay.m, pDay.d].join('/') : '') + '"></label>' +
+   '<label>تاریخ خرید شمسی<input dir="ltr" name="purchaseDate" maxlength="10" placeholder="1400/6/1" value="' + (pDay ? [pDay.y, pDay.m, pDay.d].join('/') : '') + '"></label>' +
    number('purchaseFees', 'هزینه‌های جانبی خرید (تومان)', purchase?.fees ? fa(purchase.fees) : '') +
    '<div id="editBuyPerSqm" class="rt"></div>' +
   '</details>' +

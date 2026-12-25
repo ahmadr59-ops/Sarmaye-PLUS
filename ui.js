@@ -265,7 +265,7 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۱٫۱ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۱٫۲ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  const customName=getAppName();
  const brandEl=$('.brand');
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
@@ -275,7 +275,7 @@ function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,n])=>link('page:'+k,I(k,23)+n,k===page?'on':'')).join('');
  $('#nav .on').setAttribute('aria-current','page');
  const emptyHome=page==='home'&&blank&&!all.rows.length;
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۱٫۱','releaseTag','تازه‌های نسخهٔ ۲۱٫۱'):icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+icon('list:home','search','جست‌وجو')+icon('report','chart','کارنامه مالی')+link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۱٫۲','releaseTag','تازه‌های نسخهٔ ۲۱٫۲'):icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+icon('list:home','search','جست‌وجو')+icon('report','chart','کارنامه مالی')+link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
  $('#view').dataset.page=page;
  $('#view').innerHTML=migrationBar()+(blocked||temp?'<p class="preview">'+(blocked?'خواندن دفتر ممکن نشد. ثبت غیرفعال است.':'ذخیره‌سازی در دسترس نیست. تغییرات موقت‌اند.')+'</p>':'')+
  ({home:overview,finance:accountPage,exchange:currencies,property:estatePage,more:morePage})[page]();
@@ -761,7 +761,7 @@ document.addEventListener('click',ev=>{
  }
  case 'reset':if(blank)break;confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'});break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۱٫۱','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۱٫۲','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 
@@ -792,7 +792,7 @@ function setupForm(k,p){
    '<label>نشانی<input name="address" maxlength="160"></label>'+
    '<label class="checkLine"><input type="checkbox" name="excludeWealth">خارج از سبد دارایی من (فروخته‌شده / مدیریتی)</label>'+
    number('purchaseValue','قیمت کل خرید (تومان)')+
-   '<label>تاریخ خرید شمسی<input dir="ltr" inputmode="numeric" name="purchaseDate" maxlength="10" placeholder="1400/6/1"></label>'+
+   '<label>تاریخ خرید شمسی<input dir="ltr" name="purchaseDate" maxlength="10" placeholder="1400/6/1"></label>'+
    number('purchaseFees','هزینه‌های جانبی خرید (تومان)')+
    '<div id="newBuyPerSqm" class="rt"></div></details>';
   tip='این فرم برای ملکی است که از قبل دارید. پولی از حساب کم نمی‌شود.';
@@ -802,7 +802,7 @@ function setupForm(k,p){
   const tenSelect=!old&&existingTenants.length?select('existingTenant','انتخاب از مستأجران موجود',{'':'مستأجر جدید',...Object.fromEntries(existingTenants.map(t=>[t.id,esc(t.name)+(t.phone?' · '+esc(t.phone):'')]))},''):'';
   body=(old?row('مستأجر',esc(old.tenant)):tenSelect+input('tenant','نام مستأجر','مثلاً مستأجر یک')+'<label>موبایل مستأجر (اختیاری)<input name="tenantPhone" dir="ltr" inputmode="tel" maxlength="24" placeholder="09..."></label>')+
    number('amount','اجارهٔ ماهانه (برای رهن کامل ۰ بگذارید)',old?fa(old.monthly):'')+number('deposit','ودیعهٔ توافقی به تومان',old?fa(old.deposit):held?fa(held):'')+
-   '<label>تاریخ شروع شمسی<input dir="ltr" inputmode="numeric" name="start" required value="'+[now.y,now.m,now.d].join('/')+'" maxlength="10"></label>'+
+   '<label>تاریخ شروع شمسی<input dir="ltr" name="start" required value="'+[now.y,now.m,now.d].join('/')+'" maxlength="10"></label>'+
    number('term','مدت به ماه',old?fa(old.periods.at(-1).term):'۱۲')+
    '<label class="checkLine"><input type="checkbox" name="inArrears" '+(old?.periods.at(-1).inArrears?'checked':'')+'>اولین سررسید یک ماه بعد از شروع باشد</label>';
   tip='دریافت و بازگشت وجه را جدا ثبت کنید.'+(held?' ودیعهٔ ثبت‌شده '+fa(held)+' تومان است.':'');
@@ -837,7 +837,8 @@ function setupForm(k,p){
    if(v.when)event.effective=dated(v.when,event.at);
    if(k==='lease'||old){
     if(old)event.lease=old.id;
-    const date=digits(v.start);
+    let date=digits(v.start).replace(/[-.]/g,'/').replace(/\s+/g,'');
+    if(/^(\d{4})(\d{2})(\d{2})$/.test(date))date=date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3');
     if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(date))throw Error('تاریخ را به صورت سال/ماه/روز وارد کنید.');
     const [y,m,d]=date.split('/').map(Number);
     const tenantName=old?old.tenant:v.tenant.trim();
@@ -891,6 +892,7 @@ function setupForm(k,p){
 }
 function formatNumber(el){
  if(!el||!(el.inputMode==='numeric'||el.inputMode==='decimal'&&['amount','fee'].includes(el.name)))return;
+ if(['card','expiry','iban','accountNo','phone','tenantPhone','start','end','when','due','fromDate','toDate','purchaseDate','yearBuilt','day','remindDays'].includes(el.name)||/^(vd_|sd_)/.test(el.name||''))return;
  const raw=digits(el.value);
  if(/[+-]/.test(raw)||raw.includes('.'))return;
  const clean=raw.replace(/[,،٬\s]/g,'');
@@ -1085,7 +1087,7 @@ function loanForm(ctx=null){
  show('وام جدید','<form id="setup"><p class="rt">برای وام جاری، از اولین قسط پرداخت‌نشده شروع کنید.</p>'+
  '<label>نام وام<input name="name" required maxlength="48" placeholder="مثلاً وام خرید" autocomplete="off"></label>'+
  number('amount','مبلغ هر قسط به تومان')+number('term','تعداد اقساط باقی‌مانده')+
- '<label>اولین سررسید شمسی<input dir="ltr" inputmode="numeric" name="start" value="'+[date.y,date.m,date.d].join('/')+'" required maxlength="10"></label>'+
+ '<label>اولین سررسید شمسی<input dir="ltr" name="start" value="'+[date.y,date.m,date.d].join('/')+'" required maxlength="10"></label>'+
  '<details><summary>ماندهٔ اصل وام را می‌دانم</summary>'+number('principal','ماندهٔ اصل طبق اعلام بانک به تومان')+select('creditAccount','واریز اصل وام',{'':'قبلاً دریافت شده',...accounts},'')+dateInput('when','تاریخ واریز اصل وام')+'</details>'+
  '<details><summary>مشخصات تکمیلی وام (اختیاری)</summary><label>بانک / وام‌دهنده<input name="lender" maxlength="48"></label><label>شماره قرارداد<input name="contractNo" maxlength="48"></label>'+number('paidBeforeCount','تعداد اقساط پرداخت‌شده قبل از ثبت','0')+'<label>یادداشت<input name="note" maxlength="200"></label></details>'+
  '<details><summary>جدول اقساط متغیر (اختیاری)</summary><button type="button" id="buildVarSched" class="secondary full">ساخت ردیف‌های قابل ویرایش</button><div id="varSchedRows" class="mt"></div></details>'+
@@ -1098,7 +1100,8 @@ function loanForm(ctx=null){
  }
  if($('#buildVarSched'))$('#buildVarSched').onclick=()=>{
   try{
-   const d=digits(f.elements.start.value);
+   let d=digits(f.elements.start.value).replace(/[-.]/g,'/').replace(/\s+/g,'');
+   if(/^(\d{4})(\d{2})(\d{2})$/.test(d))d=d.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3');
    if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(d))throw Error('ابتدا تاریخ اولین سررسید را درست وارد کنید.');
    const [y,m,day]=d.split('/').map(Number);
    const term=parse(f.elements.term.value),amt=parse(f.elements.amount.value);
@@ -1111,7 +1114,9 @@ function loanForm(ctx=null){
   }catch(err){$('#problem').textContent=err.message}
  };
  function build(){
-  const v=Object.fromEntries(new FormData(f)),d=digits(v.start);
+  const v=Object.fromEntries(new FormData(f));
+  let d=digits(v.start).replace(/[-.]/g,'/').replace(/\s+/g,'');
+  if(/^(\d{4})(\d{2})(\d{2})$/.test(d))d=d.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3');
   if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(d))throw Error('تاریخ را به صورت سال/ماه/روز وارد کنید.');
   const [y,m,day]=d.split('/').map(Number);
   const amt=parse(v.amount),term=parse(v.term);
@@ -1217,15 +1222,15 @@ function smsReview(item,rules,queue,count,pos=1){
  const {parsed,receipt,hint,clock,rule}=item,incoming=parsed.direction>0;
  const suggested=Messages.accountFor(item,{...accounts},rules,all.state.accountMeta);
  const rawBody=SmsBox.rawText?.(receipt)||'';
- const smsBal=rawBody?Messages.extractBalance(rawBody):null;
+ const autoNote=rawBody?Messages.extractParty(rawBody):'';
  const catRule=rawBody?Finance.matchSmsRule(all.state,rawBody,incoming?'income':'expense'):null;
 
  const choices=Object.keys(accounts).length>1||(!suggested&&hint)?{'':'انتخاب کنید',...accounts}:accounts;
  show('بررسی '+(incoming?'واریز':'برداشت'),'<form id="messageForm" class="smsReview">'+
  '<div class="smsHero '+(incoming?'credit':'debit')+'"><strong id="smsAmount"></strong>'+
- '<small>'+[count>1?'پیامک '+fa(pos)+' از '+fa(count):'',parsed.unit!=='تومان'?fa(parsed.value)+' '+(parsed.unit||'واحد نامشخص'):'',esc(item.label?.replaceAll('*','')),esc(hint),esc(clock)].filter(Boolean).join(' · ')+'</small></div>'+
+ '<small>'+[count>1?'پیامک '+fa(pos)+' از '+fa(count):'',parsed.unit!=='تومان'?fa(parsed.value)+' '+(parsed.unit||'ریال بانکی'):'',esc(item.label?.replaceAll('*','')),esc(hint),esc(clock)].filter(Boolean).join(' · ')+'</small></div>'+
  '<div id="smsOriginal"></div>'+
- (parsed.unit?'<input type="hidden" name="unit" value="'+esc(parsed.unit)+'">':select('unit','واحد مبلغ اصلی',{'':'انتخاب کنید','ریال':'ریال','تومان':'تومان'}))+
+ (parsed.unit?'<input type="hidden" name="unit" value="'+esc(parsed.unit)+'">':select('unit','واحد مبلغ پیامک (پیش‌فرض بانک‌ها: ریال)',{'ریال':'ریال (تبدیل به تومان)','تومان':'تومان'},'ریال'))+
  '<div class="smsFields">'+select('account',accounts[suggested]?'حساب پیشنهادی':'حساب',choices,suggested)+dateInput('when','تاریخ تراکنش')+'</div>'+
  (parsed.inferred||parsed.received||!parsed.day?'<p class="smsWarn">'+(parsed.inferred?'سال تخمینی است':parsed.received?'تاریخ دریافت پیامک است':'تاریخ پیدا نشد')+'، تاریخ را بررسی کنید.</p>':'')+
  (rule&&blank&&!migrationSession&&!record.transfer?.sample?'<label class="checkLine" id="rememberAccount" hidden><input name="remember" type="checkbox"><span></span></label>':'')+
@@ -1238,7 +1243,7 @@ function smsReview(item,rules,queue,count,pos=1){
  if(parsed.day)f.elements.when.value=[parsed.day.y,parsed.day.m,parsed.day.d].join('/');
  const remember=()=>f.elements.remember?.checked&&!$('#rememberAccount').hidden;
  f.onsubmit=e=>e.preventDefault();
- let draft={},busy=false;
+ let draft={},busy=false,initialized=false;
  function draw(event){
   if(f.elements.purpose){
    draft={};
@@ -1252,27 +1257,29 @@ function smsReview(item,rules,queue,count,pos=1){
    el.querySelector('span').textContent='دفعهٔ بعد «'+(all.state.accounts[account]||'')+'» را پیشنهاد بده';
   }
   $('#smsAmount').textContent='';out.textContent='';
-
   matches.innerHTML='';$('#problem').textContent='';
-  let amount;
-  try{amount=Messages.convert(parsed,f.elements.unit.value)}catch(e){out.textContent=e.message;return}
+  const unitVal=f.elements.unit.value||'ریال';
+  let amount=0,unitErr='';
+  try{amount=Messages.convert(parsed,unitVal)}catch(e){unitErr=e.message}
   const flow=parsed.direction*amount;
-  $('#smsAmount').innerHTML=signed(flow)+' تومان';
-  if(!account){out.textContent='حساب را انتخاب کنید.';return}
+  if(!unitErr)$('#smsAmount').innerHTML=signed(flow)+' تومان';
+  const smsBal=rawBody?Messages.extractBalance(rawBody,unitVal):null;
   const when=f.elements.when.value;
-  let date;
-  try{date=dated(when,atNow())}catch(e){out.textContent=e.message;return}
-  const same=t=>Book.dayNumber(t)===Book.dayNumber(date);
-  const others=Messages.candidates(all.rows,account,flow).sort((a,b)=>Number(same(b.at))-Number(same(a.at)));
+  let date=null,dateErr='';
+  try{date=dated(when,atNow())}catch(e){dateErr=e.message}
+  const validHeader=!unitErr&&!!account&&!!date;
+  const same=t=>!!date&&Book.dayNumber(t)===Book.dayNumber(date);
+  const others=validHeader?Messages.candidates(all.rows,account,flow).sort((a,b)=>Number(same(b.at))-Number(same(a.at))):[];
   const namesById=Object.fromEntries(Object.entries(all.state.loans).filter(([,l])=>Book.period(l).left).map(([id,l])=>[id,esc(l.name)]));
   const otherAccounts=Object.fromEntries(Object.entries(accounts).filter(([id])=>id!==account));
-  const peer=Messages.transferPeer(item,queue,{...accounts},rules,account,amount,Book.localDay(date));
-  const matchedLoan=Object.keys(namesById).filter(id=>Book.period(all.state.loans[id]).installment===amount);
+  const peer=validHeader?Messages.transferPeer(item,queue,{...accounts},rules,account,amount,Book.localDay(date)):null;
+  const matchedLoan=!unitErr?Object.keys(namesById).filter(id=>Book.period(all.state.loans[id]).installment===amount):[];
   const loanHint=!incoming&&item.installment&&matchedLoan.length===1?matchedLoan[0]:'';
-  const pair=!parsed.inferred&&!parsed.received&&!peer?.peer?.parsed.inferred&&!peer?.peer?.parsed.received&&peer?.other&&!others.some(r=>same(r.at))&&
+  const pair=validHeader&&!parsed.inferred&&!parsed.received&&!peer?.peer?.parsed.inferred&&!peer?.peer?.parsed.received&&peer?.other&&!others.some(r=>same(r.at))&&
     !Messages.candidates(all.rows,peer.other,-flow).some(r=>same(r.at))?peer:null;
-  out.innerHTML=
-   (smsBal?'<p class="rt">ماندهٔ اعلامی پیامک: <b>'+money(smsBal.tomans)+' تومان</b> · دفتر پس از ثبت: <b>'+money(Book.cashAdd(all.state.cash[account]||0,flow))+' تومان</b>'+(Math.abs(Book.cashAdd(Book.cashAdd(all.state.cash[account]||0,flow),-smsBal.tomans))>=1?' <span class="neg">(دارای اختلاف)</span>':' <span class="pos">(هم‌خوان)</span>')+'</p>':'')+
+  const headerWarn=unitErr?'<p class="smsWarn">'+esc(unitErr)+'</p>':!account?'<p class="smsWarn">حساب را انتخاب کنید تا ثبت فعال شود.</p>':dateErr?'<p class="smsWarn">'+esc(dateErr)+'</p>':'';
+  out.innerHTML=headerWarn+
+   (smsBal?'<p class="rt">ماندهٔ اعلامی پیامک: <b>'+money(smsBal.tomans)+' تومان</b>'+(account&&!unitErr?' · دفتر پس از ثبت: <b>'+money(Book.cashAdd(all.state.cash[account]||0,flow))+' تومان</b>'+(Math.abs(Book.cashAdd(Book.cashAdd(all.state.cash[account]||0,flow),-smsBal.tomans))>=1?' <span class="neg">(دارای اختلاف)</span>':' <span class="pos">(هم‌خوان)</span>'):'')+'</p>':'')+
    (catRule?'<p class="rt">دستهٔ پیشنهادی بر اساس قاعده: <b>'+esc(catRule.category)+'</b></p>':'')+
    (pair?'':
    peer?'<p>پیامک معکوس هم‌مبلغ دارید. برای انتقال، یک‌بار ثبت کنید و پیامک دیگر را به همان ثبت وصل کنید.</p>':'')+
@@ -1283,7 +1290,7 @@ function smsReview(item,rules,queue,count,pos=1){
   if(Object.keys(otherAccounts).length)options.transfer='انتقال بین حساب‌های خودم';
   Object.assign(options,bankChoices(incoming));
   const ctx={account,amount,flow,when,receipt,rule:remember()?rule:''};
-  const offers=incoming&&!parsed.inferred&&!parsed.fee&&!peer&&!others.some(r=>same(r.at))?rentOffer(ctx,date):[];
+  const offers=validHeader&&incoming&&!parsed.inferred&&!parsed.fee&&!peer&&!others.some(r=>same(r.at))?rentOffer(ctx,date):[];
   const offer=offers.length===1?offers[0]:null;
   const hintRent=offer?'<p class="rt">مبلغ با این سررسید برابر است. فقط در صورت اطمینان ثبت کنید.</p><button type="button" id="quickRent" class="secondary full mt">ثبت اجاره · '+offer.label+'</button>':
     offers.length>1?'<p class="rt">چند اجارهٔ هم‌مبلغ دارید. برای ثبت، دریافت اجاره و سپس ملک را انتخاب کنید.</p>':'';
@@ -1333,6 +1340,10 @@ function smsReview(item,rules,queue,count,pos=1){
    else if(el)el.value='';
   }
   if(catRule&&f.elements.category&&!f.elements.category.value)f.elements.category.value=catRule.category;
+  if(!initialized){
+   initialized=true;
+   if(autoNote&&f.elements.smsNote&&!f.elements.smsNote.value)f.elements.smsNote.value=autoNote;
+  }
   if(pair&&$('#smsSecond'))SmsBox.preview($('#smsSecond'),pair.peer,true);
   const saveBtn=$('#smsSave'),nextBtn=$('#smsNext');
   async function commit(events,target,next=false){
@@ -1378,7 +1389,7 @@ function smsReview(item,rules,queue,count,pos=1){
       $('#smsSecond [aria-expanded="true"]')?.click();
      }
     }
-    saveBtn.disabled=!purpose||purpose==='transfer'&&!f.elements.other.value||purpose==='payment'&&!f.elements.loan.value;
+    saveBtn.disabled=!validHeader||!purpose||purpose==='transfer'&&!f.elements.other.value||purpose==='payment'&&!f.elements.loan.value;
     if(purpose==='transfer'){
      const effect=$('#transferEffect');
      effect.innerHTML='';

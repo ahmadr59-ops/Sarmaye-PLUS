@@ -8,7 +8,8 @@ function dateInput(name,title,at=Date.now()){
  return '<label>'+title+'<input autocomplete="off" dir="ltr" name="'+name+'" value="'+[y,m,d].join('/')+'" maxlength="10"></label>';
 }
 function parseDay(value){
- const t=digits(value);
+ let t=digits(String(value||'')).replace(/[-.]/g,'/').replace(/\s+/g,'');
+ if(/^(\d{4})(\d{2})(\d{2})$/.test(t))t=t.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3');
  if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(t))throw Error('تاریخ شمسی مانند ۱۴۰۵/۱/۲ وارد کنید.');
  const [y,m,d]=t.split('/').map(Number);
  return Trial.dateOf({y,m:m-1,d});
@@ -56,7 +57,7 @@ function list(first,scope=null){
   select('pickAccount','حساب',{'':'همه',...accounts})+'</div>'+
   '<div class="fieldPair">'+select('pickCategory','دسته‌بندی',{'':'همه',...catOptions})+
   select('pickSort','مرتب‌سازی',{newest:'جدیدترین',oldest:'قدیمی‌ترین',high:'بیشترین مبلغ',low:'کمترین مبلغ'},'newest')+'</div>'+
-  (scope?'':'<div class="fieldPair"><label>از تاریخ<input name="fromDate" dir="ltr" inputmode="numeric" placeholder="1405/1/1" maxlength="10"></label><label>تا تاریخ<input name="toDate" dir="ltr" inputmode="numeric" placeholder="1405/12/29" maxlength="10"></label></div>')+
+  (scope?'':'<div class="fieldPair"><label>از تاریخ<input name="fromDate" dir="ltr" placeholder="1405/1/1" maxlength="10"></label><label>تا تاریخ<input name="toDate" dir="ltr" placeholder="1405/12/29" maxlength="10"></label></div>')+
   '</details><div class="between"><small id="resultCount" role="status"></small><button type="button" class="plain" id="clearFilters" hidden>حذف فیلترها</button></div><div id="results"></div></div>');
  const box=$('#results'),q=$('#query'),chips=$('#filters'),pick=modal.querySelector('[name=pickAccount]'),kind=modal.querySelector('[name=pickKind]'),pickCat=modal.querySelector('[name=pickCategory]'),pickSort=modal.querySelector('[name=pickSort]');
  const from=modal.querySelector('[name=fromDate]'),to=modal.querySelector('[name=toDate]'),clear=$('#clearFilters'),count=$('#resultCount');
