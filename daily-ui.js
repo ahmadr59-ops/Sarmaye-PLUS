@@ -49,36 +49,72 @@ function orderPanel(){
 function orderDetail(id){
  const o=all.state.orders[id];if(!o)return;
  const left=o.total-o.paid,buy=o.side==='buy';
- show(orderName(o),'<p class="rt">مبالغ به تومان</p><div class="preview">'+row('نرخ هر واحد',money(o.rate))+
-  (o.fee?row('کارمزد',money(o.fee)):'')+row('مبلغ نهایی',money(o.total))+row(buy?'پرداخت شده':'دریافت شده',money(o.paid))+
-  row(buy?'ماندهٔ پرداخت':'ماندهٔ دریافت',left?money(left):'تسویه شده')+row('ارز',o.delivered?'تحویل شده':'در انتظار تحویل')+'</div>'+
-  (left?link('form:settle:'+id,buy?'ثبت پرداخت':'ثبت دریافت','primary full mt'):'')+
+ const over=left<0;
+ const mktDiff=o.mkt>0?Math.round((o.quantity/100)*(buy?o.mkt-o.rate:o.rate-o.mkt)):0;
+ const deliverRow=o.delivered?all.rows.find(e=>e.kind==='deliver'&&e.order===id):null;
+ show(orderName(o),'<p class="rt">مبالغ به تومان</p><div class="preview">'+
+  (o.party?row('طرف معامله',esc(o.party)):'')+
+  row('نرخ هر واحد',money(o.rate))+
+  (o.mkt>0?row('نرخ بازار مرجع',money(o.mkt))+row(buy?'صرفه‌جویی خرید':'برتری فروش',signed(mktDiff)):'')+
+  (o.fee?row('کارمزد',money(o.fee)+' ('+(o.feeInSettlement!==false?'در تسویه':'جداگانه')+')'):'')+
+  row('مبلغ نهایی تسویه',money(o.total))+
+  row(buy?'پرداخت شده':'دریافت شده',money(o.paid))+
+  row(over?(buy?'اضافه‌پرداخت':'اضافه‌دریافت'):buy?'ماندهٔ پرداخت':'ماندهٔ دریافت',left===0?'تسویه شده':money(Math.abs(left)))+
+  row('ارز',o.delivered?'تحویل شده'+(o.doneAt?' · '+fd(o.doneAt,{dateStyle:'short'}):''):'در انتظار تحویل')+
+  (o.note?'<small class="rt">'+esc(o.note)+'</small>':'')+
+  '</div>'+
+  (left>0?link('form:settle:'+id,buy?'ثبت پرداخت':'ثبت دریافت','primary full mt'):'')+
+  (over?link('form:settleRefund:'+id,'تسویهٔ '+(buy?'اضافه‌پرداخت':'اضافه‌دریافت'),'primary full mt'):'')+
   (!o.delivered?link('form:deliver:'+id,'ثبت تحویل ارز','secondary full mt'):'')+
+  '<div class="actions">'+link('orderEdit:'+id,'ویرایش معامله','secondary')+link('dealShare:'+id,'اشتراک‌گذاری رسید','secondary')+
+  (o.delivered&&deliverRow?link('undoDeliver:'+deliverRow.id,'لغو تحویل ارز','plain'):'')+'</div>'+
   '<h3 class="mt">سوابق معامله</h3>'+items(all.rows.filter(e=>e.id===id||e.order===id)));
 }
 function settlementForm(k,id){
- const o=all.state.orders[id],pay=k==='settle',buy=o.side==='buy';
+ const o=all.state.orders[id],isRefund=k==='settleRefund',pay=k==='settle'||isRefund,buy=o.side==='buy';
  if(!o)return;
- if(pay&&!Object.keys(accounts).length)return needs('newAccount','ابتدا یک حساب آزمایشی بسازید.');
- const title=pay?(buy?'ثبت پرداخت':'ثبت دریافت'):'تأیید تحویل ارز';
+ const hasAccounts=Object.keys(accounts).length>0;
+ const title=isRefund?('تسویهٔ '+(buy?'اضافه‌پرداخت':'اضافه‌دریافت')):pay?(buy?'ثبت پرداخت':'ثبت دریافت'):'تأیید تحویل ارز';
+ const rem=isRefund?Math.max(0,o.paid-o.total):Math.max(0,o.total-o.paid);
+ const separateFee=!pay&&o.feeInSettlement===false&&o.fee>0;
  show(title,'<form id="settlement"><p>'+orderName(o)+'</p>'+
-  (pay?number('amount','مبلغ به تومان',fa(o.total-o.paid))+select('account','حساب',accounts):
-   '<p class="rt">کل ارز '+(buy?'به موجودی شما اضافه':'از موجودی شما کم')+' می‌شود. ماندهٔ حساب بانکی تغییر نمی‌کند.</p>')+
+  (pay?number('amount','مبلغ به تومان',fa(rem))+
+   (hasAccounts?select('account','حساب',accounts):'<p class="rt">حساب بانکی ثبت نشده؛ به‌عنوان تسویهٔ خارج از بانک ثبت می‌شود.</p>')+
+   '<label class="checkLine"><input type="checkbox" name="external" '+(hasAccounts?'':'checked disabled')+'>تسویه خارج از حساب‌های بانکی دفتر</label>'+
+   '<label>شماره پیگیری / کارت مرجع<input name="ref" maxlength="64"></label>'+
+   (isRefund?'':'<label class="checkLine" id="overPayBox" hidden><input type="checkbox" name="allowOver">ثبت مبلغ بیشتر از مانده (اضافه‌پرداخت / اضافه‌دریافت)</label>'):
+   '<p class="rt">کل ارز '+(buy?'به موجودی شما اضافه':'از موجودی شما کم')+' می‌شود.'+(separateFee?' کارمزد جداگانه '+money(o.fee)+' تومان ثبت می‌شود.':' ماندهٔ حساب بانکی تغییر نمی‌کند.')+'</p>'+
+   (separateFee&&hasAccounts?select('account','حساب کسر کارمزد',{'':'خارج از حساب‌های دفتر',...accounts}):''))+
+  dateInput('when',pay?'تاریخ تسویه':'تاریخ تحویل / تأیید ارز')+
+  '<label>یادداشت<input name="note" maxlength="72"></label>'+
   '<div class="preview" id="effect" aria-live="polite"></div><button class="primary full">'+title+'</button></form>');
  const f=$('#settlement'),out=$('#effect'),eid=crypto.randomUUID();
  let done=false;
  async function preview(commit){
   if(done)return;
   try{
-   const event={id:eid,kind:k,order:id,currency:o.currency,at:atNow(),amount:o.total};
-   if(pay)Object.assign(event,{account:f.elements.account.value,amount:parse(f.elements.amount.value),paidBefore:o.paid});
+   const v=new FormData(f),at=atNow(),eff=dated(String(v.get('when')),at);
+   const event={id:eid,kind:pay?'settle':'deliver',order:id,currency:o.currency,at,...(eff===at?{}:{effective:eff}),amount:o.total,note:String(v.get('note')||'').trim()};
+   if(pay){
+    const amt=parse(String(v.get('amount')));
+    const ext=!hasAccounts||!!f.elements.external?.checked;
+    if(!isRefund&&$('#overPayBox'))$('#overPayBox').hidden=amt<=Math.max(0,o.total-o.paid);
+    Object.assign(event,{amount:amt,paidBefore:o.paid,ref:String(v.get('ref')||'').trim(),...(isRefund?{refundOver:true}:{}),...(f.elements.allowOver?.checked?{allowOver:true}:{}),...(ext?{external:true}:{account:f.elements.account.value})});
+   }else if(separateFee){
+    const acc=f.elements.account?.value||'';
+    if(acc)event.account=acc;else event.external=true;
+   }
    const events=[...record.events,event],next=readBook(events);
-   out.innerHTML=impact(next.rows.at(-1))+row('ماندهٔ تسویه',money(o.total-next.state.orders[id].paid));
+   const after=next.state.orders[id];
+   out.innerHTML=impact(next.rows.at(-1))+row('ماندهٔ تسویه',after.total===after.paid?'تسویه شده':money(Math.abs(after.total-after.paid))+(after.paid>after.total?' (اضافه)':''));
    if(!commit)return;
    await save(events);done=true;render();orderDetail(id);
   }catch(err){out.innerHTML='<span class="neg">'+esc(err.message)+'</span>'}
  }
- f.oninput=ev=>{formatNumber(ev.target);preview(false)};
+ f.oninput=ev=>{
+  if(ev.target.name==='external'&&f.elements.account)f.elements.account.closest('label').hidden=ev.target.checked;
+  formatNumber(ev.target);preview(false);
+ };
  f.onsubmit=ev=>{ev.preventDefault();preview(true)};
  preview(false);
 }

@@ -123,41 +123,78 @@ function list(first,scope=null){
  draw();
  if(!scope)q.focus({preventScroll:true});
 }
-function extraForm(k,id){
- const s=all.state,investment=k==='investMark',partner=k==='payPartner',fxOp=k.startsWith('fx'),swap=k==='fxSwap',start=k==='fxStart';
+function extraForm(k,id,edit=null){
+ const s=all.state,investment=k==='investMark',partner=k==='payPartner',fxOp=k.startsWith('fx'),swap=k==='fxSwap',start=k==='fxStart',spend=k==='fxSpend';
  if(partner&&!Object.keys(accounts).length)return needs('newAccount','ابتدا حساب تسویه را اضافه کنید.');
- const locs=Object.keys(s.locations).length>0;
+ const locIds=Object.keys(s.locations),locs=locIds.length>0;
  const incoming=partner&&s.owners[id]?.collector==='partner';
- const title=incoming?'دریافت از شریک':types[k];
+ const title=(edit?'ویرایش ':'')+(incoming?'دریافت از شریک':types[k]);
+ const defCur=edit?.currency||id||'USD';
+ const defLoc=edit?.loc||Exchange.defaultLocFor(s,defCur);
  let fields='';
  if(investment)fields=row('ارزش قبلی',money(s.cash[id]))+number('amount','ارزش جدید به تومان');
  if(partner){
   const balance=Math.abs(s.partnerDue[id]);
   fields=row(incoming?'طلب از شریک':'بدهی به شریک',money(balance))+number('amount','مبلغ تسویه به تومان',fa(balance))+select('account',incoming?'واریز به':'پرداخت از',accounts);
  }
- if(fxOp)fields=select('currency','نوع ارز',names,id||'USD')+(locs?select('loc','محل',locationNames()):'')+
-  number('quantity','مقدار ارز','',true)+(start?number('amount','بهای کل به تومان'):'')+
-  (swap?select('dest','ارز دریافتی',names,id==='EUR'?'USD':'EUR')+number('received','مقدار دریافتی','',true)+(locs?select('destLoc','محل دریافت',locationNames()):''):'');
+ if(fxOp){
+  if(start&&!edit&&locIds.length>1){
+   fields=select('currency','نوع ارز',names,defCur)+
+    '<div class="fieldPair">'+locIds.map(lid=>number('locqty_'+lid,'مقدار در '+esc(s.locations[lid]),'',true)).join('')+'</div>'+
+    number('amount','بهای کل به تومان');
+  }else{
+   fields=select('currency','نوع ارز',names,defCur)+(locs?select('loc','محل',locationNames(),defLoc):'')+
+    number('quantity','مقدار ارز',edit?fa(edit.quantity/100):'',true)+(start?number('amount','بهای کل به تومان',edit?fa(edit.amount):''):'')+
+    (spend?select('category','دستهٔ خرج ارزی',Object.fromEntries(Exchange.SPEND_CATS.map(c=>[c,c])),edit?.category||'سایر'):'')+
+    (swap?select('dest','ارز دریافتی',names,edit?.dest||(defCur==='EUR'?'USD':'EUR'))+number('received','مقدار دریافتی',edit?fa(edit.received/100):'',true)+(locs?select('destLoc','محل دریافت',locationNames(),edit?.destLoc||Exchange.defaultLocFor(s,edit?.dest||(defCur==='EUR'?'USD':'EUR'))):''):'');
+  }
+  fields+=dateInput('when','تاریخ شمسی',edit?.at)+'<label>یادداشت<input name="note" maxlength="72" value="'+esc(edit?.note||'')+'"></label>';
+ }
  if(k==='custody')fields='<label>محل اول<input required maxlength="48" name="first"></label><label>محل دوم<input required maxlength="48" name="second"></label>';
- show(title,'<form id="extra">'+fields+'<div class="preview" id="effect"></div><button class="primary full">ثبت</button></form>');
+ show(title,'<form id="extra">'+fields+'<div class="preview" id="effect"></div><button class="primary full">'+(edit?'ذخیرهٔ اصلاح':'ثبت')+'</button></form>');
  const f=$('#extra'),out=$('#effect'),eid=crypto.randomUUID();
+ const base=edit?[...record.events,{kind:'reverse',target:edit.id,id:crypto.randomUUID(),at:atNow()}]:record.events;
  async function run(commit){
   try{
-   const v=Object.fromEntries(new FormData(f)),e={kind:k,id:eid,at:atNow()};
-   if(partner)Object.assign(e,{account:v.account,property:id,amount:parse(v.amount),...(incoming?{direction:'in'}:{})});
-   if(investment)Object.assign(e,{account:id,amount:parse(v.amount)});
-   if(fxOp){
-    const quantity=parse(v.quantity,true);
-    Object.assign(e,{quantity,amount:start?parse(v.amount):quantity,currency:v.currency,...(locs?{loc:v.loc}:{})});
-    if(swap)Object.assign(e,{received:parse(v.received,true),dest:v.dest,...(locs?{destLoc:v.destLoc}:{})});
+   const v=Object.fromEntries(new FormData(f)),at=atNow(),batch=[];
+   if(start&&!edit&&locIds.length>1){
+    const parts=locIds.map(lid=>({lid,q:v['locqty_'+lid]?parse(v['locqty_'+lid],true):0})).filter(x=>x.q>0);
+    if(!parts.length)throw Error('حداقل یک مقدار در یکی از محل‌ها وارد کنید.');
+    const totalCost=parse(v.amount);
+    let leftQ=parts.reduce((n,x)=>n+x.q,0),leftCost=totalCost;
+    const eff=dated(v.when,at);
+    parts.forEach((pt,i)=>{
+     const cost=i===parts.length-1?leftCost:Math.round(totalCost*pt.q/leftQ);
+     leftQ-=pt.q;leftCost-=cost;
+     batch.push({kind:'fxStart',id:i===0?eid:crypto.randomUUID(),at,...(eff===at?{}:{effective:eff}),currency:v.currency,loc:pt.lid,quantity:pt.q,amount:cost,note:(v.note||'').trim()});
+    });
+   }else{
+    const e={kind:k,id:eid,at,...(edit?{replaces:edit.id}:{})};
+    if(partner)Object.assign(e,{account:v.account,property:id,amount:parse(v.amount),...(incoming?{direction:'in'}:{})});
+    if(investment)Object.assign(e,{account:id,amount:parse(v.amount)});
+    if(fxOp){
+     const eff=dated(v.when,at);
+     if(eff!==at)e.effective=eff;
+     const quantity=parse(v.quantity,true);
+     Object.assign(e,{quantity,amount:start?parse(v.amount):quantity,currency:v.currency,note:(v.note||'').trim(),...(locs?{loc:v.loc}:{})});
+     if(spend)e.category=v.category||'سایر';
+     if(swap)Object.assign(e,{received:parse(v.received,true),dest:v.dest,...(locs?{destLoc:v.destLoc}:{})});
+    }
+    if(k==='custody')Object.assign(e,{amount:2,locations:[v.first,v.second].map(name=>({id:crypto.randomUUID(),name:name.trim()}))});
+    batch.push(e);
    }
-   if(k==='custody')Object.assign(e,{amount:2,locations:[v.first,v.second].map(name=>({id:crypto.randomUUID(),name:name.trim()}))});
-   const events=[...record.events,e],book=readBook(events);
-   out.innerHTML=impact(book.rows.at(-1));
+   const events=[...base,...batch],book=readBook(events);
+   const last=book.rows.find(r=>r.id===eid)||book.rows.at(-1);
+   let html=impact(last);
+   if(swap&&last.quantity>0&&last.received>0){
+    const cross=(last.received/last.quantity).toLocaleString('fa-IR',{maximumFractionDigits:4});
+    html+=row('نرخ تبدیل ضمنی','۱ '+last.currency+' = '+cross+' '+last.dest);
+   }
+   out.innerHTML=html;
    if(commit){await save(events);modal.close();render();toast('ثبت شد.')}
   }catch(e){out.textContent=e.message}
  }
- f.oninput=()=>run(false);f.onsubmit=e=>{e.preventDefault();run(true)};
+ f.oninput=ev=>{formatNumber(ev.target);run(false)};f.onsubmit=e=>{e.preventDefault();run(true)};
  if(partner)run(false);
 }
 const chequeStatus={pending:'در انتظار وصول',cleared:'وصول شد',bounced:'برگشتی',held:'نزد شما',returned:'برگردانده شد'};

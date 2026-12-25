@@ -164,10 +164,28 @@ const Migration=(()=>{
    else if(kind==='transfer')add({...e},groups.get(id));
    else if(kind==='repair'||kind==='income'||kind==='expense')add({...e},[tx.get(id.slice(2))]);
    else if(kind==='payPartner')add({...e},e.external?[]:[tx.get(source.paidByBank.get(id))]);
-   else{check(['propertyMirror','cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap'].includes(kind));add({...e})}
+   else{check(['propertyMirror','cheque','newPlace','rate','custody','relocate','fxSpend','fxStart','fxSwap','order','settle','deliver'].includes(kind));add({...e})}
   }
   check(seen.size===s.tx.length+openings.size);
   addBudgets(s,input.asOf,add);
+  // Migrate default budgets (month: 0) when present and unambiguous
+  if(s.budgets&&typeof s.budgets==='object'&&!Array.isArray(s.budgets)){
+    const categories=s.cats?.expense||[],names=new Map(),freq=new Map();
+    for(const c of categories){const key=String(c.id),name=short(c.n);names.set(key,names.has(key)?null:name);freq.set(name,(freq.get(name)||0)+1)}
+    let bn=0;const end=T.dateOf(input.asOf);
+    for(const [key,amount] of Object.entries(s.budgets)){
+      const category=names.get(key);
+      if(Number.isSafeInteger(amount)&&amount>0&&category&&category.length<=40&&freq.get(category)===1){
+        add({id:'dbudget_'+(++bn),kind:'budget',at:end,month:0,amount,category});
+      }
+    }
+  }
+  // Preserve tenant phone/note directory metadata when provided
+  for(const t of input.property?.state?.tenants||[]){
+    if(t&&typeof t.id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(t.id)&&short(t.name)&&(short(t.phone)||short(t.note))){
+      add({id:'ten_'+t.id,kind:'tenantRecord',at:T.dateOf(input.asOf),amount:0,tenantId:t.id,name:short(t.name).slice(0,48),phone:short(t.phone).slice(0,24),note:short(t.note).slice(0,200)});
+    }
+  }
   addCounts(f,input.asOf,add);
   const rank=e=>e.kind==='custody'?-1:['newAccount','newPlace'].includes(e.kind)?0:e.kind==='order'?1:2;
   events.sort((a,b)=>a.at-b.at||rank(a)-rank(b));
@@ -202,7 +220,8 @@ const Migration=(()=>{
    check(lease?.property===l.property&&lease.tenant===l.tenant&&lease.deposit===l.deposit&&lease.paid===l.paid);
    checkSchedule(lease.schedule,l.dues);
   }
-  check(st.income===old.income&&st.expense===old.expense&&result.summary.net===source.net&&result.summary.unpaid===0&&result.summary.prepaid===0,'جمع درآمد، هزینه یا خالص دارایی پس از انتقال یکسان نیست.');
+  check(st.income===old.income&&st.expense===old.expense&&result.summary.net===source.net&&
+    (input.external||result.summary.unpaid===0&&result.summary.prepaid===0),'جمع درآمد، هزینه یا خالص دارایی پس از انتقال یکسان نیست.');
   return {events,origins,covered:seen.size,net:result.summary.net,checks:source.checks};
  }
  function inspect(files,now=Date.now(),choices=new Map(),rounded=new Set()){

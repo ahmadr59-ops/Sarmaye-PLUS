@@ -116,7 +116,7 @@ const HistoryTrial=(()=>{
    return c.periods.map((p,i)=>{
      const at=dateOf({y:p.sy,m:p.sm,d:p.sd}),start=p.sy*12+p.sm;
      check(start>=last,'دورهٔ تمدید با دورهٔ قبلی هم‌پوشانی دارد. تاریخ شروع تمدید را بررسی کنید.');
-     check(positive(p.dur)&&p.dur<=120&&positive(p.rent),'مدت یا اجارهٔ دوره معتبر نیست.');
+     check(positive(p.dur)&&p.dur<=120&&(positive(p.rent)||p.rent===0&&positive(i===c.periods.length-1?c.deposit:p.agreedDeposit)),'مدت یا اجارهٔ دوره معتبر نیست.');
      last=start+p.dur;
      const deposit=i===c.periods.length-1?c.deposit:p.agreedDeposit;
      check(Number.isSafeInteger(deposit)&&deposit>=0,'ودیعهٔ توافق‌شدهٔ دورهٔ قبلی مشخص نیست.');

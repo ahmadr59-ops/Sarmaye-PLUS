@@ -256,9 +256,19 @@ async function recoverDevice(text,pw,active){
  const name=k=>vault.isPlus(k)?plusLabel(k===vault.plusKey(true)):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
  const labels='<div class="preview">'+choices.map(k=>row(name(k),fa(JSON.parse(books[k]).events.length)+' ثبت')).join('')+'</div>';
  show('بررسی نسخهٔ رمزدار',labels+'<p class="rt">تمام دفترها خوانده و کنترل شدند. هنوز تغییری انجام نشده است.</p>'+
-  (vault.empty()?actionBtn('restoreAll','بازیابی یکجا روی دستگاه خالی','primary'):'')+
+  (vault.empty()?actionBtn('restoreAll','بازیابی یکجا روی دستگاه خالی','primary'):vault.secured()?actionBtn('replaceAllBtn','جایگزینی کامل همهٔ دفترها با این پشتیبان','danger'):'')+
   '<h3 class="mt">بررسی یک دفتر</h3>'+choices.map((k,i)=>actionBtn('recover'+i,name(k))).join('')+issueBox);
  if($('#restoreAll'))$('#restoreAll').onclick=()=>restoreBundle(books,labels);
+ if($('#replaceAllBtn'))$('#replaceAllBtn').onclick=()=>accessForm('جایگزینی کامل همهٔ دفترها',labels+
+  '<p class="rt hint">تمامی دفترهای فعلی با این پشتیبان جایگزین می‌شوند. ابتدا یک نسخه از وضعیت فعلی ذخیره می‌شود.</p>'+
+  currentPass()+'<label class="checkLine"><input required type="checkbox">جایگزینی کامل همهٔ دفترها را تأیید می‌کنم</label>',
+  'جایگزینی کامل',async({old,signal,active})=>{
+   if(writing||!active())throw Error('ثبت دیگری در جریان است.');
+   writing=true;
+   try{await vault.replaceAll(old,books,signal)}finally{writing=false}
+   if(studioLocked||document.hidden||!active())return lockScreen(false);
+   load();render();backupPage();toast('همهٔ دفترها جایگزین شدند.');
+  },'رمز فعلی درست نیست یا جایگزینی انجام نشد.');
  choices.forEach((k,i)=>$('#recover'+i).onclick=()=>{
    try{
     const r=vault.parse(books[k],k);
@@ -284,6 +294,7 @@ function backupPage(){
  actionBtn('makeAll','پشتیبان رمزدار همهٔ دفترها','primary'):'')+
  actionBtn('readFile','بررسی فایل و بازیابی',vault.secured()?'secondary':'primary')+
  actionBtn('makeFile','پشتیبان فقط از دفتر فعلی','secondary')+
+ actionBtn('cloudBackup','پشتیبان ابری (GitHub / Firebase)','secondary')+
  '<p class="rt mt">پاک کردن داده‌های مرورگر، نسخه‌های محلی را هم حذف می‌کند. فایل پشتیبان را جدا نگه دارید.</p>'+
  (vault.secured()?'<h3 class="mt">نسخه‌های خودکار روی دستگاه</h3><p class="rt">پیش از آخرین ذخیره و تا سه روز قبلیِ دارای تغییر. برای دیدن اختلاف‌ها یک نسخه را انتخاب کنید.</p>'+actionBtn('previousDevice','پیش از آخرین ذخیره')+'<div id="dailyCopies"></div>'+
  (typeof window.showDirectoryPicker==='function'?'<details><summary>پشتیبان خودکار در پوشه</summary><p class="rt">با اجازهٔ شما، یک فایل رمزدار از همهٔ دفترها اکنون و پس از هر ذخیره در این نشست ساخته می‌شود. بازیابی با رمز برنامه است. فایل‌های قبلی را خودتان مدیریت کنید.</p>'+actionBtn('folder',device.active()?'توقف پشتیبان پوشه':'انتخاب پوشه روی دستگاه')+'<p class="rt" id="folderState">'+esc(device.status())+'</p></details>':'<p class="rt">برای نسخهٔ خارج از مرورگر، فایل همهٔ دفترها را در Files ذخیره کنید.</p>'):'')+
@@ -314,6 +325,7 @@ function backupPage(){
      show('فایل آماده است','<p>بازخوانی همهٔ دفترها با رمز فعلی برنامه تأیید شد. فایل را بیرون از مرورگر ذخیره کنید.</p><a class="primary full mt fileButton" href="'+downloadUrl+'" download="Sarmaye-PLUS-All-'+Date.now()+'.json">ذخیرهٔ فایل همهٔ دفترها</a>');
     },'رمز یا اطلاعات دفترها تأیید نشد.');
  }
+ if($('#cloudBackup'))$('#cloudBackup').onclick=()=>Shared.openCloudBackup();
  if($('#prior'))$('#prior').onclick=()=>reviewRestore(record.previous.events,record.previous.at,'نسخهٔ قبلی');
  if($('#undoRestore'))$('#undoRestore').onclick=()=>reviewRestore(record.beforeRestore.events,record.beforeRestore.at,'قبل از بازیابی');
  $('#makeFile').onclick=()=>accessForm('ساخت پشتیبان رمزدار','<p class="rt hint">'+bookLabel()+' · رمز فایل را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.</p>'+freshPass('رمز فایل · حداقل ۱۰ نویسه'),'ساخت فایل',async({pw,active})=>{

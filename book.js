@@ -11,7 +11,7 @@ const propertyUsages=['','res','com','office','farm','industry','mixed','other']
 const propertyModes=['','own','empty','invest','building','repair','sold'];
 const appraisalSources=['','similar','expert','personal','listing','unknown'];
 const historyKinds=['bankRecord','priorFx','priorRent','priorDeposit'];
-const types={placeMeta:'ویرایش مشخصات ملک',leaseMeta:'ویرایش قرارداد اجاره',tenantRecord:'ثبت مشخصات مستأجر',propertyConfig:'تنظیمات یادآور املاک',chequeMeta:'ویرایش مشخصات چک',rentTarget:'تغییر ماه اجاره',accountMeta:'ویرایش مشخصات حساب',balanceAdjust:'اصلاح ماندهٔ حساب',mergeAccount:'ادغام حساب',categoryConfig:'تنظیم دسته‌بندی',recurring:'تراکنش تکراری',recurringSkip:'رد نوبت تکراری',loanMeta:'ویرایش مشخصات وام',smsRule:'قاعدهٔ دسته‌بندی پیامک',wealthPlan:'برنامهٔ نقدینگی',propertyMirror:'تطبیق حساب نمایندهٔ املاک',recoverCost:'دریافت سهم هزینه از شریک',chequeLink:'اتصال چک به اجاره',fxCount:'شمارش ارز',cheque:'ثبت چک',chequeState:'وضعیت چک',budget:'بودجهٔ ماهانه',investDelta:'تغییر ارزش سرمایه‌گذاری',payPartner:'تسویه با شریک',closeLease:'پایان قرارداد',investMark:'ارزش‌گذاری سرمایه‌گذاری',fxStart:'موجودی اولیه ارز',fxSpend:'خرج ارز',fxSwap:'تبدیل ارز',bankRecord:'گردش حساب قبلی',priorFx:'سابقهٔ ارز',priorRent:'رسید اجارهٔ قبلی',priorDeposit:'رسید ودیعهٔ قبلی',fxMark:'سابقهٔ ارزش‌گذاری صرافی',custody:'محل‌های نگهداری ارز',relocate:'جابه‌جایی ارز',renewal:'تمدید اجاره',order:'معاملهٔ مرحله‌ای',settle:'تسویهٔ ارز',deliver:'تحویل ارز',balanceCheck:'ماندهٔ اصل وام',loan:'وام جاری',payment:'پرداخت قسط',newAccount:'افزودن حساب',newPlace:'افزودن ملک',lease:'قرارداد اجاره',expense:'هزینه',income:'درآمد',transfer:'انتقال وجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'دریافت اجاره',repair:'هزینهٔ ملک',deposit:'دریافت ودیعه',refund:'استرداد ودیعه',mark:'ارزش‌گذاری ملک'};
+const types={locationConfig:'مدیریت محل نگهداری ارز',orderMeta:'ویرایش معاملهٔ مرحله‌ای',placeMeta:'ویرایش مشخصات ملک',leaseMeta:'ویرایش قرارداد اجاره',tenantRecord:'ثبت مشخصات مستأجر',propertyConfig:'تنظیمات یادآور املاک',chequeMeta:'ویرایش مشخصات چک',rentTarget:'تغییر ماه اجاره',accountMeta:'ویرایش مشخصات حساب',balanceAdjust:'اصلاح ماندهٔ حساب',mergeAccount:'ادغام حساب',categoryConfig:'تنظیم دسته‌بندی',recurring:'تراکنش تکراری',recurringSkip:'رد نوبت تکراری',loanMeta:'ویرایش مشخصات وام',smsRule:'قاعدهٔ دسته‌بندی پیامک',wealthPlan:'برنامهٔ نقدینگی',propertyMirror:'تطبیق حساب نمایندهٔ املاک',recoverCost:'دریافت سهم هزینه از شریک',chequeLink:'اتصال چک به اجاره',fxCount:'شمارش ارز',cheque:'ثبت چک',chequeState:'وضعیت چک',budget:'بودجهٔ ماهانه',investDelta:'تغییر ارزش سرمایه‌گذاری',payPartner:'تسویه با شریک',closeLease:'پایان قرارداد',investMark:'ارزش‌گذاری سرمایه‌گذاری',fxStart:'موجودی اولیه ارز',fxSpend:'خرج ارز',fxSwap:'تبدیل ارز',bankRecord:'گردش حساب قبلی',priorFx:'سابقهٔ ارز',priorRent:'رسید اجارهٔ قبلی',priorDeposit:'رسید ودیعهٔ قبلی',fxMark:'سابقهٔ ارزش‌گذاری صرافی',custody:'محل‌های نگهداری ارز',relocate:'جابه‌جایی ارز',renewal:'تمدید اجاره',order:'معاملهٔ مرحله‌ای',settle:'تسویهٔ ارز',deliver:'تحویل ارز',balanceCheck:'ماندهٔ اصل وام',loan:'وام جاری',payment:'پرداخت قسط',newAccount:'افزودن حساب',newPlace:'افزودن ملک',lease:'قرارداد اجاره',expense:'هزینه',income:'درآمد',transfer:'انتقال وجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'دریافت اجاره',repair:'هزینهٔ ملک',deposit:'دریافت ودیعه',refund:'استرداد ودیعه',mark:'ارزش‌گذاری ملک'};
 const fx=['buy','sell','rate'], estate=['rent','repair','deposit','refund','mark'];
 const sum=o=>Object.values(o).reduce((x,y)=>x+y,0);
 const valid=(x,msg='مبلغ خارج از محدوده است')=>{if(!x)throw Error(msg)};
@@ -291,10 +291,10 @@ function available(s,c,loc){
 }
 function apply(s,e,deferred=false){
  const {kind:k,currency:c,property:p,account:a,amount:m,quantity:q,fee=0}=e;
- const zeroOk=['placeMeta','leaseMeta','tenantRecord','propertyConfig','chequeMeta','rentTarget','fxCount','budget','accountMeta','categoryConfig','recurringSkip','loanMeta','smsRule','wealthPlan'].includes(k)||(k==='recurring'&&e.deleted===true)||(['lease','renewal'].includes(k)&&natural(e.deposit));
+ const zeroOk=['locationConfig','orderMeta','placeMeta','leaseMeta','tenantRecord','propertyConfig','chequeMeta','rentTarget','fxCount','budget','accountMeta','categoryConfig','recurringSkip','loanMeta','smsRule','wealthPlan'].includes(k)||(k==='recurring'&&e.deleted===true)||(['lease','renewal'].includes(k)&&natural(e.deposit));
  valid(Object.hasOwn(types,k)&&(natural(m)||zeroOk&&m===0||bankAmount(k,m)&&(m>0||['newAccount','propertyMirror','mergeAccount'].includes(k)&&m===0)),'مبلغ را درست وارد کنید.');
  if(s.propertyMirror)valid(a!==s.propertyMirror&&e.to!==s.propertyMirror,'این حساب نمایندهٔ ارزش ملک است. حساب بانکی واقعی را انتخاب کنید.');
- if(!deferred&&!e.external&&!['placeMeta','leaseMeta','tenantRecord','propertyConfig','chequeMeta','rentTarget','categoryConfig','recurring','recurringSkip','loanMeta','smsRule','wealthPlan','chequeLink','fxCount','cheque','chequeState','budget','closeLease','fxStart','fxSpend','fxSwap','priorFx','priorRent','priorDeposit','fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
+ if(!deferred&&!e.external&&!['locationConfig','orderMeta','placeMeta','leaseMeta','tenantRecord','propertyConfig','chequeMeta','rentTarget','categoryConfig','recurring','recurringSkip','loanMeta','smsRule','wealthPlan','chequeLink','fxCount','cheque','chequeState','budget','closeLease','fxStart','fxSpend','fxSwap','priorFx','priorRent','priorDeposit','fxMark','custody','relocate','order','deliver','renewal','rate','mark','lease','newAccount','newPlace','loan','balanceCheck'].includes(k))valid(Object.hasOwn(s.accounts,a),'حساب موجود نیست. ابتدا ثبت‌های وابسته را بررسی کنید.');
  if(e.partnerParts!==undefined)valid(k==='payPartner'&&Array.isArray(e.partnerParts));
  if(estate.includes(k)||['payPartner','closeLease','placeMeta','leaseMeta','chequeMeta','rentTarget'].includes(k))valid(Object.hasOwn(s.places,p),'ملک را انتخاب کنید.');
  if(fx.includes(k))valid(Object.hasOwn(names,c),'ارز را انتخاب کنید.');
@@ -836,12 +836,69 @@ function apply(s,e,deferred=false){
    }
    break;
  }
+ case 'locationConfig':{
+   valid(['add','rename','delete','pref'].includes(e.op),'عملیات محل نگهداری معتبر نیست.');
+   if(e.op==='add'){
+     valid(typeof e.locId==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(e.locId)&&!Object.hasOwn(Object.prototype,e.locId)&&!Object.hasOwn(s.locations,e.locId),'شناسهٔ محل نگهداری تکراری یا نامعتبر است.');
+     validateTitle(e.name,s.locations);
+     const first=!Object.keys(s.locations).length;
+     s.locations[e.locId]=e.name.trim();
+     s.stock[e.locId]=first?{...s.qty}:emptyFX();
+     if(first)for(const o of Object.values(s.orders))if(o.loc===undefined)o.loc=e.locId;
+   }else if(e.op==='rename'){
+     valid(Object.hasOwn(s.locations,e.locId),'محل نگهداری پیدا نشد.');
+     const others=Object.fromEntries(Object.entries(s.locations).filter(([id])=>id!==e.locId));
+     validateTitle(e.name,others);
+     s.locations[e.locId]=e.name.trim();
+   }else if(e.op==='delete'){
+     valid(Object.hasOwn(s.locations,e.locId),'محل نگهداری پیدا نشد.');
+     valid(Object.keys(s.locations).length>1,'حداقل یک محل نگهداری باید باقی بماند.');
+     valid(!Object.values(s.stock[e.locId]).some(Boolean)&&!Object.values(s.orders).some(o=>o.loc===e.locId&&!o.delivered),'این محل دارای موجودی یا معاملهٔ باز است و قابل حذف نیست.');
+     delete s.locations[e.locId];delete s.stock[e.locId];
+     if(s.fxPrefs?.defaultLoc)for(const [code,lid] of Object.entries(s.fxPrefs.defaultLoc))if(lid===e.locId)delete s.fxPrefs.defaultLoc[code];
+   }else{
+     valid(Object.hasOwn(names,c)&&Object.hasOwn(s.locations,e.locId),'ارز یا محل پیش‌فرض معتبر نیست.');
+     (s.fxPrefs??={defaultLoc:{}}).defaultLoc[c]=e.locId;
+   }
+   break;
+ }
  case 'order':{
    valid(Object.hasOwn(names,c)&&natural(q)&&['buy','sell'].includes(e.side),'نوع معامله یا مقدار ارز معتبر نیست.');
-   const cost=mul(q,m),total=cost+(e.side==='buy'?fee:-fee);
-   valid(cost>0&&natural(total),'مبلغ معامله یا کارمزد معتبر نیست.');
+   valid(e.party===undefined||typeof e.party==='string'&&e.party.length<=48,'نام طرف معامله طولانی است.');
+   valid(e.mkt==null||e.mkt===0||natural(e.mkt),'نرخ بازار معتبر نیست.');
+   valid(e.feeInSettlement===undefined||typeof e.feeInSettlement==='boolean','تنظیم کارمزد معتبر نیست.');
+   const feeIn=e.feeInSettlement!==false;
+   const cost=mul(q,m),total=cost+(feeIn?(e.side==='buy'?fee:-fee):0);
+   valid(cost>0&&natural(total)&&!(e.side==='sell'&&fee>=cost),'مبلغ معامله یا کارمزد معتبر نیست.');
    if(e.side==='sell')valid(q<=available(s,c,e.loc),'موجودی آزاد ارز کافی نیست.');
-   s.orders[e.id]={id:e.id,loc:e.loc,side:e.side,currency:c,quantity:q,rate:m,fee,total,paid:0,delivered:false};
+   s.orders[e.id]={id:e.id,loc:e.loc,side:e.side,currency:c,quantity:q,rate:m,fee,feeInSettlement:feeIn,party:(e.party||'').trim(),mkt:e.mkt||0,note:(e.note||'').trim(),total,paid:0,delivered:false,doneAt:null};
+   break;
+ }
+ case 'orderMeta':{
+   const o=s.orders[e.order];
+   valid(o,'معامله پیدا نشد.');
+   if(e.party!==undefined){valid(typeof e.party==='string'&&e.party.length<=48,'نام طرف معامله طولانی است.');o.party=e.party.trim()}
+   if(e.mkt!==undefined){valid(e.mkt===null||e.mkt===0||natural(e.mkt),'نرخ بازار معتبر نیست.');o.mkt=e.mkt||0}
+   if(e.note!==undefined){valid(typeof e.note==='string'&&e.note.length<=72);o.note=e.note.trim()}
+   if(e.loc!==undefined&&e.loc!==o.loc){
+     valid(!o.delivered,'پس از تحویل ارز امکان تغییر محل نیست.');
+     valid(Object.keys(s.locations).length&&Object.hasOwn(s.locations,e.loc),'محل نگهداری معتبر نیست.');
+     if(o.side==='sell')valid(o.quantity<=available(s,o.currency,e.loc),'موجودی آزاد محل جدید کافی نیست.');
+     o.loc=e.loc;
+   }
+   const termsChanged=['quantity','rate','fee','feeInSettlement'].some(f=>e[f]!==undefined);
+   if(termsChanged){
+     valid(!o.delivered&&o.paid===0,'برای تغییر مقدار، نرخ یا کارمزد معامله، ابتدا تسویه یا تحویل آن را برگردانید.');
+     const nq=e.quantity!==undefined?e.quantity:o.quantity;
+     const nr=e.rate!==undefined?e.rate:o.rate;
+     const nf=e.fee!==undefined?e.fee:o.fee;
+     const nFeeIn=e.feeInSettlement!==undefined?e.feeInSettlement:(o.feeInSettlement!==false);
+     valid(natural(nq)&&natural(nr)&&Number.isSafeInteger(nf)&&nf>=0&&typeof nFeeIn==='boolean','مقادیر معامله معتبر نیستند.');
+     const cost=mul(nq,nr),ntotal=cost+(nFeeIn?(o.side==='buy'?nf:-nf):0);
+     valid(cost>0&&natural(ntotal)&&!(o.side==='sell'&&nf>=cost),'مبلغ معامله یا کارمزد معتبر نیست.');
+     if(o.side==='sell')valid(nq<=available(s,o.currency,o.loc)+o.quantity,'موجودی آزاد ارز کافی نیست.');
+     o.quantity=nq;o.rate=nr;o.fee=nf;o.feeInSettlement=nFeeIn;o.total=ntotal;
+   }
    break;
  }
  case 'settle':case 'deliver':{
@@ -849,19 +906,48 @@ function apply(s,e,deferred=false){
    const o=s.orders[e.order];
    valid(c===o.currency,'ارز تسویه با معامله متفاوت است.');
    if(k==='settle'){
-     valid(m<=o.total-o.paid,'مبلغ از ماندهٔ تسویه بیشتر است.');
-     valid(e.paidBefore===o.paid,'ابتدا پرداخت‌های بعدی این معامله را بررسی کنید.');
-     o.paid+=m;flow=o.side==='buy'?-m:m;
-     s.settlements[o.id]=(s.settlements[o.id]||0)-flow;
+     valid(e.ref===undefined||typeof e.ref==='string'&&e.ref.length<=64,'شماره پیگیری طولانی است.');
+     valid(e.allowOver===undefined||typeof e.allowOver==='boolean');
+     valid(e.refundOver===undefined||typeof e.refundOver==='boolean');
+     if(e.refundOver===true){
+       valid(o.paid>o.total&&m<=o.paid-o.total,'مبلغ بازگشت بیش از اضافه‌پرداخت است.');
+       valid(e.paidBefore===o.paid,'ابتدا پرداخت‌های بعدی این معامله را بررسی کنید.');
+       o.paid-=m;flow=o.side==='buy'?m:-m;
+       s.settlements[o.id]=(s.settlements[o.id]||0)-flow;
+     }else{
+       valid(m<=o.total-o.paid||e.allowOver===true,'مبلغ از ماندهٔ تسویه بیشتر است.');
+       valid(e.paidBefore===o.paid,'ابتدا پرداخت‌های بعدی این معامله را بررسی کنید.');
+       o.paid+=m;flow=o.side==='buy'?-m:m;
+       s.settlements[o.id]=(s.settlements[o.id]||0)-flow;
+     }
    }else{
      valid(!o.delivered&&o.total===m,'تحویل قبلاً انجام شده یا مبلغ معتبر نیست.');
-     o.delivered=true;
-     return apply(s,{id:o.id,kind:o.side,loc:o.loc,currency:c,quantity:o.quantity,amount:o.rate,fee:o.fee},true);
+     o.delivered=true;o.doneAt=e.at;
+     if(o.feeInSettlement!==false||!o.fee){
+       return apply(s,{id:o.id,kind:o.side,loc:o.loc,currency:c,quantity:o.quantity,amount:o.rate,fee:o.fee},true);
+     }
+     const sign=o.side==='buy'?1:-1,cost=mul(o.quantity,o.rate);
+     if(sign===1)s.basis[c]+=cost+o.fee;
+     else{
+       valid(o.quantity<=available(s,c,o.loc),'موجودی آزاد این ارز کافی نیست.');
+       const base=BigInt(s.basis[c]),totalQty=BigInt(s.qty[c]);
+       const used=Number((base*BigInt(o.quantity)+totalQty/2n)/totalQty);
+       s.basis[c]-=used;gain=(cost-o.fee)-used;s.realized[c]+=gain;
+     }
+     s.qty[c]+=sign*o.quantity;
+     if(o.loc!==undefined)s.stock[o.loc][c]+=sign*o.quantity;
+     s.settlements[o.id]=(s.settlements[o.id]||0)-sign*cost;
+     if(a&&!e.external){valid(Object.hasOwn(s.accounts,a),'حساب کارمزد موجود نیست.');flow=-o.fee}
+     else openingDelta=o.fee;
+     valid([s.qty[c],s.basis[c],s.realized[c]].every(Number.isSafeInteger));
    }
    break;
  }
  case 'buy':case 'sell':{
    valid(natural(q),'مقدار ارز را وارد کنید.');const cost=mul(q,m);
+   valid(e.party===undefined||typeof e.party==='string'&&e.party.length<=48,'نام طرف معامله طولانی است.');
+   valid(e.mkt==null||e.mkt===0||natural(e.mkt),'نرخ بازار معتبر نیست.');
+   valid(e.feeInSettlement===undefined||typeof e.feeInSettlement==='boolean');
    valid(cost>0&&Number.isSafeInteger(cost+fee)&&!(k==='sell'&&fee>=cost),'مقدار یا کارمزد نامعتبر است.');
    const sign=k==='buy'?1:-1;
    flow=-sign*cost-fee;
@@ -882,12 +968,14 @@ function apply(s,e,deferred=false){
  }
  if(e.external!==undefined){
     valid(e.external===true);
-    valid(['buy','sell','rent','deposit','refund','payPartner'].includes(k)&&!deferred&&!a);flow=0;
+    valid(['buy','sell','settle','deliver','rent','deposit','refund','payPartner'].includes(k)&&!deferred&&!a);
+    if(k==='settle')openingDelta=cashAdd(totals(s).net,-prev.net);
+    flow=0;
  }
  if(flow){s.cash[a]=cashAdd(s.cash[a],flow);valid(k==='bankRecord'||s.cash[a]>=0,'موجودی حساب کافی نیست.');}
  s.expense=cashAdd(s.expense,expense);s.income=cashAdd(s.income,income);
  const next=totals(s);
- return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,...(next.receivables!==prev.receivables?{receivable:(next.receivables||0)-(prev.receivables||0)}:{}),exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceAdjust'?openingDelta:k==='propertyMirror'?-m:e.external&&['buy','sell'].includes(k)?next.foreign-prev.foreign-gain:k==='fxStart'?next.foreign-prev.foreign:k==='bankRecord'&&['opening','adjustment'].includes(e.entry)?flow:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'?m:k==='newPlace'||k==='placeMeta'?next.property-prev.property:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
+ return {flow,gain,allocation,rentParts,partner:next.partners-prev.partners,...(next.receivables!==prev.receivables?{receivable:(next.receivables||0)-(prev.receivables||0)}:{}),exposure:next.prepaid-prev.prepaid-next.unpaid+prev.unpaid,principal:next.principal-prev.principal,opening:k==='balanceAdjust'||k==='deliver'||(k==='settle'&&e.external)?openingDelta:k==='propertyMirror'?-m:e.external&&['buy','sell'].includes(k)?next.foreign-prev.foreign-gain:k==='fxStart'?next.foreign-prev.foreign:k==='bankRecord'&&['opening','adjustment'].includes(e.entry)?flow:k==='balanceCheck'?-m:k==='loan'&&!e.credit?-(e.principal||0):k==='newAccount'?m:k==='newPlace'||k==='placeMeta'?next.property-prev.property:0,net:cashAdd(next.net,-prev.net),debt:next.deposits-prev.deposits,fx:next.foreign-prev.foreign,property:next.property-prev.property,income,expense};
 }
 const dayMs=86400000;
 // The fixed modern offset is safe from 2023. Use the actual local calendar

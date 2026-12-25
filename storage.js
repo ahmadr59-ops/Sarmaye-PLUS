@@ -17,13 +17,13 @@ function journalStore(storage,codec,ledger){
    if(!Array.isArray(events)||events.length>60000)throw Error('تعداد ثبت‌ها نامعتبر است.');
    for(const e of events){
      if(!e||typeof e.kind!=='string'||!Object.hasOwn(ledger.types,e.kind)&&!['reverse','smsLink'].includes(e.kind)||!(e.at>0&&e.at<=8640000000000000))throw Error('ثبت نامعتبر است.');
-     for(const field of ['cheque','replaces','dest','destLoc','order','account','property','to','loan','lease','target','currency','type','link','inLink','ruleId','catId','recurringId','tenantId','targetId']){
+     for(const field of ['cheque','replaces','dest','destLoc','order','account','property','to','loan','lease','target','currency','type','link','inLink','ruleId','catId','recurringId','tenantId','targetId','locId']){
        if(field in e&&(typeof e[field]!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(e[field])||Object.hasOwn(Object.prototype,e[field])))throw Error('شناسهٔ نامعتبر');
      }
      if(e.credit!=null&&typeof e.credit!=='boolean'||e.dueIndex!=null&&(!Number.isInteger(e.dueIndex)||e.dueIndex<0)||e.link!==undefined||e.linkedCheque!==undefined||e.chequeLink!==undefined||e.inLink!==undefined||e.inReceipt!==undefined||e.coverNext!=null&&typeof e.coverNext!=='boolean')throw Error('ثبت ناشناخته');
-     for(const f of ['archived','deleted','active','excludeWealth','inArrears'])if(f in e&&typeof e[f]!=='boolean')throw Error('مقدار منطقی نامعتبر');
-     for(const f of ['note','name','tenant','category','bank','accountNo','card','expiry','iban','color','assetCode','expenseUse','lender','contractNo','keyword','icon','previousName','reason','usage','mode','address','alias','source','holder','method','phone','nationalId','smsTemplate'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
-     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal','day','horizon','assetUnits','recurringMonth','monthlyLiving','paidBeforeCount','yearBuilt','endCount','chequeAmount','remindDays','usdRate','goldRate','monthlyRent','due'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])||f==='flow'&&e.kind==='smsLink'&&ledger.cashValue(Math.abs(e.flow))&&typeof e.flow==='number'))throw Error('عدد نامعتبر');
+     for(const f of ['archived','deleted','active','excludeWealth','inArrears','feeInSettlement','allowOver','refundOver'])if(f in e&&typeof e[f]!=='boolean')throw Error('مقدار منطقی نامعتبر');
+     for(const f of ['note','name','tenant','category','bank','accountNo','card','expiry','iban','color','assetCode','expenseUse','lender','contractNo','keyword','icon','previousName','reason','usage','mode','address','alias','source','holder','method','phone','nationalId','smsTemplate','op','party','ref','location'])if(f in e&&typeof e[f]!=='string')throw Error('متن نامعتبر');
+     for(const f of ['amount','term','quantity','fee','paidBefore','paidAtCheck','flow','deposit','part','principal','day','horizon','assetUnits','recurringMonth','monthlyLiving','paidBeforeCount','yearBuilt','endCount','chequeAmount','remindDays','usdRate','goldRate','monthlyRent','due','mkt','rate','expected','observed'])if(e[f]!=null&&!Number.isSafeInteger(e[f])&&!(f==='amount'&&ledger.bankAmount(e.kind,e[f])||f==='flow'&&e.kind==='smsLink'&&ledger.cashValue(Math.abs(e.flow))&&typeof e.flow==='number'))throw Error('عدد نامعتبر');
      for(const f of ['area','builtArea'])if(e[f]!=null&&(typeof e[f]!=='number'||!Number.isFinite(e[f])||e[f]<=0))throw Error('مساحت نامعتبر');
      if(e.purchase!==undefined&&e.purchase!==null&&(typeof e.purchase!=='object'||Array.isArray(e.purchase)))throw Error('اطلاعات خرید نامعتبر');
      if(e.owner!==undefined&&(typeof e.owner!=='object'||!e.owner||Array.isArray(e.owner)))throw Error('اطلاعات مالکیت نامعتبر');
@@ -232,7 +232,22 @@ function journalStore(storage,codec,ledger){
    if(session!==active||!synced())stale();
    return result;
  }
- return {checkBundle,empty,install,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
+ async function replaceAll(pw,bundle,signal){
+   const version=revision;
+   if(!session)stale();
+   check(version);
+   checkBundle(bundle);
+   const {text}=await codec.create(pw,bundle),test=await codec.unlock(pw,text);
+   if(JSON.stringify(test.books)!==JSON.stringify(bundle))throw Error('بررسی بازخوانی پشتیبان ناموفق بود.');
+   await locked(async()=>{
+     check(version);
+     if(signal?.aborted)stale();
+     await write(vaultKey,text);
+     if(version!==revision)stale();
+     base=text;session=test.session;books=test.books;revision++;
+   });
+ }
+ return {checkBundle,empty,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,current,parse,validate,enable,enter,drop,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);

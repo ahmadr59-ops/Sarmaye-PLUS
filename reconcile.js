@@ -135,7 +135,7 @@ const Reconcile=(()=>{
     for(const v of pays.values()){need(positive(v.amount)&&date(v.date),'مبلغ یا تاریخ پرداخت ارز معتبر نیست.');paid+=v.amount}
     const total=Math.round(d.amt*d.rate)+(d.feeInSettlement===true?(d.kind==='buy'?1:-1)*(d.fee||0):0);
     need(whole(paid)&&positive(total),'مبلغ نهایی معاملهٔ ارز معتبر نیست.');
-    if(d.done!==true||paid!==total)flag('معاملهٔ باز یا تسویهٔ ناقص در صرافی · '+clean(d.cur)+' · '+date(d.date));
+    if(s&&(d.done!==true||paid!==total))flag('معاملهٔ باز یا تسویهٔ ناقص در صرافی · '+clean(d.cur)+' · '+date(d.date));
    }
    for(const [key,x] of Object.entries(f.fxLinks||{})){
     const d=deals.get(x?.deal),pay=payments.get(x?.deal)?.get(x?.payment),t=fx.get(key),src=x?.source;
@@ -165,7 +165,7 @@ const Reconcile=(()=>{
    for(const c of leases.values()){
     if(!props.has(c.propertyId)||!tenants.has(c.tenantId))flag('ملک یا مستأجر قرارداد پیدا نشد.');
     for(const m of index(c.moves??[],'گردش ودیعه').values()){
-     if(!['in','out'].includes(m.dir)||m.holder!=='me')flag('جهت یا محل نگهداری ودیعه نیاز به بررسی دارد.');
+     if(!['in','out'].includes(m.dir)||(m.holder!=='me'&&!(m.holder==='partner'&&!m.bankId)))flag('جهت یا محل نگهداری ودیعه نیاز به بررسی دارد.');
      receipt(c,m,'deposit');
     }
    }
