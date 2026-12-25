@@ -28,7 +28,7 @@ const server=http.createServer((req,res)=>{
   }
   const action=k=>p.locator('[data-do="'+k+'"]:visible').first().click();
   const card=k=>p.locator('[data-action="'+k+'"]').first().click();
-  const sub=k=>p.locator('dialog[open] [data-do^="'+k+'"]').first().click();
+  const sub=k=>p.locator('dialog[open] [data-do'+(k.includes(':')?'^=':'=')+'"'+k+'"]').first().click();
   const submit=()=>p.locator('dialog[open] form button.primary').last().click();
   const fill=async v=>{for(const [k,val] of Object.entries(v))await p.locator('dialog[open] [name="'+k+'"]').fill(String(val))};
   const closed=()=>p.waitForSelector('dialog[open]',{state:'detached'});

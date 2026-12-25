@@ -96,13 +96,18 @@ async function save(events,restore=false){
  // without duplicating a potentially large journal on every new entry.
  const updated={events,...(record.transfer?{transfer:record.transfer}:{}),previous:restore||record.transfer?undefined:previous,beforeRestore:restore?previous:record.beforeRestore};
  writing=true;
+ const lockedBtns=modal.open?[...modal.querySelectorAll('button[data-do]:not(:disabled)')]:[];
+ for(const b of lockedBtns)b.disabled=true;
  try{
    const {text,book:next}=await vault.commit(key,raw,updated,undefined,true);
    if(studioLocked)throw Error();
    raw=text;record=updated;all=next;renderedEvents=events;renderedBlank=blank;
    // Commit the journal first. A failed sidecar cleanup must never undo a bank receipt.
    await SmsBox.settled();
- }finally{writing=false}
+ }finally{
+   writing=false;
+   for(const b of lockedBtns)if(b.isConnected)b.disabled=false;
+ }
 }
 function show(title,html){
  if(studioLocked)return;
@@ -884,7 +889,10 @@ function setupForm(k,p){
      }
     }
    }
-   await save([...record.events,...extraEvents,event]);submitted=true;
+   const closeBtn=$('.dialogHead [data-do="close"]');
+   f.inert=true;if(closeBtn)closeBtn.disabled=true;
+   try{await save([...record.events,...extraEvents,event]);submitted=true}
+   catch(saveErr){f.inert=false;if(closeBtn)closeBtn.disabled=false;throw saveErr}
   }catch(err){if($('#problem'))$('#problem').textContent=err.message;return}
   page=sections[k];render();window.scrollTo(0,0);
   inspect(k==='newAccount'?'account':'place',k==='lease'||old?p:id);
@@ -1143,7 +1151,9 @@ function loanForm(ctx=null){
  };
  f.onsubmit=async ev=>{
   ev.preventDefault();
-  try{await save(bankBatch(build(),ctx));bankDone(ctx)}catch(e){if($('#problem'))$('#problem').textContent=e.message;return}
+  const closeBtn=$('.dialogHead [data-do="close"]');
+  f.inert=true;if(closeBtn)closeBtn.disabled=true;
+  try{await save(bankBatch(build(),ctx));bankDone(ctx)}catch(e){f.inert=false;if(closeBtn)closeBtn.disabled=false;if($('#problem'))$('#problem').textContent=e.message;return}
   page='finance';render();loanDetails(id);
  };
 }
@@ -1198,7 +1208,10 @@ function payForm(id,message=null,edit=null,preselect=null){
    const next=readBook(events),after=next.state.loans[id],status=Book.period(after);
    out.innerHTML=impact(next.rows.find(r=>r.id===eid))+row('جمع اقساط مانده',money(status.left))+(status.next?row('سررسید باز بعد از ثبت',stamp(status.next))+row('مبلغ باقیماندهٔ آن',money(status.installment)):row('وضعیت','تسویه شد'));
    if(!commit)return;
-   await save(events);done=true;
+   const closeBtn=$('.dialogHead [data-do="close"]');
+   f.inert=true;if(closeBtn)closeBtn.disabled=true;
+   try{await save(events)}catch(err){f.inert=false;if(closeBtn)closeBtn.disabled=false;throw err}
+   done=true;
    if(message?.rule)SmsBox.learned(message,message.account);
   }catch(err){out.innerHTML='<span class="neg">'+esc(err.message)+'</span>';return}
   page='finance';render();loanDetails(id);
@@ -1336,8 +1349,11 @@ function smsReview(item,rules,queue,count,pos=1){
   f.elements.purpose.setAttribute('aria-label','موضوع ثبت جدید');
   for(const [name,value] of Object.entries(draft)){
    const el=f.elements[name];
-   if(el&&(!el.options||[...el.options].some(o=>o.value===value)))el.value=value;
-   else if(el)el.value='';
+   if(!el)continue;
+   if(el.options){
+    if(value&&[...el.options].some(o=>o.value===value))el.value=value;
+    else if(!value&&!el.value)el.value='';
+   }else el.value=value;
   }
   if(catRule&&f.elements.category&&!f.elements.category.value)f.elements.category.value=catRule.category;
   if(!initialized){
@@ -1350,11 +1366,11 @@ function smsReview(item,rules,queue,count,pos=1){
    if(busy)return;
    busy=true;
    const learn=remember();
-   f.inert=true;$('#ignoreSms').disabled=true;
+   f.inert=true;$('#ignoreSms').disabled=true;const bar=$('.smsBottomBar'),closeBtn=$('.dialogHead [data-do="close"]');if(bar)bar.inert=true;if(closeBtn)closeBtn.disabled=true;
    try{await save(events)}
    catch(e){
     busy=false;f.inert=false;
-    if(f.isConnected){$('#ignoreSms').disabled=false;$('#problem').textContent=e.message;$('#problem').scrollIntoView({block:'center'})}
+    if(f.isConnected){$('#ignoreSms').disabled=false;if(bar)bar.inert=false;if(closeBtn)closeBtn.disabled=false;$('#problem').textContent=e.message;$('#problem').scrollIntoView({block:'center'})}
     return;
    }
    if(studioLocked)return;
