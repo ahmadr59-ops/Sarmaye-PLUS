@@ -91,7 +91,8 @@ function lockScreen(auto=false){
    issueBox+
    '<button type="submit" class="full primary">ورود با رمز</button>'+
    delayDetails)+
-  actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
+  actionBtn('lockInstall','نصب و کار آفلاین','plain')+
+  '<p class="rt mt" style="font-size:.8rem">برای بازیابی فایل پشتیبان، پس از ورود به «بیشتر ← پشتیبان و بازیابی» بروید.</p></form>';
  delayHint();
  $('#lockDelay').onchange=()=>{
   delayHint();
@@ -287,20 +288,53 @@ function securityPage(){
    if(active())openEnrollStep();
  },'رمز فعلی نادرست است.');
 }
+function activateBestRestoredBook(books){
+ localStorage.removeItem(plusResume);
+ if(books?.[vault.plusKey(false)]!=null&&vault.secured()&&vault.current(vault.plusKey(false))!==null){
+  openPlus(false);
+  return;
+ }
+ localStorage.setItem(preference,'blank');
+ blank=true;key='studio.practice.2';
+ load();render();window.scrollTo(0,0);
+}
+function installPracticeBackup(d){
+ const target=vault.validate(d.events,true);
+ accessForm('بازیابی و رمزگذاری دفتر شخصی',
+  '<div class="preview">'+row('دفتر شخصی',fa(d.events.length)+' ثبت')+row(target.summary.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی',money(target.summary.net)+' تومان')+'</div>'+
+  '<p class="rt hint">برای محافظت از این دفتر روی این دستگاه، یک رمز حداقل ۱۰ نویسه‌ای تعیین کنید. رمز فراموش‌شده قابل بازیابی نیست.</p>'+
+  freshPass('رمز برنامه روی این دستگاه · حداقل ۱۰ نویسه'),
+  'بازیابی و رمزگذاری',async({pw,signal,active})=>{
+   if(writing||!active()||vault.secured())throw Error('وضعیت دفتر تغییر کرده است.');
+   writing=true;
+   try{await vault.enable(pw,'studio.practice.2',null,{events:d.events},signal)}finally{writing=false}
+   if(studioLocked||document.hidden||!active())return lockScreen(false);
+   localStorage.removeItem(plusResume);localStorage.setItem(preference,'blank');
+   blank=true;key='studio.practice.2';load();render();window.scrollTo(0,0);
+   if(active())modal.close();toast('دفتر شخصی بازیابی و رمزگذاری شد.');
+  },'بازیابی انجام نشد. حافظهٔ دستگاه را بررسی کنید.');
+}
 function restoreBundle(books,labels){
  accessForm('بازیابی همهٔ دفترها',labels+
   '<p class="rt">برای این دستگاه رمز تعیین کنید. تنظیمات ورود و صندوق پیامک منتقل نمی‌شوند.</p>'+
   freshPass('رمز برنامه روی این دستگاه'),'بازیابی همهٔ دفترها',async({pw,signal,active})=>{
-   if(writing||!active()||!vault.empty())throw Error('بازیابی یکجا فقط روی دستگاه خالی مجاز است.');
+   if(writing||!active()||vault.secured())throw Error('بازیابی یکجا فقط پیش از فعال‌سازی رمز مجاز است.');
    writing=true;
-   try{await vault.install(pw,books,signal)}finally{writing=false}
+   try{
+    // Clear any unsecured local demo/draft keys before installing the verified encrypted bundle.
+    if(!vault.empty()){
+     device.removeItem('studio.sandbox.1');
+     device.removeItem('studio.practice.2');
+    }
+    await vault.install(pw,books,signal);
+   }finally{writing=false}
    if(studioLocked||document.hidden||!active())return lockScreen(false);
    try{
     localStorage.removeItem(plusResume);localStorage.setItem(preference,'blank');
     localStorage.removeItem(autoKey);localStorage.removeItem(delayKey);
    }catch{return lockScreen(false)}
    launch();
-   if(!studioLocked&&vault.current(vault.plusKey(false))!==null)openPlus(false);
+   activateBestRestoredBook(books);
    toast('همهٔ دفترها بازیابی شدند.');
   },'بازیابی انجام نشد. حافظهٔ دستگاه را بررسی کنید.');
 }
@@ -312,26 +346,25 @@ async function recoverDevice(text,pw,active){
  const name=k=>vault.isPlus(k)?plusLabel(k===vault.plusKey(true)):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
  const labels='<div class="preview">'+choices.map(k=>row(name(k),fa(JSON.parse(books[k]).events.length)+' ثبت')).join('')+'</div>';
  show('بررسی نسخهٔ رمزدار',labels+'<p class="rt">تمام دفترها خوانده و کنترل شدند. هنوز تغییری انجام نشده است.</p>'+
-  (vault.empty()?actionBtn('restoreAll','بازیابی یکجا روی دستگاه خالی','primary'):vault.secured()?actionBtn('replaceAllBtn','جایگزینی کامل همهٔ دفترها با این پشتیبان','danger'):'')+
+  (!vault.secured()?actionBtn('restoreAll','بازیابی یکجا روی این دستگاه','primary'):actionBtn('replaceAllBtn','جایگزینی کامل همهٔ دفترها با این پشتیبان','danger'))+
   '<h3 class="mt">بررسی یک دفتر</h3>'+choices.map((k,i)=>actionBtn('recover'+i,name(k))).join('')+issueBox);
  if($('#restoreAll'))$('#restoreAll').onclick=()=>restoreBundle(books,labels);
  if($('#replaceAllBtn'))$('#replaceAllBtn').onclick=()=>accessForm('جایگزینی کامل همهٔ دفترها',labels+
-  '<p class="rt hint">تمامی دفترهای فعلی با این پشتیبان جایگزین می‌شوند. ابتدا یک نسخه از وضعیت فعلی ذخیره می‌شود.</p>'+
-  currentPass()+'<label class="checkLine"><input required type="checkbox">جایگزینی کامل همهٔ دفترها را تأیید می‌کنم</label>',
+  '<p class="rt hint">فایل پشتیبان با موفقیت باز شد. برای تأیید جایگزینی تمامی دفترهای فعلی با این فایل، <b>رمز فعلی برنامه در همین دستگاه</b> را وارد کنید.</p>'+
+  pwField('currentPass','رمز فعلی برنامه در همین دستگاه')+'<label class="checkLine"><input required type="checkbox">جایگزینی کامل همهٔ دفترها را تأیید می‌کنم</label>',
   'جایگزینی کامل',async({old,signal,active})=>{
    if(writing||!active())throw Error('ثبت دیگری در جریان است.');
    writing=true;
    try{await vault.replaceAll(old,books,signal)}finally{writing=false}
    if(studioLocked||document.hidden||!active())return lockScreen(false);
-   load();render();backupPage();toast('همهٔ دفترها جایگزین شدند.');
-  },'رمز فعلی درست نیست یا جایگزینی انجام نشد.');
+   activateBestRestoredBook(books);backupPage();toast('همهٔ دفترها جایگزین شدند.');
+  },'رمز فعلی این دستگاه درست نیست یا جایگزینی انجام نشد.');
  choices.forEach((k,i)=>$('#recover'+i).onclick=()=>{
    try{
     const r=vault.parse(books[k],k);
     if(vault.isPlus(k))return restorePlus({events:r.events,transfer:r.transfer,savedAt:r.events.at(-1)?.at||Date.now()});
-    if(k===key&&blank&&!vault.secured())throw Error('ابتدا برای دفتر شخصی رمز بسازید.');
-    if(k!==key)throw Error('ابتدا وارد دفتر انتخابی شوید و دوباره فایل را باز کنید.');
-    reviewRestore(r.events,r.events.at(-1)?.at||Date.now(),'نسخهٔ دستگاه');
+    if(k==='studio.practice.2'&&!vault.secured())return installPracticeBackup({events:r.events,savedAt:r.events.at(-1)?.at||Date.now()});
+    reviewRestore(r.events,r.events.at(-1)?.at||Date.now(),'نسخهٔ دستگاه',k);
    }catch(e){if($('#accessIssue'))$('#accessIssue').textContent=e.message}
  });
 }
@@ -392,22 +425,77 @@ function backupPage(){
    downloadUrl=URL.createObjectURL(new Blob([text],{type:'application/json'}));
    show('فایل آماده است','<p class="rt">رمزگشایی آزمایشی فایل موفق بود. برای نگهداری، فایل را ذخیره کنید.</p><a class="primary full mt fileButton" href="'+downloadUrl+'" download="'+(record.transfer?'Sarmaye-PLUS-'+(record.transfer.sample?'example':'import'):'studio-'+(blank?'practice':'sample'))+'-'+Date.now()+'.json">ذخیرهٔ فایل '+bookLabel()+'</a>');
  },'فایل ساخته نشد.');
- $('#readFile').onclick=()=>accessForm('بررسی فایل','<p class="rt hint">فایل پشتیبان سرمایهٔ آزمایشی یا Sarmaye PLUS را انتخاب کنید. ابتدا نتیجه را می‌بینید.</p><label>فایل پشتیبان<input id="fileInput" type="file" accept=".json,application/json" required></label>'+pwField('currentPass','رمز فایل'),'مقایسه با دفتر',async({old,active})=>{
-   const file=$('#fileInput').files[0];
-   if(!file||file.size>64*1024*1024)throw Error('فایل باید حداکثر ۶۴ مگابایت باشد.');
-   let d;
+ $('#readFile').onclick=()=>{
+  accessForm('بررسی و بازیابی فایل پشتیبان',
+   '<p class="rt hint">هر نوع فایل پشتیبان کامل <b>سرمایه پلاس</b>، <b>پشتیبان تک‌دفتر</b> یا <b>خروجی کامل سرمایه، املاک و صرافی (بدون‌رمز یا رمزدار)</b> را انتخاب کنید.</p>'+
+   '<label>فایل پشتیبان (.json)<input id="fileInput" type="file" accept=".json,application/json" required></label>'+
+   '<div id="detectedBackupInfo" class="rt"></div>'+
+   '<div id="filePassWrap"><label>رمز فایل (اگر رمزدار است)<input type="password" dir="ltr" id="currentPass" maxlength="256" autocomplete="current-password" placeholder="برای فایل‌های بدون رمز خالی بگذارید"></label></div>',
+   'بررسی و ادامه',async({old,active})=>{
+    const file=$('#fileInput').files[0];
+    if(!file||file.size>64*1024*1024)throw Error('فایل باید حداکثر ۶۴ مگابایت باشد.');
+    let text,parsed;
+    try{
+     text=await file.text();
+     parsed=JSON.parse(text);
+    }catch{throw Error('فایل JSON معتبر نیست.')}
+    if(parsed?.Meta&&parsed?.Summary)throw Error('این فایل خروجی تحلیلی Sarmaye AI است، نه فایل پشتیبان دفتر.');
+    if(parsed?.format==='studio-journal-1'){
+     if(!old||old.trim().length<10)throw Error('رمز فایل پشتیبان کامل (حداقل ۱۰ نویسه) را وارد کنید.');
+     try{return await recoverDevice(text,old,active)}
+     catch(e){throw Error(e?.message&&e.name==='Error'?e.message:'رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}
+    }
+    if(parsed?.format==='sarmaye-plus-backup-1'||parsed?.format==='studio-backup-1'){
+     if(!old||old.trim().length<10)throw Error('رمز فایل پشتیبان (حداقل ۱۰ نویسه) را وارد کنید.');
+     let d;
+     try{d=await Protection.importFile(old,text)}
+     catch{throw Error('رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}
+     if(!active())return;
+     if(d.kind==='plus')return restorePlus(d);
+     if(d.kind==='practice'&&!vault.secured())return installPracticeBackup(d);
+     return reviewRestore(d.events,d.savedAt,'فایل پشتیبان',d.kind==='practice'?'studio.practice.2':'studio.sandbox.1');
+    }
+    // Universal fallback: detect legacy Sarmaye-APP, Amlak-APP, or Sarafi-APP full backups
+    let info;
+    try{info=Intake.identify(parsed)}catch{throw Error('ساختار فایل پشتیبان شناخته نشد. لطفاً از فایل خروجی کامل JSON برنامه استفاده کنید.')}
+    const decoded=await Intake.decode(parsed,old||'');
+    if(!active())return;
+    const data=Migration.review([decoded],Date.now(),new Map());
+    if(!active())return;
+    if(data.plan&&!data.pending){
+     show('پشتیبان «'+Intake.labels[info.kind]+'» آمادهٔ بارگذاری است',
+      migrationSummary(data)+
+      '<p class="rt mt">برای ترکیب هم‌زمان فایل‌های سرمایه، املاک و صرافی با یکدیگر از بخش «بررسی فایل‌های قبلی» استفاده کنید.</p>'+
+      link('intake','ترکیب چند فایل (سرمایه + املاک + صرافی)','secondary full mt'));
+     if($('#openIndependent'))$('#openIndependent').onclick=()=>{
+      if(studioLocked||!modal.open)return;
+      try{enterMigration(data,false,!!data.adjustments)}catch{toast('باز کردن دفتر مستقل ممکن نشد.')}
+     };
+     return;
+    }
+    show('بررسی پشتیبان '+Intake.labels[info.kind],'<div id="auditResult"></div>');
+    const resBox=$('#auditResult');
+    auditResult(resBox,data,info.kind==='s'?[file.name]:[],false);
+    if(resBox.querySelector('#auditReset'))resBox.querySelector('#auditReset').onclick=()=>backupPage();
+   },'فایل خوانده نشد.');
+  const fi=$('#fileInput'),infoEl=$('#detectedBackupInfo'),pwWrap=$('#filePassWrap');
+  if(fi)fi.onchange=async()=>{
+   const file=fi.files[0];if(!file||!infoEl)return;
+   infoEl.textContent='';if(pwWrap)pwWrap.hidden=false;
    try{
-     const text=await file.text();
-     if(JSON.parse(text)?.format==='studio-journal-1')return await recoverDevice(text,old,active);
-     d=await Protection.importFile(old,text)
-   }catch{throw Error('رمز درست نیست یا فایل معتبر نیست. دفتر تغییری نکرد.')}
-   if(!active())return;
-   if(d.kind==='plus')return restorePlus(d);
-   if(blank&&!vault.secured())throw Error('ابتدا برای دفتر شخصی رمز بسازید و دوباره فایل را باز کنید.');
-   if(record.transfer)throw Error('این پشتیبان مربوط به دفتر PLUS نیست. ابتدا به دفتر قبلی برگردید.');
-   if((d.kind==='practice')!==blank)throw Error('این فایل برای '+(blank?'دفتر نمونه':'دفتر شخصی')+' است. ابتدا به همان دفتر بروید.');
-   reviewRestore(d.events,d.savedAt,'فایل پشتیبان');
- },'فایل خوانده نشد.');
+    if(file.size>64*1024*1024){infoEl.textContent='حجم فایل بیشتر از ۶۴ مگابایت است.';return}
+    const obj=JSON.parse(await file.text());
+    if(obj?.format==='studio-journal-1')infoEl.textContent='✓ پشتیبان کامل همهٔ دفترهای سرمایه پلاس — رمز برنامه هنگام ساخت فایل را وارد کنید.';
+    else if(obj?.format==='sarmaye-plus-backup-1'||obj?.format==='studio-backup-1')infoEl.textContent='✓ پشتیبان تک‌دفتر سرمایه پلاس — رمز فایل را وارد کنید.';
+    else if(obj?.Meta&&obj?.Summary){infoEl.textContent='⚠ این فایل خروجی تحلیلی Sarmaye AI است، نه پشتیبان دفتر.';if(pwWrap)pwWrap.hidden=true}
+    else{
+     const id=Intake.identify(obj);
+     if(id.locked)infoEl.textContent='✓ پشتیبان رمزدار «'+Intake.labels[id.kind]+'» — رمز همان فایل را وارد کنید.';
+     else{infoEl.textContent='✓ پشتیبان کامل بدون‌رمز «'+Intake.labels[id.kind]+'» — آمادهٔ بارگذاری مستقیم.';if(pwWrap)pwWrap.hidden=true}
+    }
+   }catch{infoEl.textContent='نوع فایل پس از فشردن «بررسی و ادامه» کنترل می‌شود.'}
+  };
+ };
 }
 function restoreDetails(existing,incoming,target){
  const rows=eventDifferences(existing,incoming);
@@ -433,16 +521,27 @@ function restoreBalances(before,after){
  const title=before.net===after.net?'خالص دارایی ثابت می‌ماند، اما مانده‌ها تغییر می‌کنند.':'تغییر مانده‌ها پس از بازیابی';
  return '<details class="restoreDetails"'+(before.net===after.net?' open':'')+'><summary>'+title+'</summary><div class="preview"><small>افزایش یا کاهش نسبت به دفتر فعلی، به تومان</small>'+lines+'</div></details>';
 }
-function reviewRestore(events,at,label){
- const target=vault.validate(events,blank),diff=compareEvents(record.events,events),snapshot=record;
- const body='<p class="rt hint">'+bookLabel()+' · '+label+' · '+fd(at,{dateStyle:'short',timeStyle:'short'})+'</p><div class="preview">'+
+function reviewRestore(events,at,label,targetKey=key){
+ const destBlank=targetKey!=='studio.sandbox.1';
+ const target=vault.validate(events,destBlank),snapshot=record;
+ const existingRaw=targetKey===key?null:vault.current(targetKey);
+ const existingEvents=targetKey===key?record.events:(existingRaw?vault.parse(existingRaw,targetKey).events:[]);
+ const diff=compareEvents(existingEvents,events);
+ const destName=vault.isPlus(targetKey)?plusLabel(targetKey===vault.plusKey(true)):targetKey==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
+ const curNet=targetKey===key?all.summary.net:readBook(existingEvents).summary.net;
+ const body='<p class="rt hint">'+destName+' · '+label+' · '+fd(at,{dateStyle:'short',timeStyle:'short'})+'</p><div class="preview">'+
  row('فقط در دفتر فعلی',fa(diff.onlyHere))+row('فقط در نسخهٔ انتخابی',fa(diff.onlyFile))+row('با محتوای متفاوت',fa(diff.changed))+
  (!diff.identical&&!diff.onlyHere&&!diff.onlyFile&&!diff.changed?'<p class="rt">ترتیب ثبت‌ها متفاوت است.</p>':'')+
- row('خالص فعلی به تومان',money(all.summary.net))+row('خالص پس از بازیابی',money(target.summary.net))+'</div>'+
+ row('خالص فعلی به تومان',money(curNet))+row('خالص پس از بازیابی',money(target.summary.net))+'</div>'+
  (target.summary.unknown||all.summary.unknown?'<p class="rt">وام‌های با ماندهٔ نامشخص در محاسبه کسر نشده‌اند.</p>':'');
  if(diff.identical)return show('مقایسهٔ دفتر',body+'<p class="mt">هر دو نسخه یکسان‌اند. نیازی به بازیابی نیست.</p>');
- accessForm('تأیید بازیابی',body+restoreBalances(all.summary,target.summary)+restoreDetails(record.events,events,target)+'<p class="rt hint mt">تمام ثبت‌های این دفتر با نسخهٔ انتخابی جایگزین می‌شوند. یک نسخه از وضعیت فعلی برای بازگشت در همین مرورگر می‌ماند.</p><label class="checkLine"><input required type="checkbox">جایگزینی '+bookLabel()+' را تأیید می‌کنم</label>','بازیابی هر سه بخش',async({active})=>{
+ accessForm('تأیید بازیابی',body+restoreBalances(all.summary,target.summary)+restoreDetails(existingEvents,events,target)+'<p class="rt hint mt">تمام ثبت‌های '+destName+' با نسخهٔ انتخابی جایگزین می‌شوند. یک نسخه از وضعیت فعلی برای بازگشت در همین مرورگر می‌ماند.</p><label class="checkLine"><input required type="checkbox">جایگزینی '+destName+' را تأیید می‌کنم</label>','بازیابی هر سه بخش',async({active})=>{
    if(snapshot!==record)throw Error('مقایسه را تکرار کنید.');
+   if(targetKey!==key){
+    localStorage.removeItem(plusResume);
+    localStorage.setItem(preference,targetKey==='studio.practice.2'?'blank':'sample');
+    blank=targetKey==='studio.practice.2';key=targetKey;load();
+   }
    await save(events,true);
    if(active()){render();backupPage();toast('دفتر بازیابی شد.')}
  },'بازیابی انجام نشد.');

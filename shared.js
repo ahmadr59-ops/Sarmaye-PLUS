@@ -313,7 +313,7 @@ function openCloudBackup(){
     try{
      const text = await githubCloud.downloadAtRef({repo, path, token, ref: btn.dataset.ghRef});
      const parsed = JSON.parse(text);
-     if(parsed?.format === 'studio-journal-1') return await recoverDevice(text, pw, true);
+     if(parsed?.format === 'studio-journal-1') return await recoverDevice(text, pw, () => !studioLocked && modal.open);
      const d = await Protection.importFile(pw, text);
      if(d.kind === 'plus') return restorePlus(d);
      reviewRestore(d.events, d.savedAt, 'نسخهٔ GitHub');
@@ -343,7 +343,7 @@ function openCloudBackup(){
    const auth = await firebaseCloud.signIn({apiKey, email, password: fbPass});
    const text = await firebaseCloud.downloadEncrypted({projectId, uid: auth.uid, idToken: auth.idToken});
    const parsed = JSON.parse(text);
-   if(parsed?.format === 'studio-journal-1') return await recoverDevice(text, pw, true);
+   if(parsed?.format === 'studio-journal-1') return await recoverDevice(text, pw, () => !studioLocked && modal.open);
    const d = await Protection.importFile(pw, text);
    if(d.kind === 'plus') return restorePlus(d);
    reviewRestore(d.events, d.savedAt, 'نسخهٔ Firebase');

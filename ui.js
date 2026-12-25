@@ -378,7 +378,7 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۱٫۶ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۱٫۷ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  const customName=getAppName();
  const brandEl=$('.brand');
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
@@ -388,7 +388,7 @@ function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,n])=>link('page:'+k,I(k,23)+n,k===page?'on':'')).join('');
  $('#nav .on').setAttribute('aria-current','page');
  const emptyHome=page==='home'&&blank&&!all.rows.length;
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۱٫۶','releaseTag','تازه‌های نسخهٔ ۲۱٫۶'):icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+icon('list:home','search','جست‌وجو')+icon('report','chart','کارنامه مالی')+link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۱٫۷','releaseTag','تازه‌های نسخهٔ ۲۱٫۷'):icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+icon('list:home','search','جست‌وجو')+icon('report','chart','کارنامه مالی')+link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
  $('#view').dataset.page=page;
  $('#view').innerHTML=migrationBar()+(blocked||temp?'<p class="preview">'+(blocked?'خواندن دفتر ممکن نشد. ثبت غیرفعال است.':'ذخیره‌سازی در دسترس نیست. تغییرات موقت‌اند.')+'</p>':'')+
  ({home:overview,finance:accountPage,exchange:currencies,property:estatePage,more:morePage})[page]();
@@ -457,8 +457,10 @@ function impact(e){
  if(d.principal)out+=row('تغییر بدهی وام',signed(d.principal));
  if(d.rentParts)out+=d.rentParts.map(x=>row('ماه '+fa(x.index+1),money(x.amount))).join('');
  if(d.allocation){
-  const a=d.allocation;
-  out+=a.parts.map(x=>row('قسط '+fa(x.index+1),money(x.amount))).join('');
+  const a=d.allocation,pb=all.state.loanMeta?.[e.loan]?.paidBeforeCount||0;
+  out+=a.parts.map(x=>row('قسط '+fa(pb+x.index+1),money(x.amount))).join('');
+  if(a.mode==='end')out+=row('روش تخصیص مازاد','کسر از انتهای وام');
+  else if(a.mode==='single')out+=row('روش تخصیص مازاد','منظور در همین قسط');
   if(a.part===null)out+='<small>پرداخت بدون تفکیک اصل و سود</small>';
  }
  if(e.kind==='cheque')out+=row('سررسید چک',fd(e.due,{dateStyle:'short'}));
@@ -941,7 +943,7 @@ document.addEventListener('click',ev=>{
  }
  case 'reset':if(blank)break;confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'});break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۱٫۶','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۱٫۷','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 
@@ -1443,6 +1445,7 @@ function payForm(id,message=null,edit=null,preselect=null){
  const matchedDebits=!message&&!edit?all.rows.filter(r=>r.kind==='expense'&&canConvert(r)&&r.amount===amount).slice(-3).reverse():[];
  const existingBox=matchedDebits.length?'<div id="existingDebitOffer" class="smsWarn"><b>برداشت بانکی هم‌مبلغ پیدا شد</b><p class="rt">اگر این قسط قبلاً به عنوان هزینه ثبت شده، آن را متصل کنید تا موجودی دوبار کم نشود:</p>'+
   matchedDebits.map(r=>'<button type="button" class="secondary full mt" data-use-debit="'+r.id+'">اتصال: '+describe(r)+' · '+fd(r.at)+' · '+accounts[r.account]+'</button>').join('')+'</div>':'';
+ const initMode=edit?.e.excessMode||(edit?.e.coverNext?'next':'next');
  show((edit?'ویرایش پرداخت':'پرداخت قسط')+' · '+esc(l.name),'<form id="pay">'+
  (edit?'<p class="rt">'+(lockBank?'این پرداخت به پیامک بانک متصل است؛ مبلغ، حساب و تاریخ بانکی قفل شده‌اند اما تخصیص قسط، تفکیک اصل/سود و توضیحات قابل ویرایش‌اند.':'تاریخ پرداخت قبلی حفظ می‌شود، مگر اینکه آن را تغییر دهید.')+(edit.laterPays?.length?' '+fa(edit.laterPays.length)+' پرداخت بعدی نیز به صورت خودکار بازمحاسبه می‌شود.':'')+'</p>':'')+
  existingBox+
@@ -1451,17 +1454,29 @@ function payForm(id,message=null,edit=null,preselect=null){
  (message?'<div class="preview">'+row(accounts[message.account],money(amount)+' تومان')+row('تاریخ پرداخت',esc(message.when))+'</div>':
   lockBank?'<div class="preview">'+row(accounts[edit.e.account],money(amount)+' تومان')+row('تاریخ بانکی',fd(edit.e.at))+'</div><input type="hidden" name="amount" value="'+fa(amount)+'"><input type="hidden" name="account" value="'+esc(edit.e.account)+'"><input type="hidden" name="when" value="'+Object.values(Book.localDay(edit.e.at)).join('/')+'">':
   number('amount','مبلغ پرداخت به تومان',fa(amount))+select('account','حساب پرداخت',accounts,edit?.e.account))+
- (needPart?'<div id="part">'+
+ (l.principal!==null?'<div id="part" '+(needPart?'':'hidden')+'>'+
   number('part','سهم اصل از این پرداخت طبق اعلام بانک (تومان)',initPart!=null?fa(initPart):'')+
   '<div class="splitQuickRow"><button type="button" id="suggestSplitBtn" class="plain">پیشنهاد متناسب با مانده</button>'+(meta.defaultInterest?'<button type="button" id="applyDefIntBtn" class="plain">اعمال سود پیش‌فرض ('+money(meta.defaultInterest)+')</button>':'')+'</div>'+
  '</div>':'')+
  (l.principal===null?'<p class="rt">برای این وام اصل و سود تفکیک نشده‌اند. مبلغ از حساب کسر و در پرداخت اقساط گزارش می‌شود.</p>':'')+
  '<label class="checkLine" hidden id="duplicatePayment"><input name="separate" type="checkbox">در این تاریخ همین مبلغ از این حساب ثبت شده است. این پرداخت جداست.</label>'+
- '<label class="checkLine" hidden id="cover"><input name="cover" type="checkbox">مازاد را به اقساط بعدی اختصاص بده</label>'+
+ '<div id="excessBox" class="excessBox" hidden>'+
+  '<div class="between"><b>تخصیص مازاد پرداخت</b><small>مازاد: <b id="excessAmt"></b> تومان</small></div>'+
+  '<input type="hidden" name="excessMode" value="'+initMode+'">'+
+  '<div class="excessModes" role="radiogroup" aria-label="روش تخصیص مازاد">'+
+   '<button type="button" data-emode="next" aria-pressed="'+(initMode==='next')+'"><b>کسر از اقساط بعدی</b><small>پیش‌پرداخت ماه‌های پیش‌رو</small></button>'+
+   '<button type="button" data-emode="end" aria-pressed="'+(initMode==='end')+'"><b>کسر از انتهای وام</b><small>کوتاه شدن مدت · حفظ قسط ماه بعد</small></button>'+
+   '<button type="button" data-emode="single" aria-pressed="'+(initMode==='single')+'"><b>فقط همین قسط</b><small>تعدیل مبلغ قسط / جریمه و کارمزد</small></button>'+
+  '</div>'+
+ '</div>'+
  '<label>توضیحات (اختیاری)<input type="text" name="note" maxlength="72" autocomplete="off" placeholder="توضیح پرداخت قسط" value="'+esc(message?.note||edit?.e.note||'')+'"></label>'+
  '<div class="preview" id="effect" aria-live="polite"></div><button class="primary full">'+(edit?'ذخیرهٔ اصلاح':'ثبت پرداخت')+'</button></form>');
  const f=$('#pay'),eid=crypto.randomUUID(),out=$('#effect');
- f.elements.cover.checked=!!(edit?.e.coverNext||preselect?.coverNext);
+ f.querySelectorAll('[data-emode]').forEach(btn=>btn.onclick=()=>{
+  if(btn.disabled)return;
+  f.elements.excessMode.value=btn.dataset.emode;
+  preview(false);
+ });
  f.querySelectorAll('[data-use-debit]').forEach(btn=>btn.onclick=()=>{
   const r=all.rows.find(x=>x.id===btn.dataset.useDebit);if(!r)return;
   const t=Book.localDay(r.at);
@@ -1484,15 +1499,29 @@ function payForm(id,message=null,edit=null,preselect=null){
  let done=false;
  async function preview(commit){
   if(done)return;
+  let accVal=message?message.account:lockBank?edit.e.account:f.elements.account.value;
   try{
    const n=message||lockBank?amount:parse(f.elements.amount.value);
    const dueIndex=Number(f.elements.dueIndex.value),d=l.schedule[dueIndex];
-   $('#cover').hidden=n<=d.amount-d.paid||n>p.left;
-   if($('#cover').hidden)f.elements.cover.checked=false;
-   if(needPart)$('#part').hidden=n===p.left;
+   const curRem=d.amount-d.paid,hasExcess=n>curRem;
+   $('#excessBox').hidden=!hasExcess;
+   let emode=f.elements.excessMode.value||'next';
+   if(hasExcess){
+    $('#excessAmt').textContent=money(n-curRem);
+    const overTotal=n>p.left;
+    f.querySelectorAll('[data-emode]').forEach(b=>{
+     const dis=overTotal&&b.dataset.emode!=='single';
+     b.disabled=dis;
+     if(overTotal)emode='single';
+    });
+    f.elements.excessMode.value=emode;
+    f.querySelectorAll('[data-emode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.emode===emode)));
+   }
+   const remAfter=hasExcess&&emode==='single'?(p.left-curRem):(p.left-n);
+   const showPart=l.principal!==null&&remAfter>0&&(needPart||(hasExcess&&emode==='single'&&p.left===l.principal));
+   if($('#part'))$('#part').hidden=!showPart;
    const noteVal=(f.elements.note?.value||'').trim();
-   const accVal=message?message.account:lockBank?edit.e.account:f.elements.account.value;
-   const event={id:eid,kind:'payment',dueIndex,at:atNow(),amount:n,loan:id,paidBefore:l.paid,account:accVal,coverNext:f.elements.cover.checked,...(noteVal?{note:noteVal}:{})};
+   const event={id:eid,kind:'payment',dueIndex,at:atNow(),amount:n,loan:id,paidBefore:l.paid,account:accVal,coverNext:hasExcess&&emode==='next',...(hasExcess?{excessMode:emode}:{}),...(noteVal?{note:noteVal}:{})};
    const whenStr=message?message.when:lockBank?Object.values(Book.localDay(edit.e.at)).join('/'):f.elements.when.value;
    event.effective=dated(whenStr,event.at);
    if(edit)event.replaces=edit.e.id;
@@ -1502,13 +1531,13 @@ function payForm(id,message=null,edit=null,preselect=null){
    if(repeated&&!f.elements.separate.checked)throw Error('برای جلوگیری از تکرار، ثبت قبلی را بررسی کنید.');
    const rcpt=message?.receipt||edit?.e.receipt;
    if(rcpt)event.receipt=rcpt;
-   if(needPart&&n!==p.left&&f.elements.part.value)event.part=parse(f.elements.part.value);
+   if(showPart&&f.elements.part.value)event.part=parse(f.elements.part.value);
    const events=bankBatch(event,message,base);
    if(edit?.laterPays?.length){
     let runBook=readBook(events);
     for(const orig of edit.laterPays){
      const curLoan=runBook.state.loans[id];
-     const replay={id:crypto.randomUUID(),kind:'payment',at:event.at,effective:orig.at,replaces:orig.id,loan:id,account:orig.account,amount:orig.amount,paidBefore:curLoan.paid,dueIndex:orig.dueIndex,coverNext:orig.coverNext,...(orig.receipt?{receipt:orig.receipt}:{}),...(orig.note?{note:orig.note}:{}),...(orig.part!=null&&curLoan.principal!==null?{part:Math.min(orig.part,curLoan.principal)}:{})};
+     const replay={id:crypto.randomUUID(),kind:'payment',at:event.at,effective:orig.at,replaces:orig.id,loan:id,account:orig.account,amount:orig.amount,paidBefore:curLoan.paid,dueIndex:orig.dueIndex,coverNext:orig.coverNext,...(orig.excessMode?{excessMode:orig.excessMode}:{}),...(orig.receipt?{receipt:orig.receipt}:{}),...(orig.note?{note:orig.note}:{}),...(orig.part!=null&&curLoan.principal!==null?{part:Math.min(orig.part,curLoan.principal)}:{})};
      events.push(replay);
      runBook=readBook(events);
     }
@@ -1523,20 +1552,32 @@ function payForm(id,message=null,edit=null,preselect=null){
    try{await save(events)}catch(err){f.inert=false;if(closeBtn)closeBtn.disabled=false;throw err}
    done=true;
    if(message?.rule)SmsBox.learned(message,message.account);
-  }catch(err){out.innerHTML='<span class="neg">'+esc(err.message)+'</span>';return}
+  }catch(err){
+   const isLowCash=/موجودی حساب کافی نیست/.test(err.message)&&accVal&&accounts[accVal];
+   out.innerHTML='<div class="payErrBox"><span class="neg">'+esc(err.message)+'</span>'+(isLowCash?link('balAdj:'+accVal,'اصلاح موجودی حساب «'+accounts[accVal]+'»','secondary full mt'):'')+'</div>';
+   if(commit){
+    toast(err.message);
+    out.classList.remove('shakeAlert');
+    void out.offsetWidth;
+    out.classList.add('shakeAlert');
+    out.scrollIntoView({block:'center'});
+   }
+   return;
+  }
   page='finance';render();loanDetails(id);
  }
- f.oninput=ev=>{
+ const handleField=ev=>{
   if(ev.target.name==='dueIndex'){
    const d=l.schedule[Number(ev.target.value)];
    if(!message&&!lockBank)f.elements.amount.value=fa(d.amount-d.paid);
-   if(needPart&&!lockBank)f.elements.part.value=meta.defaultInterest>0?fa(Math.max(0,Math.min(l.principal,(d.amount-d.paid)-meta.defaultInterest))):'';
-   f.elements.cover.checked=false;
+   if(l.principal!==null&&!lockBank&&f.elements.part)f.elements.part.value=meta.defaultInterest>0?fa(Math.max(0,Math.min(l.principal,(d.amount-d.paid)-meta.defaultInterest))):'';
   }
   if(['amount','account','dueIndex','when'].includes(ev.target.name))f.elements.separate.checked=false;
-  if(ev.target.name==='amount')f.elements.cover.checked=false;
-  formatNumber(ev.target);preview(false)
+  if(ev.type==='input')formatNumber(ev.target);
+  preview(false);
  };
+ f.oninput=handleField;
+ f.onchange=handleField;
  f.onsubmit=async ev=>{ev.preventDefault();preview(true)};
  preview(false);
 }

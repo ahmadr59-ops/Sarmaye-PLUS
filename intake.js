@@ -1,19 +1,19 @@
 'use strict';
 // Local decoding only. Neither credentials nor decoded snapshots go into the journal.
 const Intake=(()=>{
- const limit=8*1024*1024,decoder=new TextDecoder('utf-8',{fatal:true});
+ const limit=32*1024*1024,decoder=new TextDecoder('utf-8',{fatal:true});
  class Problem extends Error{}
  const need=(ok,msg='ساختار فایل معتبر نیست. از خروجی کامل برنامه استفاده کنید.')=>{if(!ok)throw new Problem(msg)};
  const dict=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
  const labels={s:'سرمایه',f:'صرافی',p:'املاک'};
  function parse(text){
-  need(typeof text==='string'&&text.length<=limit,'حجم هر فایل باید حداکثر ۸ مگابایت باشد.');
+  need(typeof text==='string'&&text.length<=limit,'حجم هر فایل باید حداکثر ۳۲ مگابایت باشد.');
   // JSON.parse alone silently keeps the last occurrence of a repeated key.
   const stack=[];let count=0;
-  for(const m of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/g)){
+  for(const m of text.matchAll(/"(?:[^"\\]+|\\.)*"\s*:?|[{}\[\]]/g)){
    const token=m[0];
    if(token==='{'||token==='['){
-    need(stack.length<48&&++count<=120000,'ساختار فایل بیش از حد بزرگ یا پیچیده است.');
+    need(stack.length<48&&++count<=500000,'ساختار فایل بیش از حد بزرگ یا پیچیده است.');
     stack.push(new Set());
    }else if(token==='}'||token===']')stack.pop();
    else if(token.endsWith(':')){
@@ -64,7 +64,7 @@ const Intake=(()=>{
   try{
    while(true){
     const {value,done}=await stream.read();if(done)break;
-    n+=value.length;need(n<=limit,'فایل پس از باز شدن بیش از ۸ مگابایت است.');chunks.push(value);
+    n+=value.length;need(n<=limit,'فایل پس از باز شدن بیش از ۳۲ مگابایت است.');chunks.push(value);
    }
   }finally{await stream.cancel().catch(()=>{})}
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
@@ -91,7 +91,7 @@ const Intake=(()=>{
   return decoded;
  }
  async function open(file){
-  need(file.size>0&&file.size<=limit,'فایل خالی یا بزرگ‌تر از ۸ مگابایت است.');
+  need(file.size>0&&file.size<=limit,'فایل خالی یا بزرگ‌تر از ۳۲ مگابایت است.');
   const value=parse(decoder.decode(await file.arrayBuffer()));
   return {value,...identify(value)};
  }

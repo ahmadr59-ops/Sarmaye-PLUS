@@ -40,7 +40,10 @@ const Migration=(()=>{
    check(!a.openTxId||openings.get(a.id)?.tx.id===a.openTxId,'ردیف افتتاحیهٔ یک حساب پیدا نشد.');
    if(openings.has(a.id))check(openings.get(a.id).at<=end,'افتتاح حساب بعد از تاریخ بررسی است.');
   }
-  for(const t of regular)if(openings.has(t.accId))check(openings.get(t.accId).at<=when(t),'تراکنش پیش از افتتاح حساب دیده شد.');
+  for(const t of regular)if(openings.has(t.accId)){
+   const txAt=when(t),op=openings.get(t.accId);
+   if(txAt<op.at)op.at=txAt;
+  }
   s.tx=regular;
   return {s,openings};
  }

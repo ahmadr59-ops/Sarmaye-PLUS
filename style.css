@@ -728,6 +728,17 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 .splitInterest{background:#fff0f2;color:#9f1239}
 .tagReportCard{display:block;text-align:right;border:1px solid var(--line);cursor:pointer}
 .tagReportCard .tagBadge{margin:0}
+.excessBox{background:var(--soft);border:1px solid #cad9ff;border-radius:14px;padding:11px 12px;margin:8px 0 12px}
+.excessBox small{color:var(--muted)}
+.excessModes{display:grid;gap:6px;margin-top:8px}
+.excessModes button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;text-align:right;padding:9px 12px;min-height:48px;border-radius:11px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink)}
+.excessModes button b{font-size:.88rem;line-height:1.4}
+.excessModes button small{font-size:.75rem;line-height:1.4}
+.excessModes button[aria-pressed=true]{border-color:var(--blue);background:#eef3ff;color:var(--blue);box-shadow:0 1px 4px #11284c18}
+.excessModes button:disabled{opacity:.42}
+.payErrBox{line-height:1.7}
+@keyframes shakeAlert{0%,100%{transform:translateX(0)}22%{transform:translateX(-6px)}44%{transform:translateX(6px)}66%{transform:translateX(-4px)}88%{transform:translateX(4px)}}
+.shakeAlert{animation:shakeAlert .36s ease}
 @media(max-width:365px){
  .loanKpis,.loanSplitBox,.pulseRow,.accStatGrid{grid-template-columns:1fr}
  .accAmt{flex-direction:column;align-items:flex-end;gap:1px}
@@ -857,6 +868,9 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
 :root[data-theme="dark"] .splitPrincipal{background:#1a2b52;color:#93c5fd}
 :root[data-theme="dark"] .splitInterest{background:#3b1820;color:#fda4af}
 :root[data-theme="dark"] .mDot.st-upcoming{background:#475569}
+:root[data-theme="dark"] .excessBox{background:var(--surface-alt);border-color:#2b4170}
+:root[data-theme="dark"] .excessModes button{background:var(--surface);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .excessModes button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:#9cc0ff}
 :root[data-theme="dark"] #notice{background:#23355c;color:#fff}
 @media(hover:hover) and (pointer:fine){
  :root[data-theme="dark"] nav button:hover,:root[data-theme="dark"] .block:hover,:root[data-theme="dark"] .item:hover,:root[data-theme="dark"] .dueRow:hover,:root[data-theme="dark"] .legend:hover,:root[data-theme="dark"] .shortcut:hover,:root[data-theme="dark"] .reportCategory:hover{background:var(--hover-row)}
@@ -932,5 +946,8 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
  :root:not([data-theme="light"]) .splitPrincipal{background:#1a2b52;color:#93c5fd}
  :root:not([data-theme="light"]) .splitInterest{background:#3b1820;color:#fda4af}
  :root:not([data-theme="light"]) .mDot.st-upcoming{background:#475569}
+ :root:not([data-theme="light"]) .excessBox{background:var(--surface-alt);border-color:#2b4170}
+ :root:not([data-theme="light"]) .excessModes button{background:var(--surface);border-color:var(--line);color:var(--ink)}
+ :root:not([data-theme="light"]) .excessModes button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:#9cc0ff}
  :root:not([data-theme="light"]) #notice{background:#23355c;color:#fff}
 }

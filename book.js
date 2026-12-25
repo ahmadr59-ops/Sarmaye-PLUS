@@ -266,16 +266,23 @@ function payLoan(s,e){
  const l=s.loans[e.loan];
  valid(Object.hasOwn(s.loans,e.loan),'این پرداخت به وامی در دفتر نیاز دارد.');
  valid(e.paidBefore==null||e.paidBefore===l.paid,'پرداخت بعدی به این قسط وابسته است. ابتدا پرداخت‌های بعدی را بررسی کنید.');
+ valid(e.excessMode===undefined||['next','end','single'].includes(e.excessMode),'روش تخصیص مازاد معتبر نیست.');
  const before=period(l),amount=e.amount;
- valid(amount<=before.left,'مبلغ از مجموع اقساط باقی‌مانده بیشتر است.');
- const chosen=l.schedule[e.dueIndex??before.index];
- valid(chosen&&Number.isSafeInteger(chosen.amount),'قسط معتبر نیست.');
- valid(amount<=chosen.amount-chosen.paid||e.coverNext===true,'برای تخصیص مازاد به قسط بعدی، تأیید لازم است.');
- const remaining=before.left-amount;
+ const idx=e.dueIndex??before.index;
+ const chosen=l.schedule[idx];
+ valid(Number.isInteger(idx)&&idx>=0&&idx<l.schedule.length&&chosen&&Number.isSafeInteger(chosen.amount)&&chosen.paid<chosen.amount,'قسط انتخابی تسویه شده یا معتبر نیست.');
+ const curRem=chosen.amount-chosen.paid;
+ const mode=amount<=curRem?'exact':(e.excessMode||(e.coverNext===true?'next':''));
+ valid(mode!=='','برای تخصیص مازاد پرداخت، روش تخصیص را انتخاب کنید.');
+ if(mode!=='single')valid(amount<=before.left,'مبلغ از مجموع اقساط باقی‌مانده بیشتر است.');
+ const remaining=mode==='single'?(before.left-curRem):(before.left-amount);
  let principal=e.part??null;
  if(l.principal!==null){
   if(remaining===0){valid(principal===null||principal===l.principal,'اصل قسط آخر با ماندهٔ اصل هم‌خوان نیست.');principal=l.principal;}
-  else if(before.left===l.principal){valid(principal===null||principal===amount,'اصل ثبت‌شده با برنامه هم‌خوان نیست.');principal=amount;}
+  else if(before.left===l.principal){
+   if(mode!=='single'){valid(principal===null||principal===amount,'اصل ثبت‌شده با برنامه هم‌خوان نیست.');principal=amount;}
+   else if(principal===null)principal=Math.min(l.principal,curRem);
+  }
   valid(principal!==null,'سهم اصل را طبق اعلام بانک وارد کنید.');
   valid(Number.isSafeInteger(principal)&&principal>=0&&principal<=amount&&principal<=l.principal&&l.principal-principal<=remaining,'سهم اصل با ماندهٔ وام و مبلغ پرداخت سازگار نیست.');
   l.principal-=principal;
@@ -283,8 +290,41 @@ function payLoan(s,e){
   valid(principal===null,'برای این وام ماندهٔ اصل ثبت نشده است.');
   if(!remaining)l.principal=0;
  }
- const parts=allocate(l,e);
- return {part:principal,interest:principal===null?null:amount-principal,first:parts[0].index+1,last:parts.at(-1).index+1,parts};
+ let parts;
+ if(mode==='single'){
+  const extra=amount-curRem;
+  chosen.amount+=extra;valid(Number.isSafeInteger(chosen.amount),'مبلغ قسط بیش از حد مجاز است.');
+  chosen.paid+=amount;l.paid+=amount;l.variable=true;
+  parts=[{index:idx,amount}];
+ }else if(mode==='end'){
+  parts=[];
+  const a0=Math.min(amount,curRem);
+  chosen.paid+=a0;parts.push({index:idx,amount:a0});
+  let rest=amount-a0;
+  for(let i=l.schedule.length-1;i>=0&&rest>0;i--){
+   if(i===idx)continue;
+   const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+   if(!a)continue;
+   item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+  }
+  valid(!rest,'مبلغ بیشتر از ماندهٔ اقساط باقی‌مانده است.');
+  l.paid+=amount;
+ }else{
+  parts=[];let rest=amount;
+  for(let i=idx;i<l.schedule.length&&rest>0;i++){
+   const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+   if(!a)continue;
+   item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+  }
+  for(let i=0;i<idx&&rest>0;i++){
+   const item=l.schedule[i],a=Math.min(rest,item.amount-item.paid);
+   if(!a)continue;
+   item.paid+=a;rest-=a;parts.push({index:i,amount:a});
+  }
+  valid(!rest,'مبلغ بیشتر از ماندهٔ اقساط باقی‌مانده است.');
+  l.paid+=amount;
+ }
+ return {part:principal,interest:principal===null?null:amount-principal,first:parts[0].index+1,last:parts.at(-1).index+1,parts,mode};
 }
 function available(s,c,loc){
  const units=loc===undefined?s.qty[c]:s.stock[loc][c];

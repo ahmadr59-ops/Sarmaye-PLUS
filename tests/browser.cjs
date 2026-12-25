@@ -43,7 +43,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵]|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶]|۱۷٫۵(?:٫۱)?)/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -72,7 +72,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۲۱٫۶/);assert.equal(p.url(),url);
+   assert.match(await p.title(),/۲۱٫۷/);assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 21.6 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 21.7 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('switch');
@@ -150,7 +150,7 @@ const server=http.createServer((req,res)=>{
    await action('eye');await action('report');assert.equal(await p.locator('#plot,.donut').count(),0);
    assert.match(await p.textContent('.big'),/••••••/);
    await card('mask');await p.waitForSelector('#plot svg');await card('mask');assert.equal(await p.locator('#plot').count(),0);
-   await p.context().close();console.log('PASS 21.6 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
+   await p.context().close();console.log('PASS 21.7 read-only scorecard, scopes, quotes, privacy, mobile and desktop');
   }
   {
    p=await fresh(390);await action('security');await secure();
@@ -211,7 +211,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>lockScreen(true));await p.waitForSelector('#deviceLogin:enabled');
    assert.equal(await p.evaluate(()=>window.calls),2);
    await p.context().close();
-   console.log('PASS 21.6 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
+   console.log('PASS 21.7 search, ignore/undo, old match confirmation, paired transfer, fee, category, next and cancelled device prompt');
   }
   {
    // Simulate the page visibility events delivered on an app switch. Advance just
@@ -515,7 +515,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۶/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۷/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -554,7 +554,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await p.inputValue('#entry [name=amount]'),await p.evaluate(()=>fa(1200000)));
   await sub('close');
   assert.deepEqual(errors,[]);
-  console.log('PASS 21.6 quick actions, reminders, privacy, period drill-down and search history');
+  console.log('PASS 21.7 quick actions, reminders, privacy, period drill-down and search history');
   p=await fresh();
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
   await action('security');await secure();
@@ -870,6 +870,98 @@ const server=http.createServer((req,res)=>{
    }
    assert.deepEqual(errors,[]);
    console.log('PASS 21.6 bank emblems, auto-IR IBAN, copy, running balance, #tags, loan ring/paidBefore/defaultInterest, SMS loan edit & unassign');
+  }
+  {
+   // v21.7 E2E: exact user screenshot (6,469,800 vs 1,143,500) + 3-mode overpayment + universal backup/restore
+   p=await fresh(320);await action('security');await secure();
+   await action('form:newAccount');await fill({name:'بانک رفاه ۱',amount:'20000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
+   await action('page:finance');await action('form:loan');
+   await fill({name:'بانک رفاه ۱',amount:'1143500',term:'10'});await submit();await p.waitForSelector('.loanRingWrap');await sub('close');
+   const now=await p.evaluate(()=>Object.values(Book.localDay()).join('/'));
+   await action('sms');
+   if(!await p.isVisible('#pasteText'))await p.locator('dialog summary').first().click();
+   await p.fill('#pasteText','بانک رفاه\nبرداشت 6,469,800-\nبابت تسهیلات\n'+now+' 10:00');
+   await p.click('#messageForm button.primary');
+   await p.waitForSelector('[data-sms-unit="تومان"]');await p.click('[data-sms-unit="تومان"]');
+   await p.waitForSelector('[data-purpose="payment"]');await p.click('[data-purpose="payment"]');
+   await p.selectOption('[name=loan]',await p.evaluate(()=>Object.keys(all.state.loans)[0]));
+   await p.click('#smsSave');await p.waitForSelector('#pay');
+   // #excessBox must be visible immediately with zero error blocking submit
+   assert.ok(await p.isVisible('#excessBox'));
+   assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
+   assert.doesNotMatch(await p.innerText('#effect'),/برای تخصیص مازاد/);
+   // Choose "کسر از انتهای وام" (end) -> installment #1 settles and end installments decrease, keeping #2 next!
+   await p.click('[data-emode="end"]');
+   assert.match(await p.innerText('#effect'),/قسط ۲/);
+   assert.match(await p.innerText('#effect'),/کسر از انتهای وام/);
+   await submit();await p.waitForSelector('.loanRingWrap');
+   const loanAfterEnd=await p.evaluate(()=>{
+    const l=Object.values(all.state.loans)[0];
+    return {nextIdx:Book.period(l).index,lastPaid:l.schedule.at(-1).paid,paid:l.paid};
+   });
+   assert.equal(loanAfterEnd.nextIdx,1);
+   assert.equal(loanAfterEnd.lastPaid,1143500);
+   assert.equal(loanAfterEnd.paid,6469800);
+   await sub('close');
+   // Test single-installment overpayment even > remaining total
+   const leftNow=await p.evaluate(()=>Book.period(Object.values(all.state.loans)[0]).left);
+   await action('page:finance');await p.locator('.loanRow [data-do^="form:payment:"]').first().click();
+   await p.waitForSelector('#pay');
+   await fill({amount:String(leftNow+50000)});
+   assert.ok(await p.isVisible('#excessBox'));
+   assert.equal(await p.inputValue('[name=excessMode]'),'single');
+   assert.equal(await p.isDisabled('[data-emode="next"]'),true);
+   assert.equal(await p.isDisabled('[data-emode="end"]'),true);
+   await submit();await p.waitForSelector('.loanRingWrap');
+   // Export single-book backup and restore directly on a fresh unsecured device (no prior password!)
+   await sub('close');await action('page:more');await action('backups');
+   await p.click('#makeFile');await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await submit();
+   const [singleDl]=await Promise.all([p.waitForEvent('download'),p.click('a[download]')]);
+   const singleBuf=fs.readFileSync(await singleDl.path());
+   const exportedNet=await p.evaluate(()=>all.summary.net);
+   // Export full all-books backup too
+   await sub('close');await action('backups');
+   await p.click('#makeAll');await p.fill('#currentPass',pw);await submit();
+   const [allDl]=await Promise.all([p.waitForEvent('download'),p.click('a[download]')]);
+   const allBuf=fs.readFileSync(await allDl.path());
+   await p.context().close();
+   // Fresh device (unsecured) restores single-book practice backup directly in 1 flow!
+   p=await fresh(320);
+   await action('page:more');await action('backups');await p.click('#readFile');
+   await p.setInputFiles('#fileInput',{name:'studio-practice.json',mimeType:'application/json',buffer:singleBuf});
+   await p.fill('#currentPass',pw);await submit();
+   await p.waitForSelector('#passOne');await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await submit();
+   await closed();
+   assert.equal(await p.evaluate(()=>all.summary.net),exportedNet);
+   await p.context().close();
+   // Fresh device where demo mode was modified (!vault.empty() && !vault.secured()) still shows #restoreAll!
+   p=await fresh(320);
+   await action('switch');await action('form:expense');await fill({amount:'1000',category:'تست'});await submit();await closed();
+   await action('page:more');await action('backups');await p.click('#readFile');
+   await p.setInputFiles('#fileInput',{name:'Sarmaye-PLUS-All.json',mimeType:'application/json',buffer:allBuf});
+   await p.fill('#currentPass',pw);await submit();
+   await p.waitForSelector('#restoreAll');await p.click('#restoreAll');await secure();
+   await closed();
+   assert.equal(await p.evaluate(()=>all.summary.net),exportedNet);
+   await p.context().close();
+   // Unencrypted legacy Sarmaye-APP JSON with backdated tx before account opening restores with NO password!
+   p=await fresh(320);
+   const legacyJson=JSON.stringify({
+    schemaVersion:2,cats:{income:[],expense:[{id:'f',n:'خوراک'}]},
+    accounts:[{id:'b1',name:'رفاه قدیمی',kind:'bank',openTxId:'op1'}],
+    tx:[
+     {id:'early',accId:'b1',y:1405,m:8,day:1,tp:'expense',a:100000,cat:'f'},
+     {id:'op1',accId:'b1',y:1405,m:8,day:10,tp:'income',a:2000000,nature:'opening',isOpening:true}
+    ]
+   });
+   await action('page:more');await action('backups');await p.click('#readFile');
+   await p.setInputFiles('#fileInput',{name:'sarmaye_bk.json',mimeType:'application/json',buffer:Buffer.from(legacyJson)});
+   await p.waitForFunction(()=>document.querySelector('#detectedBackupInfo')?.textContent.includes('بدون‌رمز'));
+   assert.equal(await p.isVisible('#filePassWrap'),false);
+   await submit();await p.waitForSelector('#openIndependent');await p.click('#openIndependent');await closed();
+   assert.equal(await p.evaluate(()=>all.summary.cash),1900000);
+   assert.deepEqual(errors,[]);
+   console.log('PASS 21.7 3-mode loan overpayment (end/single), single-book fresh restore, non-empty unsecured full restore & passwordless legacy Sarmaye-APP import');
   }
  }catch(e){if(p)console.error((await p.locator('body').innerText()).slice(-450));throw e}
  finally{await b.close();server.close()}
