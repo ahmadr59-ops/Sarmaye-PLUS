@@ -986,3 +986,74 @@ html.plusAway body,html.plusAway dialog,html.plusAway dialog::backdrop{visibilit
  :root:not([data-theme="light"]) .pwToggle[aria-pressed=true]{color:#9cc0ff}
  :root:not([data-theme="light"]) #notice{background:#23355c;color:#fff}
 }
+
+/* 23 — daily dashboard. Components share the user's existing theme setting. */
+:root:not([data-theme=dark]){--ink:#112f30;--muted:#516766;--green:#006856;--blue:#006856;--bg:#f4f7f6;--soft:#dff3eb;--surface-alt:#eff6f4;--surface-soft:#eff6f4;--line:#dce6e3;--border-input:#637b76;--red:#a42d43;--warning:#884910}
+:root[data-theme=dark]{--hero-bg:linear-gradient(120deg,#086c5b,#083f3c 72%);--soft:#184941;--ink:#eefaf7;--muted:#b3c9ce;--blue:#80eed0;--green:#80eed0;--red:#ffbac6;--warning:#ffd292;--bg:#0e1b21;--surface:#172a31;--surface-alt:#20343b;--surface-soft:#20343b;--line:#344b53;--border-input:#849c9d}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme=light]){--hero-bg:linear-gradient(120deg,#086c5b,#083f3c 72%);--soft:#184941;--ink:#eefaf7;--muted:#b3c9ce;--blue:#80eed0;--green:#80eed0;--red:#ffbac6;--warning:#ffd292;--bg:#0e1b21;--surface:#172a31;--surface-alt:#20343b;--surface-soft:#20343b;--line:#344b53;--border-input:#849c9d}
+}
+:root .primary{background:#006856;color:white}
+:root[data-theme=dark] .primary{background:#80eed0;color:#073932}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .primary{background:#80eed0;color:#073932}}
+:root .attention{color:var(--warning);font-weight:600}
+:root .hero{background:linear-gradient(120deg,#086c5b,#083f3c 72%);box-shadow:0 9px 22px #072f3110}
+.dailyHome,.dailyHome .column{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:15px;min-width:0}
+.dailyHome .column>*{margin:0;min-width:0}
+.dailyHome .dailyHero{container-type:inline-size;min-height:0;padding:17px 20px 14px;border-radius:24px}
+.dailyHero .mesh{position:absolute;height:100%;width:80%;left:-16%;top:-23%;z-index:-1;opacity:.38;pointer-events:none}
+.dailyHero h2{color:#fff;font-size:1.04rem;margin:0}
+.dailyHero .figure{font-size:clamp(1.7rem,9.8cqi,2.55rem);line-height:1.5;margin:3px 0 12px}
+.dailyHero .figure bdi,.dailyHero .cashDebt bdi{max-width:100%;overflow-wrap:normal;word-break:normal;white-space:normal;direction:ltr;unicode-bidi:isolate}
+.dailyHero .figure .wideAmount{font-size:clamp(1rem,8.35cqi,2rem)}
+.cashDebt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));border-top:1px solid #ffffff45;padding-top:10px;gap:10px}
+.cashDebt:has(.wideAmount){grid-template-columns:1fr}
+.cashDebt small{display:block;color:#dbf8ed;font-size:.88rem}
+.cashDebt bdi{font-size:1.1rem;font-weight:720}
+.dailyHome .shortcuts{grid-area:auto;margin:0;box-shadow:none;border:0;padding:0;background:transparent;gap:6px;grid-template-columns:repeat(var(--shorts),minmax(0,1fr))}
+:root .dailyHome .shortcut{background:transparent;box-shadow:none;border:0;display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:.92rem;padding:6px 0;color:var(--ink)}
+.dailyHome .shortcut .badge{height:50px;width:50px;border-radius:18px}
+.dailyHome .shortcut:hover{outline:2px solid var(--blue)}
+.dailyHome .panel{padding:14px 16px}
+.bankBalance{width:100%;min-height:64px;text-align:right;flex-wrap:wrap;font-weight:700;gap:6px}
+.bankBalance bdi{font-weight:750}
+#view .shortcut>span,#view .bankBadgeTxt,#date{font-size:max(.84rem,13px)}
+.dailyHome .dues .dueName{flex:1}
+.dailyHome .dues .dueAmount{max-width:100%;overflow-wrap:break-word}
+.dailyHome .dueAmount small{background:#006856;color:white;display:inline-block;padding:5px 12px;border-radius:12px}
+.dailyHome .periodReview{min-height:0;gap:8px;padding:20px}
+.periodReview h2{color:white}
+.dailyHome .allocation .legend{min-height:48px;flex-wrap:wrap}
+.dailyHome .allocation .legend .right:first-child{flex-wrap:wrap}
+.dailyHome .allocation .legend .right:last-child{margin-inline-start:auto}
+.dailyHome .activities .item{grid-template-columns:42px minmax(0,1fr) minmax(0,40%);gap:8px}
+.dailyHome .activities .item .acc,.dailyHome .activities .item>svg{display:none}
+.dailyHome .activities .mobileAccount{display:inline}
+#view :is(.captionLine,small,.sub,.rt,.tag,.demo,.date,.mobileAccount,.value,.dueName,.dueAmount,.dot+span,.kpiSub,.badge,.legend,.trend,.caption,.runBal,.meta,.loanStat,.duePill,.fieldLabel){font-size:max(.84rem,13px)}
+#view :is(.column,.workspace,.cards,.panel) :is(.account,.acc,.line,.item,.mobileAccount,.dayHdr,.loanRow,.loanStats) :is(span,small,div){font-size:max(.85rem,13px)}
+#view .line b{font-size:1rem}
+#view .restoreSummary{margin-bottom:16px;border:2px solid var(--blue)}
+#tools{gap:5px;flex-wrap:wrap}
+header{flex-wrap:wrap}
+#entry>button.primary,#pay>button.primary,#setup>button.primary,.dialogBody form>button.primary:last-child{position:static!important;box-shadow:none!important;margin-top:12px}
+.dialogBody input,.dialogBody select,.dialogBody textarea{font-size:max(16px,1rem);scroll-margin-block:88px}
+.dialogBody :focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #0077db;outline-offset:3px;box-shadow:0 0 0 3px white}
+#entry .amtHelper[hidden],.dialogBody form[hidden]{display:none!important}
+.unitBar{display:flex;align-items:center;gap:6px;margin-block:8px}
+.unitBar span{margin-inline-end:auto;font-weight:650}
+.unitBar button{border:1px solid var(--line);border-radius:12px;padding:7px 16px;min-height:44px}
+.unitBar [aria-pressed=true]{background:#006856;color:white}
+#review23 :is(.line,.between){flex-wrap:wrap;gap:7px}
+#review23 .line{min-height:44px}
+#review23 .between button{flex:1 1 124px}
+#review23 b{max-width:100%}
+#setup h3{margin-block:16px 8px;color:var(--blue)}
+#fieldError23{font-size:1rem;font-weight:650}
+[aria-invalid=true]{border:2px solid var(--red)}
+.dailyHome .bankBalance,.dailyHome .allocation .line{flex-wrap:wrap}
+.dailyHome .bankBalance bdi{overflow-wrap:normal}
+#view .bankBadge:has(.bankBadgeTxt){min-width:48px}
+html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+@media(min-width:940px){.dailyHome{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:22px}.dailyHome .column{gap:18px}.dailyHome .panel{padding:20px}.dailyHome .dailyHero{padding:24px}.dailyHome .shortcuts{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:8px}}
+@media(max-width:365px){.dailyHome .dailyHero,.dailyHome .panel{padding-inline:12px}.cashDebt bdi{font-size:1rem}.dailyHome .shortcut{font-size:.84rem}#tools{gap:3px}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

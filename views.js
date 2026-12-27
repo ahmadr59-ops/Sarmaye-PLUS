@@ -428,8 +428,12 @@ function budgetView(selected){
   if(!batch.length)return toast('بودجه‌ای برای کپی از ماه قبل یافت نشد.');
   try{await save([...record.events,...batch]);render();budgetView(month);toast(fa(batch.length)+' سقف کپی شد.')}catch(e){toast(e.message)}
  };
- modal.querySelectorAll('[data-clear-budget]').forEach(b=>b.onclick=async()=>{
-  try{await save([...record.events,{id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category:b.dataset.clearBudget,amount:0}]);render();budgetView(month);toast('سقف حذف شد.')}catch(e){toast(e.message)}
+ const removeCap=category=>confirm('تأیید حذف سقف',esc(category)+' · '+(isDef?'پیش‌فرض هر ماه':budgetLabel(month))+'<br>با ثبت صفر، سقف این دسته حذف خواهد شد. هزینه‌های قبلی تغییری نمی‌کنند.',async()=>{
+  await save([...record.events,{id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category,amount:0}]);
+  render();budgetView(month);
+ });
+ modal.querySelectorAll('[data-clear-budget]').forEach(b=>b.onclick=()=>{
+  removeCap(b.dataset.clearBudget);
  });
  const f=$('#budget');
  Finance.attachAmountHelper(f.elements.amount,f);
@@ -438,6 +442,7 @@ function budgetView(selected){
   try{
    const category=f.elements.category.value.trim(),rawVal=Finance.cleanNumText(f.elements.amount.value);
    const amount=rawVal==='0'?0:parse(f.elements.amount.value);
+   if(amount===0)return removeCap(category);
    await save([...record.events,{id:crypto.randomUUID(),kind:'budget',at:atNow(),month,category,amount}]);
    render();budgetView(month);
   }catch(e){if($('#problem'))$('#problem').textContent=e.message}

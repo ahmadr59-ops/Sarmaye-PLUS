@@ -1,0 +1,89 @@
+'use strict';
+// Private loopback only. Generate a fresh encrypted four-book fixture in an empty context.
+const {books}=require('./ux23-fixture.cjs'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),http=require('node:http');
+const engine=process.env.BROWSER||'chromium',out=process.env.UX_SCREEN_DIR;
+const root=path.resolve(__dirname,'..'),types={js:'text/javascript',html:'text/html',css:'text/css',woff2:'font/woff2',png:'image/png',webmanifest:'application/manifest+json'};
+const server=http.createServer((q,r)=>{
+ const name=q.url.split('?')[0].slice(1)||'index.html',type=types[name.split('.').pop()];
+ if(!/^[\w.-]+$/.test(name)||!type||!fs.existsSync(path.join(root,name))){r.writeHead(404);return r.end()}
+ r.setHeader('content-type',type);r.end(fs.readFileSync(path.join(root,name)))
+});
+(async()=>{
+ const browser=await require('playwright')[engine].launch(),errors=[],pw=crypto.randomUUID();
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ let p;
+ async function open(w=390,h=844,mode='normal',theme='light'){
+  const ctx=await browser.newContext({colorScheme:theme,viewport:{width:w,height:h},locale:'fa-IR',timezoneId:'Asia/Tehran',hasTouch:w<700,isMobile:w<700});
+  await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+  p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(3600);
+  await p.goto(url);await p.waitForSelector('#bootNotice',{state:'detached'});
+  if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:mode==='big'?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now(),id:'A',name:'آزمون'}]})}:books});
+  await p.evaluate(()=>document.fonts.ready)
+ }
+ const click=s=>p.locator(s).first().click(),act=k=>click('[data-do="'+k+'"]:visible'),text=s=>p.locator(s).first().innerText();
+ const snap=async id=>{if(out){await p.waitForTimeout(120);await p.screenshot({path:path.join(out,engine+'-'+id+'.png'),animations:'disabled'})}};
+ const check=async(i,fn,w,h,mode,theme)=>{
+  try{await open(w,h,mode,theme);await fn();await snap(i);console.log('PASS',i)}
+  catch(e){process.exitCode=1;console.log('FAIL',i,e.message.slice(0,100))}
+  finally{await p.context().close()}
+ };
+ const finance=()=>act('page:finance'),net=()=>p.evaluate(()=>Math.round(all.summary.net*10));
+ const contrast=async sel=>p.locator(sel).first().evaluate(e=>{
+  const lum=s=>s.match(/\d+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=0.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+  const a=lum(getComputedStyle(e).color);
+  while(e&&getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)')e=e.parentElement||e.getRootNode().host;
+  const b=lum(getComputedStyle(e).backgroundColor);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+ });
+ try{
+ await check('UX01',async()=>{await finance();const s=await text('.loanRow');assert(!s.includes('<bdi'));assert(s.includes('۱۴۰۵/۵/۲۵'))});
+ await check('UX02',async()=>{assert(await p.locator('.figure bdi').first().evaluate(e=>{const r=e.getBoundingClientRect();return e.innerText==='۹۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹٫۹'&&r.height<parseFloat(getComputedStyle(e).fontSize)*2&&r.left>=0&&r.right<=innerWidth}))},320,680,'big');
+ await check('UX03',async()=>{await act('form:transfer');assert(await p.isVisible('[name=fee]'));await p.fill('#entry [name=amount]','۱۱۵۰۰۰۰');await p.fill('[name=fee]','۹۲۰۰');await click('#entry button.primary');assert.match(await text('#review23'),/۱٬۱۵۹٬۲۰۰/);assert.equal(await net(),671408878);await click('#accept23');await p.waitForFunction(()=>all.rows.length===13);assert.equal(await net(),671316878)});
+ await check('UX04',async()=>{assert(await contrast('.attention')>=4.5)},390,844,'normal','dark');
+ await check('UX05',async()=>{await act('detail:fee');await act('reverse:fee');const s=await text('dialog[open]');assert(s.includes('آزمایش الف')&&s.includes('۱۲٫۳')&&s.includes('۱۴۰۵'));await act('close');assert.equal(await net(),671408878)});
+ await check('UX06',async()=>{await act('backups');await p.click('#readFile');const file=(await require('../protection.js').create(pw,books)).text;
+ await p.setInputFiles('#fileInput',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(typeof file==='string'?file:JSON.stringify(file))});await p.fill('#currentPass',pw);await click('#accessForm button[type=submit]');await click('#restoreAll');await click('[data-secret-kind=text]');for(const e of await p.locator('dialog input[type=password]').all())await e.fill(pw);await click('#accessForm button[type=submit]');await p.waitForSelector('[data-do=leavePlus]:visible');assert.match(await text('#view'),/دفتر منتقل‌شده/);await snap('restore');await act('leavePlus');assert.equal(await net(),671408878)},390,844,'new');
+ await check('UX07',async()=>{assert.match(await text('.hero'),/۶۵٬۰۰۰٬۰۰۰/);await act('report');const s=await text('.assetBridge');for(const n of ['۱۳۲٬۱۴۰','۶۵٬۰۰۰','۶۷٬۱۴۰'])assert(s.includes(n));await snap('assets');await click('[data-action=mask]');assert(!(await text('.hero')).includes('۶۷٬۱۴۰'))});
+ await check('UX08',async()=>{let a=p.locator('[data-do="account:A"]').first();assert(await a.count());assert((await a.innerText()).includes('۸۹٬۷۴۰٬۸۸۷٫۸'));let r=await a.boundingBox();assert(r.y+r.height<(await p.locator('#nav').boundingBox()).y)});
+ await check('UX09',async()=>{let el=p.locator('[data-do="form:payment:ln"]').first();assert((await el.boundingBox()).y<710);await el.click();await p.fill('#pay [name=part]','۷۰۰۰۰۰۰');await click('#pay button.primary');assert.match(await text('#review23'),/۱٬۰۰۰٬۰۰۰/);await snap('payment');await click('#accept23');await p.waitForFunction(()=>all.rows.length===13);assert.equal(await net(),661408878)});
+ await check('UX10',async()=>{for(const t of ['home','finance']){await act('page:'+t);const count=await p.evaluate(()=>[...document.querySelectorAll('#view *')].filter(e=>e.getBoundingClientRect().width&&[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(e).fontSize)<13).length);assert.equal(count,0)}});
+ await check('UX11',async()=>{for(const [page,k] of [['home','expense'],['exchange','buy'],['property','rent']]){await act('page:'+page);await act('form:'+k);assert.equal(await p.locator('#entry button.primary').last().evaluate(e=>getComputedStyle(e).position==='sticky'),false);await act('close')}});
+ await check('UX12',async()=>{await act('report');await click('[data-action="tab:performance"]');assert(await contrast('.deep .pair span')>=4.5)});
+ await check('UX13',async()=>{await finance();await act('form:newAccount');await click('dialog form button.primary');assert.match(await text('dialog [role=alert]:visible'),/نام/)});
+ await check('UX14',async()=>{assert(await p.isVisible('#tools [data-do=backups]'));await act('backups');assert.match(await text('dialog[open]'),/صندوق پیامک/)});
+ await check('UX15',async()=>{await act('page:more');await act('stmtImport');const send=async data=>p.setInputFiles('#stmtFile',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});let rows=Array.from({length:121},(_,i)=>({date:'1405/10/05',amount:i+1}));await send({rows});await p.waitForSelector('#problem:not(:empty)');assert.match(await text('#problem'),/اصلاح/);await send({rows,unit:'toman'});await p.waitForSelector('#stmtCommit');assert.match(await text('#stmtCommit'),/۱۲۱/);await p.uncheck('[data-stmt-i]:checked >> nth=0');assert.match(await text('#stmtCommit'),/۱۲۰/)});
+ await check('UX16',async()=>{await finance();await act('form:loan');assert.match(await text('dialog[open]'),/۱[. ·].*قرارداد/);assert.match(await text('dialog[open]'),/۲[. ·].*اقساط/)});
+ await check('UX17',async()=>{await finance();assert(await p.isVisible('[data-do=stmtImport]'));assert(await p.isVisible('[data-do="csvExport:finance"]'))});
+ await check('UX18',async()=>{await finance();await act('budget');await p.fill('#budget [name=category]','خانه');await p.fill('#budget [name=amount]','۰');await click('#budget button.primary');assert.match(await text('dialog[open]'),/تأیید حذف/);assert.equal(await p.evaluate(()=>all.rows.length),12)});
+ await check('UX19',async()=>{await act('page:exchange');await act('orderDetail:ord');assert.match(await text('dialog[open]'),/پیش‌پرداخت/);assert.match(await text('dialog[open]'),/USD/)});
+ await check('UX20',async()=>{await act('page:property');assert((await p.locator('[data-do="place:p"]').boundingBox()).y<(await p.locator('[data-do=propIcs]').boundingBox()).y)});
+ await check('money-edit-double',async()=>{
+  await act('form:expense');await p.fill('#entry [name=amount]','١٢٥٠٠٠٫٥');
+  await p.click('.unitBar button:last-child');assert.equal(await p.inputValue('#entry [name=amount]'),'۱٬۲۵۰٬۰۰۵');
+  await p.click('#entry button.primary');assert.match(await text('#review23'),/۱۲۵٬۰۰۰٫۵/);
+  await p.click('#edit23');assert.equal(await net(),671408878);
+  await p.click('.unitBar button:first-of-type');assert.equal(await p.inputValue('#entry [name=amount]'),'۱۲۵٬۰۰۰٫۵');
+  await p.click('#entry button.primary');
+  await p.locator('#accept23').evaluate(b=>{b.click();b.click()});
+  await p.waitForFunction(()=>all.rows.length===13);assert.equal(await net(),670158873);
+  await act('form:expense');await p.fill('#entry [name=amount]','۱۲۵۰۰۰٫۵');await p.click('#entry button.primary');
+  assert(await p.isVisible('#repeat'));assert(!await p.isVisible('#accept23'));
+  await p.check('#separate');await p.click('#entry button.primary');await p.click('#accept23');
+  await p.waitForFunction(()=>all.rows.length===14);assert.equal(await net(),668908868);
+ });
+ await check('loan-preview',async()=>{
+  await finance();await act('form:loan');
+  await p.fill('[name=name]','وام آزمایشی');await p.fill('[name=term]','۳');await p.fill('[name=amount]','۲۰۰۰۰۰');
+  assert.match(await text('#plan'),/۶۰۰٬۰۰۰/);assert.match(await text('#plan'),/ماندهٔ اصل/);
+ });
+ await check('dark-report',async()=>{await act('report');await p.waitForSelector('.assetBridge');assert.match(await text('.assetBridge'),/۶۷٬۱۴۰/);},390,844,'normal','dark');
+ await check('large-text',async()=>{
+  await p.evaluate(()=>document.documentElement.style.fontSize='200%');
+  assert(await p.locator('.figure bdi').first().evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.getBoundingClientRect().left>=0));
+ });
+ for(const width of [320,390,1440])await check('layout-'+width,async()=>{for(const k of ['home','finance','exchange','property','more']){await act('page:'+k);await snap(width+'-'+k);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}},width,width>500?1000:844);
+ assert.deepEqual(errors,[]);
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e.message.slice(0,200));process.exitCode=1});

@@ -1017,7 +1017,7 @@ function openStatementImport(){
  const active=Object.fromEntries(Object.entries(accounts).filter(([k])=>!all.state.archivedAccounts?.[k]&&!all.state.mergedAccounts?.[k]));
  if(!Object.keys(active).length)return needs('newAccount','ابتدا یک حساب بسازید.');
  show('ورود گروهی صورت‌حساب بانکی (فایل JSON)',
-  '<p class="rt">اگر خروجی صورت‌حساب را به صورت فایل متنی ساختاریافته (JSON) دارید، اینجا انتخاب کنید (حداکثر ۲۰۰۰ ردیف) تا تکراری‌ها قبل از ثبت مشخص شوند. واحد فایل یا هر ردیف را با unit یا currency تعیین کنید (ریال یا تومان).</p>'+
+  '<p class="rt">اگر خروجی صورت‌حساب را به صورت فایل متنی ساختاریافته (JSON) دارید، اینجا انتخاب کنید (حداکثر ۲۰۰۰ ردیف) تا تکراری‌ها قبل از ثبت مشخص شوند. واحد مبالغ باید صریحاً ریال یا تومان باشد.</p><details><summary>راهنمای اصلاح فایل</summary><p>واحد را در کل فایل یا هر ردیف مشخص کنید. نمونه برای ریال</p><code dir="ltr">"unit": "rial"</code><p>تاریخ معتبر شمسی برای نمونه ۱۴۰۵/۱۰/۰۵ است. فایل ناقص را پیش از انتخاب مجدد اصلاح کنید.</p></details>'+
   select('stmtAcc','حساب مقصد',active)+
   '<label>فایل صورت‌حساب<input id="stmtFile" type="file" accept=".json,application/json"></label>'+
   '<div id="stmtPreview"></div><p id="problem" class="neg" role="alert"></p>');
@@ -1054,6 +1054,7 @@ function openStatementImport(){
    $('#stmtCredit').textContent=formatted(credit);
    $('#stmtDebit').textContent=formatted(debit);
    $('#stmtNet').textContent=formatted(credit-debit);
+   submit.textContent='ثبت '+fa(rows.length)+' از '+fa(parsedRows.length)+' ردیف معتبر · خالص '+formatted(credit-debit)+' تومان';
    submit.disabled=rows.length===0;
   };
   box.onchange=updateCount;
@@ -1102,7 +1103,8 @@ function openStatementImport(){
   }catch(e){
    if(request===generation && box.isConnected){
     box.replaceChildren();
-    $('#problem').textContent=e instanceof SyntaxError?'ساختار JSON نامعتبر است. هیچ ردیفی ثبت نشد.':e.message;
+    const message=e instanceof SyntaxError?'ساختار JSON نامعتبر است.':e.message;
+    $('#problem').textContent=message+' هیچ ردیفی ثبت نشد. '+(/واحد/.test(message)?'ریال یا تومان را در فایل تعیین و ':'')+'فایل را اصلاح و دوباره انتخاب کنید.';
    }
   }
  }

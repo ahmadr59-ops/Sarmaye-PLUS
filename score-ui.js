@@ -5,9 +5,9 @@ function report(saved={}){
 }
 function openCard(host,saved,hidden,visibility){
 const root=host.attachShadow({mode:'open'}),$=id=>root.getElementById(id);
-root.innerHTML=`<link rel="stylesheet" href="./score.css?v=22.0">
+root.innerHTML=`<link rel="stylesheet" href="./score.css?v=23.0">
 <header><div class="wrap top">
- <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#10364c"/><path d="M8 26l8-9 6 5 9-11" fill="none" stroke="#53e2c0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11h7v7M10 29h20" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>سرمایه <em>پلاس</em></b><span>۲۲٫۰</span></div>
+ <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#10364c"/><path d="M8 26l8-9 6 5 9-11" fill="none" stroke="#53e2c0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11h7v7M10 29h20" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>سرمایه <em>پلاس</em></b><span>۲۳٫۰</span></div>
  <div class="topActions"><span class="sample">${esc(bookLabel())}</span><button class="square" id="mask" data-action="mask" aria-label="پنهان‌کردن ارقام"></button><button class="square" id="settings" data-action="settings" aria-label="تنظیمات نمایش"></button><button class="square" id="exit" data-do="close" data-action="exit" aria-label="بستن کارنامه"></button></div>
 </div></header>
 <main class="wrap">
@@ -62,7 +62,7 @@ let {unit='irt',tab='assets',interpolate=false,period=1,end=last,requested,activ
 let start,series,r,prev;
 const implied=p=>p.implied&&!!p.den&&!p.baseline;
 const amountDigits=()=>unit==='gold'?4:unit==='usd'?2:1;
-const u=()=>units[unit],number=x=>x==null?'—':hidden?'••••••':'<bdi dir="ltr">'+fa(x,amountDigits())+'</bdi>';
+const u=()=>units[unit],number=x=>x==null?'—':hidden?'••••••':'<bdi dir="ltr" class="'+(Math.abs(x)>=1e11?'long23':'')+'">'+fa(x,amountDigits()).replaceAll('٬','٬<wbr>')+'</bdi>';
 const signed=x=>x==null?'—':hidden?'••••••':'<bdi dir="ltr">'+(x>0?'+':x<0?'−':'')+fa(Math.abs(x),amountDigits())+'</bdi>';
 const pct=x=>hidden?'•••':x==null?'—':'<bdi dir="ltr">'+fa(x,1)+'٪</bdi>';
 const compact=n=>hidden?'••••':Math.abs(n)>=1e9?fa(n/1e9,2)+' میلیارد':Math.abs(n)>=1e6?fa(n/1e6,2)+' میلیون':Math.abs(n)>=1e4?fa(n/1000,1)+' هزار':fa(n,2);
@@ -128,6 +128,18 @@ function paint(){
  redraw();
 }
 function redraw(){if(connected()&&!hidden&&r)tab==='assets'?draw():waterfall()}
+// Use the report's selected scope, date and conversion basis.
+function bridge(b){
+ if(!b.den||hidden||focusGroup)return '';
+ const values=[b.gross,b.debt,b.net];
+ if(!values.every(Number.isFinite))return '';
+ const max=Math.max(1,...values.map(Math.abs)),both=values.some(v=>v<0);
+ return '<div class="assetBridge'+(both?' bipolar':'')+'">'+values.map((v,i)=>{
+  const w=Math.abs(v)/max*(both?50:100);
+  return '<div class="between"><span>'+['دارایی ناخالص','بدهی','خالص'][i]+'</span><strong>'+number(v)+' '+u()+'</strong></div>'+
+   '<div class="scale" aria-hidden="true"><i style="width:'+w+'%;left:'+((both?50:0)-(v<0?w:0))+'%"></i></div>';
+ }).join('')+'</div>';
+}
 function assets(){
  const a=r.a,b=r.b,k=focusGroup;
  const value=k?b.values[k]:b.net,prior=k?a.values[k]:a.net;
@@ -136,7 +148,7 @@ function assets(){
  const indicators=k?[k]:['net','gross','debt'];
  return '<section class="card hero"><div class="trendhead"><div class="label">'+names[k||'net']+info('method')+'</div>'+selector()+'</div>'+
  '<div class="big">'+number(value)+'<small>'+u()+(b.unknown||b.missing?' · ناقص':implied(b)?' · برآوردی':'')+'</small></div>'+
- '<div class="growth">'+(hidden?'':(ratio!==null?'<span class="pill '+cls(change)+'">'+icon(change<0?'fall':'up',16)+pct(Math.abs(ratio))+'</span>':'')+'<span class="'+cls(change)+'">'+signed(change)+'</span>')+
+ bridge(b)+'<div class="growth">'+(hidden?'':(ratio!==null?'<span class="pill '+cls(change)+'">'+icon(change<0?'fall':'up',16)+pct(Math.abs(ratio))+'</span>':'')+'<span class="'+cls(change)+'">'+signed(change)+'</span>')+
  '<small>'+(k?'تغییر مانده':r.parts.opening?'بدون ماندهٔ اولیه':'تغییر دوره')+(r.approx||implied(a)?' · تقریبی':'')+'</small></div>'+
  '<div class="controls">'+periodBar()+scopeButton()+'</div>'+
  (hidden?'<div class="hiddenPlot">'+btn('mask',icon('off')+' نمایش ارقام')+'</div>':

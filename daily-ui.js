@@ -128,11 +128,13 @@ function orderDetail(id){
  const deliverRow=o.delivered?all.rows.find(e=>e.kind==='deliver'&&e.order===id):null;
  show(orderName(o),'<p class="rt">مبالغ به تومان</p><div class="preview">'+
   (o.party?row('طرف معامله',esc(o.party)):'')+
-  row('نرخ هر واحد',money(o.rate))+
+  row('مقدار سفارش',money(o.quantity/100)+' '+esc(o.currency))+
+  row('موجودی فعلی دفتر',money((all.state.qty[o.currency]||0)/100)+' '+esc(o.currency))+
+  row('نرخ هر واحد',money(o.rate)+' تومان')+
   (o.mkt>0?row('نرخ بازار مرجع',money(o.mkt))+row(buy?'صرفه‌جویی خرید':'برتری فروش',signed(mktDiff)):'')+
   (o.fee?row('کارمزد',money(o.fee)+' ('+(o.feeInSettlement!==false?'در تسویه':'جداگانه')+')'):'')+
   row('مبلغ نهایی تسویه',money(o.total))+
-  row(buy?'پرداخت شده':'دریافت شده',money(o.paid))+
+  row(buy?(o.delivered?'پرداخت شده':'پیش‌پرداخت تا تحویل'):'دریافت شده',money(o.paid)+' تومان')+
   row(over?(buy?'اضافه‌پرداخت':'اضافه‌دریافت'):buy?'ماندهٔ پرداخت':'ماندهٔ دریافت',left===0?'تسویه شده':money(Math.abs(left)))+
   row('ارز',o.delivered?'تحویل شده'+(o.doneAt?' · '+fd(o.doneAt,{dateStyle:'short'}):''):'در انتظار تحویل')+
   (o.note?'<small class="rt">'+esc(o.note)+'</small>':'')+

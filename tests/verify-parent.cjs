@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 // SHA-256 of the self-contained worker from each frozen parent.
 const known=new Map([
+ ['۲۲٫۰','43ba628988eeb7616f80d29d0cabda319403be3251e29ff6f917103fc61bd0fc'],
  ['۲۱٫۸','71719ada678f52e0f7583083298e7c7382ee4a9e13f5304b9755daa2830f3b8c'],
  ['۲۱٫۹','ade36f273a90a82c6d594d2916d16facbf4132ef539acb48034ae6256aad984e'],
  ['۲۱٫۹٫۱','f52df9f5297d47493102fb0ec2914fa1bc8dfdb93e9b18b7ed12d1227af6d047']

@@ -490,7 +490,11 @@ function restoreBundle(books,labels,onInstalled){
    }catch{return lockScreen(false)}
    launch();
    activateBestRestoredBook(books);
-   toast('همهٔ دفترها بازیابی شدند.');
+   const name=record.transfer?'دفتر منتقل‌شده':'دفتر شخصی';
+   $('#view').insertAdjacentHTML('afterbegin','<section class="panel restoreSummary"><h2 role="status">همهٔ دفترها بازیابی شدند.</h2>'+
+    row('دفتر بازشده',name)+row('خالص با بدهی‌های مشخص',money(all.summary.net)+' تومان')+
+    (record.transfer&&books['studio.practice.2']!=null?link('leavePlus','مشاهدهٔ دفتر شخصی','secondary full'):'')+'</section>');
+   toast('بازیابی انجام شد · '+name);
   },'بازیابی انجام نشد. حافظهٔ دستگاه را بررسی کنید.');
 }
 async function recoverDevice(text,pw,active,onInstalled){
@@ -532,7 +536,7 @@ function snapshotForm(marker){
 }
 function backupPage(){
  const snap=(id,r,label)=>r?actionBtn(id,label+' · '+fa(r.events.length)+' ثبت'):'';
- show('پشتیبان و بازیابی','<div class="preview">'+row(bookLabel(),fa(record.events.length)+' ثبت')+
+ show('پشتیبان و بازیابی','<p class="rt">در فایل کامل، همهٔ دفترها رمزگذاری می‌شوند. تنظیم ورود و صندوق پیامک منتقل نمی‌شود. فایل ذخیره‌شده را بازخوانی کنید.</p><div class="preview">'+row(bookLabel(),fa(record.events.length)+' ثبت')+
  '</div>'+
  (vault.secured()?'<div id="localCopies" class="rt" role="status">بررسی نسخه‌های روی دستگاه…</div>'+
  actionBtn('makeAll','پشتیبان رمزدار همهٔ دفترها','primary'):'')+

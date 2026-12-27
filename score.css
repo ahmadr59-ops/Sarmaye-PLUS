@@ -241,3 +241,22 @@ main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
  :host(:not([data-theme="light"])) .option.on{background:#0f3632;border-color:#1c6e66;color:#5eead4}
  :host(:not([data-theme="light"])) .sample{background:#0f3632;border-color:#1c6e66;color:#5eead4}
 }
+
+.big bdi,.assetBridge bdi{max-width:100%;overflow-wrap:normal}
+.big:has(.long23){font-size:clamp(1rem,5vw,1.8rem)}
+/* 23 — portfolio, shared zero line for debts, negative balances and net. */
+:host{--muted:#515e7b;--teal:#4046af;--tint:#e9eaff;--ink:#1c2343;background:#f2f3fa}
+:host([data-theme=dark]){--muted:#b9c3e3;--teal:#b9c3ff;--ink:#f6f7ff;background:#101324}
+@media(prefers-color-scheme:dark){:host(:not([data-theme=light])){--muted:#b9c3e3;--teal:#b9c3ff;--ink:#f6f7ff;background:#101324}}
+.layout .card{min-width:0;border-radius:16px}
+.assetBridge{margin:14px 0;background:linear-gradient(115deg,#212854,#36348c);border-radius:16px;padding:14px 18px 18px;color:white;font-variant-numeric:tabular-nums}
+.assetBridge .between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;color:#fff;font-size:1rem}
+.assetBridge strong{max-width:100%;overflow-wrap:break-word}
+.assetBridge .scale{margin-top:5px;position:relative;background:#ffffff30;height:9px;border-radius:6px}
+.assetBridge .scale:not(:last-child){margin-bottom:12px}
+.assetBridge i{position:absolute;top:0;height:100%;background:#87edd4;border-radius:6px}
+.assetBridge .scale:nth-child(4) i{background:#ffbca8}
+.assetBridge .scale:last-child i{background:white}
+.bipolar .scale:after{content:'';position:absolute;left:50%;height:15px;top:-3px;border-left:1px solid #fff}
+.deep .pair span{color:var(--muted)}
+:focus-visible{outline:3px solid #0077db;outline-offset:2px}
