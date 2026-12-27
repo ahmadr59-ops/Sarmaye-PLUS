@@ -45,7 +45,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 21.9</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 22.0</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -108,7 +108,7 @@ function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
  const reports=[['report','chart','کارنامه مالی'],['tagsReport','list','برچسب‌ها و رویدادها'],['liquidity','rate','برنامهٔ نقدینگی'],['ai','spark','Sarmaye AI · تحلیل هوشمند'],['csvExport:unified','import','خروجی اکسل (CSV)'],['list:home','search','تاریخچه و جست‌وجو'],['undoList','history','سوابق برگشت']];
  if(trial||saved)reports.push([trial?'migrationReport':'plusReport','import','گزارش انتقال']);
- const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود گروهی صورت‌حساب (JSON)'],['editAppName','info','نام نمایشی برنامه'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۱٫۹']];
+ const tools=[['notifications','calendar','مرکز اعلان‌ها'],['categories','list','مدیریت دسته‌بندی‌ها'],['recurring','history','تراکنش‌های تکراری'],['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود گروهی صورت‌حساب (JSON)'],['editAppName','info','نام نمایشی برنامه'],['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۲٫۰']];
  const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  const storage=[['backups','backup','پشتیبان و بازیابی'],['cloudBackup','restore','پشتیبان ابری (GitHub / Firebase)'],['security','lock','قفل و ورود سریع']];
@@ -120,12 +120,12 @@ function morePage(){
  return '<div class="menuGroups">'+(!trial&&!saved?savedLinks():'')+themeCard+
  (!trial?menuGroup('اطلاعات و امنیت',storage):'')+menuGroup('گزارش و سوابق',reports)+
  menuGroup(trial?'دفتر موقت':saved?'دفتر منتقل‌شده':bookLabel(),books)+(!trial?menuGroup('برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':blank?'سرمایه پلاس ۲۱٫۹ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۱٫۹ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «بیشتر» بروید.':blank?'سرمایه پلاس ۲۲٫۰ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۲٫۰ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
 }
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۱٫۹',[
- ['loan','سه‌ضلعی کل اقساط و ویرایش کامل جدول','همگام‌سازی خودکار کل اقساط، پرداخت‌شدهٔ قبلی و باقی‌مانده در ثبت و ویرایش وام، تغییر تعداد اقساط و ویرایش گروهی مبلغ و روز سررسید، تاریخ شروع قرارداد، حساب پیش‌فرض پرداخت و حذف امن وام.'],
- ['budget','حسابداری دقیق وام و تسویهٔ یکجا','حالت‌های پیگیری/قرض‌الحسنه (۰٪)/دارای سود با محاسبهٔ نرخ سالانه، تطبیق ماندهٔ اصل در هر زمان، ثبت کارمزد اولیهٔ واریز وام، تسویهٔ زودهنگام با بخشش سود بانک و فیلدهای دوطرفهٔ اصل↔سود.'],
- ['calendar','پرداخت دقیق چند قسط و خلاصهٔ ماه جاری','تخصیص دقیق به اقساط انتخابی حتی غیرمتوالی، نمایش مستقیم تاریخ شمسی پرداخت، کمک‌گر حروفی مبلغ، سقف ۹۹٪ تا تسویهٔ کامل و نمایش جمع اقساط این ماه.']
+ show('تازه‌های نسخهٔ ۲۲٫۰',[
+ ['lock','ورود مستقیم با انتخاب شما','برای فعال‌سازی به «قفل و ورود سریع» بروید. در این حالت هر کس به دستگاه باز دسترسی دارد می‌تواند دفترها را ببیند و تغییر دهد. قفل دستی، ورود مستقیم را خاموش می‌کند.'],
+ ['backup','پشتیبان رمزدار با رمز جداگانه','برای فایل همهٔ دفترها می‌توانید رمزی متفاوت از رمز برنامه انتخاب کنید. پیش از ورود به نسخهٔ جدید پشتیبان قبلی را نگه دارید. دفتر ارتقایافته را در نسخهٔ قدیمی باز نکنید.'],
+ ['transfer','تطبیق گردش حساب و صورت‌حساب','تشخیص واحد پول و ردیف‌های تکراری، تطبیق کارمزد انتقال و نمایش پیش‌پرداخت صرافی در خروجی مالی بهبود یافته است.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

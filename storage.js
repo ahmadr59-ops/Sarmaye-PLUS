@@ -1,5 +1,5 @@
 'use strict';
-function journalStore(storage,codec,ledger){
+function journalStore(storage,codec,ledger,beforeMigration){
  const vaultKey='studio.protected.4',keys=['studio.sandbox.1','studio.practice.2'];
  // These slots exist only inside the protected envelope. Never read or
  // write a plaintext fallback, even when a session expires during a save.
@@ -13,7 +13,7 @@ function journalStore(storage,codec,ledger){
  const current=k=>session?books[k]??null:isPlus(k)||secured()?null:get(k);
  const stale=()=>{throw Error('دفتر تغییر کرده است. صفحه را دوباره باز کنید.')};
  const locked=fn=>globalThis.navigator?.locks?navigator.locks.request(vaultKey,async()=>fn()):fn();
- function validate(events,practice){
+ function validate(events,practice,prior=events){
    if(!Array.isArray(events)||events.length>60000)throw Error('تعداد ثبت‌ها نامعتبر است.');
    for(const e of events){
      if(!e||typeof e.kind!=='string'||!Object.hasOwn(ledger.types,e.kind)&&!['reverse','smsLink'].includes(e.kind)||!(e.at>0&&e.at<=8640000000000000))throw Error('ثبت نامعتبر است.');
@@ -51,7 +51,7 @@ function journalStore(storage,codec,ledger){
      }
    }
    if(split)throw Error('تسویهٔ چندردیفی ناقص است.');
-   return ledger.read(events,practice);
+   return ledger.read(events,practice,null,prior);
  }
  function verifyPlus(r,k){
    const t=r.transfer;
@@ -61,7 +61,7 @@ function journalStore(storage,codec,ledger){
       !Number.isInteger(t.count)||t.count<1||t.count>r.events.length||!Array.isArray(t.origins)||
       !Number.isInteger(t.covered)||!Array.isArray(t.omitted)||t.omitted.some(x=>typeof x!=='string'))bad();
    const base=r.events.slice(0,t.count),idSet=new Set(base.map(e=>e.id)),seen=new Set();
-   const first=ledger.read(base,true);
+   const first=ledger.read(base,true,null,base);
    if(first.summary.net!==t.net){
      // A pre-16 archive could include unpriced currencies valued at demo rates.
      // Verify that original snapshot, but always show the corrected ledger.
@@ -105,13 +105,13 @@ function journalStore(storage,codec,ledger){
    return canonicalRecord(r.transfer)===canonicalRecord(next.transfer)&&
      compareEvents(r.events.slice(0,r.transfer.count),next.events.slice(0,r.transfer.count)).identical;
  }
- function parse(raw,k,includeBook=false){
+ function parse(raw,k,includeBook=false,prior){
    const r=JSON.parse(raw);
    if(!keys.includes(k)&&!isPlus(k))throw Error('دفتر ناشناخته');
    for(const book of [r,r.previous,r.beforeRestore])if(book&&book.events.some((e,i)=>
      ledger.historyKinds.includes(e.kind)&&(!isPlus(k)||r.transfer?.historical!==true||i>=r.transfer.count)))
        throw Error('سابقه فقط در بخش ثابت دفتر منتقل‌شده مجاز است.');
-   const book=validate(r.events,k!==keys[0]);
+   const book=validate(r.events,k!==keys[0],prior);
    for(const h of [r.previous,r.beforeRestore])if(h){
      if(!Number.isSafeInteger(h.at)||!Number.isFinite(new Date(h.at).getTime()))throw Error();
      validate(h.events,k!==keys[0]);
@@ -128,21 +128,28 @@ function journalStore(storage,codec,ledger){
    }
  }
  const empty=()=>!secured()&&keys.every(k=>get(k)===null);
- async function install(pw,bundle,signal){
-   const version=revision;
-   if(!empty())stale();
+ // Bind consent to the exact unsecured records shown at review time.
+ const drafts=()=>keys.map(get);
+ async function install(pw,bundle,signal,confirmed){
+   const version=revision,previous=confirmed?confirmed.slice():keys.map(()=>null);
+   const unchanged=()=>!secured()&&keys.every((k,i)=>get(k)===previous[i]);
+   if(!unchanged())stale();
    checkBundle(bundle);
    const {text}=await codec.create(pw,bundle),test=await codec.unlock(pw,text);
    if(JSON.stringify(test.books)!==JSON.stringify(bundle))throw Error('بررسی بازخوانی پشتیبان ناموفق بود.');
    await locked(async()=>{
     check(version);
-    if(!empty()||signal?.aborted)stale();
+    if(!unchanged()||signal?.aborted)stale();
     await write(vaultKey,text);
+    // Keep the originals until encrypted storage has actually committed.
+    keys.forEach((k,i)=>{if(previous[i]!==null&&get(k)===previous[i])storage.removeItem(k)});
     if(version!==revision)stale();
     base=text;session=test.session;books=test.books;revision++;
    });
  }
- async function exportAll(pw){
+ async function exportAll(pw,filePassword=pw){
+   codec.requireBackupPassword(filePassword);
+   if(typeof pw!=='string')stale();
    const version=revision;
    if(!session)stale();
    check(version);
@@ -152,9 +159,9 @@ function journalStore(storage,codec,ledger){
    if(JSON.stringify(verified.books)!==JSON.stringify(original))stale();
    checkBundle(original);
    // The portable copy gets a fresh data key. Never include a device credential or inbox.
-   const {text}=await codec.create(pw,original);
+   const {text}=await codec.create(filePassword,original);
    if(text.length>64*1024*1024)throw Error('برای حجم بیش از ۶۴ مگابایت از هر دفتر جداگانه خروجی بگیرید.');
-   const restored=await codec.unlock(pw,text);
+   const restored=await codec.unlock(filePassword,text);
    check(version);
    if(JSON.stringify(restored.books)!==JSON.stringify(original))throw Error('بررسی پشتیبان ناموفق بود.');
    return text;
@@ -162,20 +169,85 @@ function journalStore(storage,codec,ledger){
  async function write(k,text){
    try{await storage.setItem(k,text)}catch(e){if(e.name==='Error')throw e;throw Error('ذخیره انجام نشد. فضای مرورگر را بررسی کنید.')}
  }
- function drop(){revision++;session=books=base=null}
+ function drop(){storage.stop?.();revision++;session=books=base=null}
  function check(v){if(v!==revision||!synced())stale()}
- async function enter(pw,signal){
-   const v=++revision,text=get(vaultKey);
-   const r=await codec.unlock(pw,text,signal,storage);
-   for(const k of keys)parse(r.books[k],k);
-   for(const k of plusKeys)if(Object.hasOwn(r.books,k))parse(r.books[k],k);
+ const direct=()=>!!storage.directId?.();
+ async function enableDirect(pw,signal){
+   const v=revision;
+   if(!session||!storage.enableDirect||direct()||signal?.aborted)stale();
+   await verify(pw);
+   await locked(async()=>{
+     check(v);if(signal?.aborted||direct())stale();
+     await storage.enableDirect(session.key,signal,async key=>{
+       const verified=await codec.unlockDirect(key,base);
+       check(v);
+       if(signal?.aborted||JSON.stringify(verified.books)!==JSON.stringify(books))stale();
+     });
+   });
+ }
+ async function disableDirect(pw,signal){
+   const v=revision;
+   const owner=pw===undefined?null:await authenticated(pw);
+   if(signal?.aborted)stale();
+   await storage.disableDirect();
+   if(direct())stale();
+   if(owner){check(v);session=owner}
+ }
+ async function enterDirect(signal,requestedKey){
+   const id=storage.directId?.();
+   if(!id||signal?.aborted)stale();
+   return enter(undefined,signal,requestedKey,id);
+ }
+ async function enter(pw,signal,requestedKey,directId){
+   const v=++revision;let text=get(vaultKey);
+   let r;
+   if(directId){
+     const grant=await storage.readDirect();
+     if(!grant||grant.id!==directId||storage.directId()!==directId)stale();
+     r=await codec.unlockDirect(grant.key,text);
+   }else r=await codec.unlock(pw,text,signal,storage);
+   // Only classify device I/O after authentication. Preserve wrong-password throttling.
+   async function deviceStep(run){
+     try{await run()}catch(cause){
+       throw Object.assign(Error('دسترسی یا ذخیرهٔ دفتر کامل نشد. فضای آزاد دستگاه و اجازهٔ ذخیره را بررسی کنید. داده‌های برنامه را پاک نکنید.'),{code:'UPGRADE_STORAGE',cause});
+     }
+   }
+   // Validate every journal. Keep only the selected replay for this unlock.
+   let checked;
+   for(const k of [...keys,...plusKeys]){
+     if(isPlus(k)&&!Object.hasOwn(r.books,k))continue;
+     const parsed=parse(r.books[k],k,k===requestedKey);
+     if(k===requestedKey)checked={key:k,text:r.books[k],...parsed};
+   }
    if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
    await locked(async()=>{
      if(v!==revision||get(vaultKey)!==text)stale();
-     await storage.upgrade?.();
+     if(directId){
+       if(storage.directId()!==directId||(await storage.readDirect())?.id!==directId)stale();
+       return; // A local grant must never authorize migration or key retirement.
+     }
+     const migrating=codec.envelope(text).format!==codec.journalFormat;
+     if(migrating&&beforeMigration){
+       await beforeMigration();
+       if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
+     }
+     if(storage.upgrade)await deviceStep(()=>storage.upgrade());
+     const retire=r.session.bio?.mode==='idb';
+     if(retire || migrating){
+       // Only retire the legacy binding after password authentication and journal validation.
+       const next=retire?{...r.session,bio:null}:r.session;
+       const packed=await codec.pack(next,r.books);
+       if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
+       await deviceStep(()=>write(vaultKey,packed));
+       text=packed;
+       r.session=next;
+     }
+     if(storage.clearBioKeys)await deviceStep(()=>storage.clearBioKeys());
    });
    if(signal?.aborted||v!==revision||get(vaultKey)!==text)stale();
+   if(directId&&storage.directId()!==directId)stale();
    session=r.session;books=r.books;base=text;
+   return checked;
  }
  async function enable(pw,k,raw,record,signal,plus){
    if(!keys.includes(k))stale();
@@ -199,7 +271,9 @@ function journalStore(storage,codec,ledger){
  }
  async function change(kind,pw,value,signal){
    const v=revision;
-   const next=await codec.change(session,kind,pw,value,signal,storage);
+   const active=session?.secret?session:await authenticated(pw);
+   check(v);
+   const next=await codec.change(active,kind,pw,value,signal,storage);
    check(v);
    const text=await codec.pack(next,books);
    await locked(async()=>{
@@ -208,13 +282,36 @@ function journalStore(storage,codec,ledger){
    });
    if(kind==='password'||kind==='remove')await storage.clearBioKeys?.();
  }
+ async function authenticated(pw){
+   const v=revision;
+   if(!session||!synced()||typeof pw!=='string')stale();
+   if(session.secret){
+     await codec.verify(session,pw);
+     check(v);return session;
+   }
+   const verified=await codec.unlock(pw,base);
+   check(v);
+   if(JSON.stringify(verified.books)!==JSON.stringify(books))stale();
+   return verified.session;
+ }
  async function verify(pw){
-   if(!session||!synced())stale();
-   return codec.verify(session,pw);
+   await authenticated(pw);
+   return true;
+ }
+ // Keep the native directory picker inside a fresh user gesture after verification.
+ async function authorizeFolder(pw){
+   codec.requireBackupPassword(pw);
+   const v=revision;
+   await verify(pw);
+   return async()=>{
+     check(v);
+     await storage.choose(()=>v===revision && synced());
+   };
  }
  // Synchronously enter codec.pair() with ZERO awaits before navigator.credentials.create().
  async function pairDevice(signal){
    if(!session||!synced())stale();
+   if(!session.secret||direct())throw Error('ابتدا ورود مستقیم را خاموش کنید و با رمز وارد شوید.');
    const v=revision,active=session;
    const bio=await codec.pair(active,signal,storage);
    check(v);
@@ -226,9 +323,10 @@ function journalStore(storage,codec,ledger){
    });
    return bio.mode;
  }
- async function commit(k,raw,next,signal,includeBook=false){
+ async function commit(k,raw,next,signal,includeBook=false,restore=false){
    const v=revision,text=JSON.stringify(next);
-   const {record:parsed,book}=parse(text,k,true);check(v);
+   const prior=restore?undefined:raw===null?[]:JSON.parse(raw).events;
+   const {record:parsed,book}=parse(text,k,true,prior);check(v);
    if(isPlus(k)){
      if(!session||!secured())throw Error('برای نگهداری این دفتر ابتدا قفل را فعال کنید.');
      if(raw!==null&&!sameTransfer(JSON.parse(raw),parsed))throw Error('این نسخه به انتقال دیگری تعلق دارد.');
@@ -243,9 +341,9 @@ function journalStore(storage,codec,ledger){
    });
    return includeBook?{text,book}:text;
  }
- function paired(){try{return !!codec.envelope(get(vaultKey)).bio}catch{return false}}
+ function paired(){try{return bioMode()==='prf'}catch{return false}}
  function bioMode(){try{const b=codec.envelope(get(vaultKey)).bio;return b?(b.mode||'prf'):''}catch{return ''}}
- function needsBioUpgrade(){try{const b=codec.envelope(get(vaultKey)).bio;return !!(b&&b.mode==='idb'&&b.v!==2)}catch{return false}}
+ function needsBioUpgrade(){try{const b=codec.envelope(get(vaultKey)).bio;return !!(b&&b.mode==='idb')}catch{return false}}
  // Device-only sidecar. Never include an inbox or its credential in a journal or backup.
  async function inbox(k,value,seal){
    if(!session||!synced()||!isPlus(k)&&k!==keys[1])stale();
@@ -258,17 +356,11 @@ function journalStore(storage,codec,ledger){
    const version=revision;
    if(!session)stale();
    check(version);
+   await verify(pw);
+   check(version);
+   if(signal?.aborted)stale();
    checkBundle(bundle);
-   let oldBio=null;
-   try{oldBio=codec.envelope(get(vaultKey)).bio}catch{}
-   let {session:newSession,text}=await codec.create(pw,bundle);
-   if(oldBio&&codec.rebindBio){
-     const rebound=await codec.rebindBio(newSession,oldBio,storage).catch(()=>null);
-     if(rebound){
-       newSession={...newSession,bio:rebound};
-       text=await codec.pack(newSession,bundle);
-     }
-   }
+   const {text}=await codec.create(pw,bundle);
    const test=await codec.unlock(pw,text);
    if(JSON.stringify(test.books)!==JSON.stringify(bundle))throw Error('بررسی بازخوانی پشتیبان ناموفق بود.');
    await locked(async()=>{
@@ -279,7 +371,7 @@ function journalStore(storage,codec,ledger){
      base=text;session=test.session;books=test.books;revision++;
    });
  }
- return {checkBundle,empty,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,needsBioUpgrade,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
+ return {direct,enableDirect,disableDirect,enterDirect,authorizeFolder,checkBundle,empty,drafts,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,needsBioUpgrade,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);

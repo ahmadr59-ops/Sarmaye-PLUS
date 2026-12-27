@@ -191,9 +191,9 @@ button.lockSymbol.bioSymbol{cursor:pointer;box-shadow:0 8px 20px color-mix(in sr
 .pwField>label{display:block;font-weight:600;font-size:.9rem;margin:0}
 #gate .pwField{margin-top:16px}
 #gate .pwField>label{margin:0}
-.pwWrap{position:relative;display:flex;align-items:center;margin-top:5px}
-.pwWrap input{margin-top:0;padding-left:48px;width:100%;min-width:0}
-.pwToggle{position:absolute;left:3px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;width:44px;height:44px;border-radius:10px;color:var(--muted);background:transparent;padding:0}
+.pwWrap{display:flex;gap:4px;align-items:center;margin-top:5px}
+.pwWrap input{margin-top:0;flex:1;min-width:0}
+.pwToggle{flex:0 0 44px;min-width:44px;min-height:44px;width:44px;height:44px;border-radius:10px;color:var(--muted);background:transparent;padding:0}
 .pwToggle[aria-pressed=true]{color:var(--blue)}
 .secretKindToggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:var(--surface-soft);margin:8px 0 12px}
 .secretKindToggle button{min-height:44px;border-radius:10px;color:var(--muted);font-size:.82rem;padding:4px 6px}

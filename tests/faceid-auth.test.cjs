@@ -108,110 +108,62 @@ test('Tier 1 PRF: 1-scan synchronous gesture enrollment, unlock, UV guard, and b
   await a.rejects(() => vault.enter(null));
 });
 
-test('Tier 2 IDB fallback (no-PRF): pure Base64 string secret, unlock, password rotation & remove cleanup', async t => {
-  const calls = installWebAuthnMock(t, {prf: false, uv: true});
+test('D09 non-PRF registration fails closed, with password fallback and no stored secret', async t => {
+  const calls = installWebAuthnMock(t, {prf: false});
   const s = memStorage();
   const vault = journalStore(s, P, B);
   await vault.enable(pw, key, null, {events: [bank]});
-
-  const pairPromise = vault.pairDevice();
+  const original = s.getItem(vault.vaultKey);
+  const registration = vault.pairDevice();
   a.equal(calls.length, 1);
-  a.equal(calls[0].op, 'create');
-  const mode = await pairPromise;
-  a.equal(mode, 'idb');
-  a.equal(vault.bioMode(), 'idb');
-  a.equal(vault.needsBioUpgrade(), false);
-  a.equal(s.bio.size, 1);
-  const storedSecret = [...s.bio.values()][0];
-  a.equal(typeof storedSecret, 'string');
-  a.equal(Buffer.from(storedSecret, 'base64').length, 32);
-  a.equal(calls[0].opts.publicKey.authenticatorSelection.residentKey, 'required');
-  a.equal(calls[0].opts.publicKey.authenticatorSelection.requireResidentKey, true);
-
-  // Backup omits bio
-  a.equal(JSON.parse(await vault.exportAll(pw)).bio, null);
-
-  // Unlock works on tick 0 with string device secret and internal-only transport
-  vault.drop();
-  const enterPromise = vault.enter(null);
-  a.equal(calls.length, 2);
-  a.equal(calls[1].op, 'get');
-  a.deepEqual(calls[1].opts.publicKey.allowCredentials[0].transports, ['internal']);
-  await enterPromise;
-  a.equal(JSON.parse(vault.current(key)).events[0].id, 'b1');
-
-  // Password rotation clears old bioKeys from device store
-  await vault.change('password', pw, 'NewStrongPass!45');
+  await a.rejects(registration, /PRF/);
   a.equal(s.bio.size, 0);
-
-  // Missing device key gives clear Persian error
+  a.equal(s.getItem(vault.vaultKey) === original, true);
   vault.drop();
-  await a.rejects(() => vault.enter(null), /یافت نشد/);
-
-  // Re-pair and remove clears both envelope bio and IDB key
-  await vault.enter('NewStrongPass!45');
-  a.equal(await vault.pairDevice(), 'idb');
-  a.equal(s.bio.size, 1);
-  await vault.change('remove', 'NewStrongPass!45', null);
-  a.equal(vault.paired(), false);
-  a.equal(s.bio.size, 0);
+  await vault.enter(pw);
+  a.equal(JSON.parse(vault.current(key)).events.length, 1);
 });
 
-test('iPhone WebKit UA skips PRF on create, uses pure Base64 secret, and unlocks repeatedly across fresh instances', async t => {
-  const iosUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1';
-  const calls = installWebAuthnMock(t, {prf: true, uv: true, ua: iosUA});
+test('D09 WebKit also requests PRF and persists no local wrapping secret', async t => {
+  const calls = installWebAuthnMock(t, {ua: 'iPhone AppleWebKit/605.1.15 Safari/604.1'});
   const s = memStorage();
   const vault = journalStore(s, P, B);
   await vault.enable(pw, key, null, {events: [bank]});
-
-  const mode = await vault.pairDevice();
-  a.equal(mode, 'idb');
-  a.equal(calls[0].opts.publicKey.extensions, undefined);
-  a.equal(calls[0].opts.publicKey.authenticatorSelection.residentKey, 'required');
-  a.equal(calls[0].opts.publicKey.authenticatorSelection.requireResidentKey, true);
-  a.equal(typeof [...s.bio.values()][0], 'string');
-
-  // Simulate 3 cold PWA restarts using brand-new journalStore instances sharing the same storage
-  for (let i = 0; i < 3; i++) {
+  a.equal(await vault.pairDevice(), 'prf');
+  a.ok(calls[0].opts.publicKey.extensions.prf);
+  a.equal(s.bio.size, 0);
+  for (let i=0; i<3; i++) {
     const fresh = journalStore(s, P, B);
     await fresh.enter(null);
-    a.equal(JSON.parse(fresh.current(key)).events[0].id, 'b1');
-    a.deepEqual(calls.at(-1).opts.publicKey.allowCredentials[0].transports, ['internal']);
+    a.deepEqual(JSON.parse(fresh.current(key)).events, [bank]);
   }
+  await vault.change('remove', pw, null);
+  a.equal(vault.paired(), false);
 });
 
-test('Legacy v1 idb bio triggers needsBioUpgrade and still unlocks if CryptoKey is valid; replaceAll preserves v2 Face ID', async t => {
-  const calls = installWebAuthnMock(t, {prf: false, uv: true});
-  const s = memStorage();
-  const vault = journalStore(s, P, B);
-  await vault.enable(pw, key, null, {events: [bank]});
-  await vault.pairDevice();
-
-  // replaceAll rebinds existing v2 string-based bio seamlessly
-  const backup = {'studio.sandbox.1': JSON.stringify({events: []}), [key]: JSON.stringify({events: [bank, {id: 'e2', kind: 'expense', account: 'b1', amount: 50000, at: Date.now()}]})};
-  await vault.replaceAll(pw, backup);
-  a.equal(vault.paired(), true);
-  a.equal(vault.needsBioUpgrade(), false);
-  vault.drop();
-  await vault.enter(null);
-  a.equal(JSON.parse(vault.current(key)).events.length, 2);
-
-  // Simulate legacy v1 CryptoKey envelope (no v: 2)
-  const env = JSON.parse(s.getItem(vault.vaultKey));
-  delete env.bio.v;
-  const legacyKey = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const reopened = await P.unlock(pw, JSON.stringify(env));
-  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('studio-device-1')}, legacyKey, new TextEncoder().encode(JSON.stringify(reopened.session.secret)));
-  env.bio.box = {iv: Buffer.from(iv).toString('base64'), ct: Buffer.from(ct).toString('base64')};
-  s.bio.set(env.bio.id, legacyKey);
-  s.setItem(vault.vaultKey, JSON.stringify(env));
-
-  const legacyVault = journalStore(s, P, B);
-  a.equal(legacyVault.needsBioUpgrade(), true);
-  await legacyVault.enter(null);
-  a.equal(JSON.parse(legacyVault.current(key)).events.length, 2);
-  a.equal(calls.at(-1).op, 'get');
+test('D09 legacy device records require password and retire after verified login only', async t => {
+  installWebAuthnMock(t);
+  for (const version of [1, 2]) {
+    const s = memStorage();
+    const vault = journalStore(s, P, B);
+    await vault.enable(pw, key, null, {events: [bank]});
+    const env = JSON.parse(s.getItem(vault.vaultKey));
+    env.bio = {id: 'legacy', mode: 'idb', v: version};
+    s.bio.set('legacy', crypto.randomUUID());
+    s.setItem(vault.vaultKey, JSON.stringify(env));
+    vault.drop();
+    a.equal(vault.paired(), false);
+    await a.rejects(vault.enter(null));
+    await a.rejects(vault.enter('wrong pass'));
+    a.equal(s.bio.size, 1);
+    await vault.enter(pw);
+    a.equal(s.bio.size, 0);
+    a.equal(JSON.parse(s.getItem(vault.vaultKey)).bio, null);
+    a.deepEqual(JSON.parse(vault.current(key)).events, [bank]);
+    await vault.pairDevice();
+    await vault.replaceAll(pw, {'studio.sandbox.1': JSON.stringify({events: []}), [key]: vault.current(key)});
+    a.equal(vault.paired(), false);
+  }
 });
 
 test('Numeric 4-8 digit PIN normalizes Persian, Arabic, and English digits identically', async () => {

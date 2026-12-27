@@ -34,3 +34,21 @@ test('one invalid book or aborted install leaves empty destination untouched',as
  }
  const c=new AbortController();c.abort();await a.rejects(dest.install(pw,example,c.signal));a.ok(dest.empty());
 });
+
+test('R02 existing PIN still opens locally but cannot protect portable backups',async()=>{
+ const v=store();
+ const weak='۴'.repeat(4);
+ await v.enable(weak,key,null,{events:[bank]});
+ v.drop();
+ await v.enter(weak);
+ await a.rejects(P.exportFile(weak,[bank],true),/۱۲/);
+ await a.rejects(v.exportAll(weak),/۱۲/);
+ await a.rejects(v.authorizeFolder(weak),/۱۲/);
+ await a.rejects(P.exportFile('۱'.repeat(16),[bank],true));
+ await a.rejects(P.exportFile('A'.repeat(16),[bank],true));
+ const manual=await P.exportFile(pw,[bank],true);
+ a.deepEqual((await P.importFile(pw,manual)).events,[bank]);
+ await v.change('password',weak,pw);
+ const bundle=await P.unlock(pw,await v.exportAll(pw));
+ a.deepEqual(JSON.parse(bundle.books[key]).events,[bank]);
+});

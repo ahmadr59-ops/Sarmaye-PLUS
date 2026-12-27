@@ -42,7 +42,7 @@ try{blank=localStorage.getItem(preference)==='blank'}catch{}
 const currentKey=()=>blank?'studio.practice.2':'studio.sandbox.1';
 let key=currentKey();
 let renderedEvents=null,renderedBlank=null;
-const readBook=events=>Book.read(events,blank);
+const readBook=events=>Book.read(events,blank,null,record?.events);
 const setup=['renewal','newAccount','newPlace','lease'];
 const sections={locationConfig:'exchange',orderMeta:'exchange',placeMeta:'property',leaseMeta:'property',tenantRecord:'property',propertyConfig:'property',chequeMeta:'property',rentTarget:'property',accountMeta:'finance',balanceAdjust:'finance',mergeAccount:'finance',categoryConfig:'finance',recurring:'finance',recurringSkip:'finance',loanMeta:'finance',smsRule:'finance',wealthPlan:'finance',recoverCost:'property',propertyMirror:'finance',fxCount:'exchange',budget:'finance',cheque:'property',chequeState:'property',fxSpend:'exchange',fxSwap:'exchange',fxStart:'exchange',payPartner:'property',closeLease:'property',investMark:'finance',investDelta:'finance',bankRecord:'finance',priorFx:'exchange',priorRent:'property',priorDeposit:'property',fxMark:'exchange',relocate:'exchange',custody:'exchange',renewal:'property',order:'exchange',settle:'exchange',deliver:'exchange',balanceCheck:'finance',loan:'finance',payment:'finance',sms:'finance',newAccount:'finance',newPlace:'property',lease:'property'};
 const configKinds=new Set(['locationConfig','orderMeta','accountMeta','categoryConfig','recurring','recurringSkip','loanMeta','smsRule','wealthPlan','placeMeta','leaseMeta','tenantRecord','propertyConfig','chequeMeta','rentTarget']);
@@ -77,8 +77,14 @@ function initialSample(){
  }
  return Book.demo(at);
 }
-function load(){
+function load(checked){
  raw=vault.current(key);
+ // The user may have switched journals during the asynchronous unlock.
+ if(checked?.key===key&&checked.text===raw){
+  record=checked.record;all=checked.book;
+  renderedEvents=record.events;renderedBlank=blank;
+  return;
+ }
  record=raw===null?{events:blank?[]:initialSample()}:vault.parse(raw,key);
 }
 async function save(events,restore=false){
@@ -99,7 +105,7 @@ async function save(events,restore=false){
  const lockedBtns=modal.open?[...modal.querySelectorAll('button[data-do]:not(:disabled)')]:[];
  for(const b of lockedBtns)b.disabled=true;
  try{
-   const {text,book:next}=await vault.commit(key,raw,updated,undefined,true);
+   const {text,book:next}=await vault.commit(key,raw,updated,undefined,true,restore);
    if(studioLocked)throw Error();
    raw=text;record=updated;all=next;renderedEvents=events;renderedBlank=blank;
    // Commit the journal first. A failed sidecar cleanup must never undo a bank receipt.
@@ -378,7 +384,7 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۱٫۹ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':record.transfer?'Sarmaye PLUS · دفتر منتقل‌شده':blank?'سرمایه پلاس ۲۲٫۰ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  const customName=getAppName();
  const brandEl=$('.brand');
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
@@ -388,7 +394,7 @@ function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,n])=>link('page:'+k,I(k,23)+n,k===page?'on':'')).join('');
  $('#nav .on').setAttribute('aria-current','page');
  const emptyHome=page==='home'&&blank&&!all.rows.length;
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۱٫۹','releaseTag','تازه‌های نسخهٔ ۲۱٫۹'):icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+icon('list:home','search','جست‌وجو')+icon('report','chart','کارنامه مالی')+link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۲٫۰','releaseTag','تازه‌های نسخهٔ ۲۲٫۰'):icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+icon('list:home','search','جست‌وجو')+icon('report','chart','کارنامه مالی')+link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
  $('#view').dataset.page=page;
  $('#view').innerHTML=migrationBar()+(blocked||temp?'<p class="preview">'+(blocked?'خواندن دفتر ممکن نشد. ثبت غیرفعال است.':'ذخیره‌سازی در دسترس نیست. تغییرات موقت‌اند.')+'</p>':'')+
  ({home:overview,finance:accountPage,exchange:currencies,property:estatePage,more:morePage})[page]();
@@ -505,8 +511,11 @@ function form(k,pre='',edit=null,ctx=null){
  if(estate.includes(k)&&!Object.keys(places).length)return needs('newPlace','ابتدا یک ملک اضافه کنید.');
  const partnerRent=k==='rent'&&Object.values(all.state.owners).some(o=>o.collector==='partner');
  if(!noCash&&!partnerRent&&Object.keys(accounts).length<(k==='transfer'?2:1))return needs('newAccount',k==='transfer'?'انتقال بین دو حساب انجام می‌شود. یک حساب دیگر بسازید.':'ابتدا یک حساب بسازید.');
- const activeAccs=Object.fromEntries(Object.entries(accounts).filter(([id])=>!all.state.archivedAccounts?.[id]&&!all.state.mergedAccounts?.[id]||id===edit?.account||id===edit?.to||id===pre));
- const accChoices=Object.keys(activeAccs).length?activeAccs:accounts;
+ const activeAccs=Object.fromEntries(Object.entries(accounts).filter(([id])=>!all.state.archivedAccounts?.[id]&&!all.state.mergedAccounts?.[id]||id===edit?.account||id===edit?.to));
+ if(!noCash&&!partnerRent&&Object.keys(activeAccs).length<(k==='transfer'?2:1))
+  return toast('ابتدا حساب مورد نیاز را فعال کنید یا حساب تازه‌ای بسازید.');
+ if(!noCash&&pre&&Object.hasOwn(accounts,pre)&&!activeAccs[pre])return toast('حساب بایگانی‌شده را ابتدا فعال کنید.');
+ const accChoices=activeAccs;
  const properties=ctx&&k==='rent'?Object.fromEntries(Object.entries(places).filter(([id])=>all.state.owners[id]?.collector!=='partner')):places;
  if(ctx&&k==='rent'&&!Object.keys(properties).length)return toast('دریافت سهم اجاره از شریک را انتخاب کنید.');
  const code=isFx?pre||'USD':'USD';
@@ -844,7 +853,7 @@ document.addEventListener('click',ev=>{
  case 'stmtImport':Finance.openStatementImport();break;
  case 'liquidity':Finance.openLiquidity();break;
  case 'notifications':Finance.openNotifications();break;
- case 'ai':Finance.openAiPanel();break;
+ case 'ai':ownerAction('تأیید خروجی تحلیلی',()=>Finance.openAiPanel());break;
  case 'accEdit':Finance.openAccountEdit(b);break;
  case 'accDelete':Finance.openAccountDelete(b);break;
  case 'loanRelink':Finance.openLoanRelink(b);break;
@@ -852,7 +861,7 @@ document.addEventListener('click',ev=>{
  case 'chequesView':Property.openChequesView(b||'open');break;
  case 'chequeEdit':Property.openChequeEdit(b);break;
  case 'propReport':Property.openPropertyReport();break;
- case 'propIcs':Property.exportICS();break;
+ case 'propIcs':ownerAction('تأیید خروجی تقویم',()=>Property.exportICS());break;
  case 'placeEdit':Property.openPlaceEdit(b);break;
  case 'placeDelete':Property.openPlaceDelete(b);break;
  case 'placeRoi':Property.openPlaceRoi(b);break;
@@ -868,8 +877,8 @@ document.addEventListener('click',ev=>{
  case 'dealShare':Exchange.shareDeal(b);break;
  case 'settleEdit':Exchange.openSettleEdit(b);break;
  case 'undoDeliver':confirm('لغو تحویل ارز','اثر تحویل ارز بر موجودی و بهای تمام‌شده برگشت داده می‌شود.',()=>save([...record.events,{id:crypto.randomUUID(),kind:'reverse',target:b,at:atNow()}]));break;
- case 'csvExport':Shared.openExportModal(b||'unified');break;
- case 'cloudBackup':Shared.openCloudBackup();break;
+ case 'csvExport':ownerAction('تأیید خروجی CSV',()=>Shared.openExportModal(b||'unified'));break;
+ case 'cloudBackup':ownerAction('تأیید دسترسی به پشتیبان ابری',()=>Shared.openCloudBackup());break;
  case 'balAdj':Finance.openBalanceAdjust(b,c!=null&&c!==''?Number(c):null);break;
  case 'accMerge':Finance.openAccountMerge(b);break;
  case 'accArchive':{
@@ -943,9 +952,9 @@ document.addEventListener('click',ev=>{
    const undone=record.events.filter(e=>e.kind==='reverse').reverse();
    show('سوابق برگشت',undone.length?undone.map(e=>{const r=record.events.find(x=>x.id===e.target);return '<div class="preview">'+describe(r)+row('تاریخ ثبت',fd(r.at))+row('تاریخ برگشت',fd(e.at))+(r.kind==='smsLink'?'':row(fx.includes(r.kind)?'نرخ':'مبلغ',money(r.kind==='order'?Book.mul(r.quantity,r.amount)+(r.side==='buy'?r.fee:-r.fee):r.amount)))+'</div>'}).join(''):'<p class="empty">هنوز ثبتی برگشت نخورده است.</p>');break;
  }
- case 'reset':if(blank)break;confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'});break;
+ case 'reset':if(blank)break;ownerAction('تأیید بازنشانی دفتر',()=>confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'}));break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۱٫۹','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۲٫۰','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 

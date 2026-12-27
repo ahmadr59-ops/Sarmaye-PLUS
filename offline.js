@@ -1,11 +1,11 @@
 'use strict';
 const PlusOffline=(()=>{
- const version='21.9';
+ const version='22.0';
  const independent=()=>navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches===true;
  const scope=new URL('./',location.href).href,worker=new URL('sw.js',scope).href;
  const publicApp=scope==='https://ahmadr59-ops.github.io/Sarmaye-PLUS/';
  // Keep the installed app identity after following the release link.
- if([scope,scope+'index.html'].includes(location.href.split(/[?#]/)[0])&&['?v='+version,'?v=16.0','?v=16.1','?v=16.2','?v=16.3','?v=17.0','?v=17.5','?v=17.5.1','?v=17.6','?v=18.0','?v=18.1','?v=18.2','?v=19.0','?v=19.1','?v=20.0','?v=21.0','?v=21.1','?v=21.2','?v=21.3','?v=21.4','?v=21.5','?v=21.6','?v=21.7','?v=21.8'].includes(location.search)){
+ if([scope,scope+'index.html'].includes(location.href.split(/[?#]/)[0])&&['?v='+version,'?v=16.0','?v=16.1','?v=16.2','?v=16.3','?v=17.0','?v=17.5','?v=17.5.1','?v=17.6','?v=18.0','?v=18.1','?v=18.2','?v=19.0','?v=19.1','?v=20.0','?v=21.0','?v=21.1','?v=21.2','?v=21.3','?v=21.4','?v=21.5','?v=21.6','?v=21.7','?v=21.8','?v=21.9'].includes(location.search)){
    try{history.replaceState(history.state,'',scope+location.hash)}catch{}
  }
  const check='sarmaye-plus-check-1';
@@ -45,6 +45,43 @@ const PlusOffline=(()=>{
    }catch{return false}
    finally{clearTimeout(timer);ctrl.abort()}
  }
+ function older(candidate){
+   const parts=String(candidate).split('.').map(Number);
+   const target=version.split('.').map(Number);
+   for(let i=0;i<target.length;i++){
+     if((parts[i]||0)!==target[i])return (parts[i]||0)<target[i];
+   }
+   return false;
+ }
+ // RC1 shares the semantic version, but predates the statement safeguards.
+ const rollback=info=>older(info.version)||(info.version===version&&info.revision==='52fb5b049157fc9b23d38466');
+ const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۲٫۰ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
+ const watched=new WeakSet(),warned=new WeakSet();
+ function watch(r){
+   if(!r||r.scope!==scope||watched.has(r))return;
+   watched.add(r);
+   const review=async sw=>{
+    if(!sw||sw.scriptURL!==worker||warned.has(sw))return;
+    if(sw.state==='installing'){
+     sw.addEventListener('statechange',()=>review(sw),{once:true});
+     return;
+    }
+    const info=await ask(sw).catch(()=>null);
+    if(!info||!rollback(info)||warned.has(sw)||![r.waiting,r.installing,r.active].includes(sw))return;
+    warned.add(sw);
+    const box=document.getElementById('offlineState');
+    if(box){box.textContent=recovery;box.className='warn'}
+    if(document.getElementById('rollbackNotice'))return;
+    const notice=document.createElement('dialog'),message=document.createElement('p'),close=document.createElement('button');
+    notice.id='rollbackNotice';notice.setAttribute('aria-label','هشدار بازگشت نسخه');
+    message.textContent=recovery;close.textContent='متوجه شدم';close.className='primary full mt';
+    close.onclick=()=>notice.close();notice.onclose=()=>notice.remove();
+    notice.append(message,close);document.body.append(notice);notice.showModal();
+   };
+   r.addEventListener('updatefound',()=>review(r.installing));
+   review(r.waiting||r.installing);
+   navigator.serviceWorker.addEventListener('controllerchange',()=>review(navigator.serviceWorker.controller));
+ }
  async function inspect(install=false){
    if(!window.isSecureContext||!navigator.serviceWorker||!window.crypto?.subtle)return 'unsupported';
    if(location.search||!['', 'index.html'].includes(location.href.split('#')[0].slice(scope.length)))return 'address';
@@ -57,24 +94,28 @@ const PlusOffline=(()=>{
      catch{return 'registration'}
    }
    else if(install&&r.active&&!r.installing&&(publicApp||!r.waiting)&&navigator.onLine)await r.update().catch(()=>{});
+   watch(r);
    if(r.installing&&(!r.active||publicApp))await untilActive(r.installing);
-   if(r.active&&r.installing)return 'pending';
-   if(r.waiting)return 'pending';
+   if(r.active&&r.installing)return 'checking';
+   if(r.waiting){
+     const pending=await ask(r.waiting);
+     if(rollback(pending))return 'old';
+     return 'pending';
+   }
    if(!r.active)return 'failed';
    if(r.active.state!=='activated')await untilActive(r.active);
    if(r.active.scriptURL!==worker)return 'other';
    const result=await ask(r.active);
    if(!result.ok)return 'incomplete';
+   if(rollback(result))return 'old';
    if(String(result.version)!==version){
-     if(r.waiting||r.installing)return 'pending';
-     const [major,minor]=version.split('.').map(Number);
-     const [nextMajor,nextMinor]=String(result.version).split('.').map(Number);
-     return (nextMajor>major||nextMajor===major&&nextMinor>minor)&&r.active===api.controller?'newer':'old';
+     if(r.waiting||r.installing)return 'checking';
+     return !older(result.version)&&r.active===api.controller?'newer':'old';
    }
    if(!api.controller||api.controller.scriptURL!==worker)return 'reload';
    if(!await checkDelivery(result.revision))return 'delivery';
    if(r.active!==api.controller)return 'reload';
-   return r.waiting||r.installing?'pending':'ready';
+   return r.waiting||r.installing?'checking':'ready';
  }
  let running;
  function verify(install){
@@ -90,10 +131,11 @@ const PlusOffline=(()=>{
  // Home-screen launches can have their own storage and registration.
  // Prepare the static package inside that context, even before first unlock.
  if(navigator.serviceWorker){
+   navigator.serviceWorker.getRegistration(scope).then(watch).catch(()=>{});
    const hadController=!!navigator.serviceWorker.controller;
    navigator.serviceWorker.addEventListener?.('controllerchange',()=>{
      if(hadController&&typeof modal!=='undefined'&&!modal.open&&typeof toast==='function'){
-       toast('نسخهٔ جدید دریافت شد. برای مشاهدهٔ آخرین تغییرات صفحه را بازخوانی کنید.');
+       verify(false).then(state=>toast(state==='old'?'نسخهٔ قدیمی ناسازگار است. داده‌ها را پاک نکنید؛ نسخهٔ سازگار را بازیابی کنید.':'نسخه تغییر کرد. پیش از بازخوانی، سازگاری را بررسی کنید.'));
      }
    });
  }
@@ -107,7 +149,7 @@ const PlusOffline=(()=>{
  function panel(){
    const installed=independent();
    const guide='<ol><li>در Safari روی اشتراک‌گذاری بزنید.</li><li>گزینهٔ <bdi>Add to Home Screen</bdi> را انتخاب کنید. اگر <bdi>Open as Web App</bdi> را دیدید، آن را روشن کنید و <bdi>Add</bdi> را بزنید.</li><li>از آیکون PLUS وارد شوید و همان‌جا «آماده‌سازی آفلاین» را بزنید.</li></ol>';
-   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۱٫۹ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
+   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۲٫۰ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
     (installed?'':'<details open><summary>افزودن به صفحهٔ اصلی آیفون</summary>'+guide+'</details>')+
     '<div class="leaseCard"><div id="offlineState" role="status" aria-live="polite"></div><small id="plusNetwork"></small>'+
     '<button type="button" class="primary full mt" id="prepareOffline">آماده‌سازی آفلاین</button></div>'+
@@ -129,7 +171,8 @@ const PlusOffline=(()=>{
     address:'برنامه را از نشانی اصلی و بدون پارامتر باز کنید.',
     ready:installed?'آزمون فایل‌های آفلاین موفق بود. حالا با اینترنت قطع از آیکون وارد شوید.':'آزمون فایل‌ها در مرورگر موفق بود. نتیجه را از آیکون برنامه هم بررسی کنید.',
     delivery:'فایل‌های محلی به این پنجره نرسیدند. با اینترنت از آیکون وارد شوید و دوباره امتحان کنید.',
-    old:'بستهٔ آفلاین با این نسخه هماهنگ نیست. با اینترنت دوباره تلاش کنید.',
+    old:recovery,
+    checking:'سازگاری نسخهٔ در حال دریافت هنوز تأیید نشده است. پیش از بستن، دوباره بررسی کنید.',
     newer:'نسخهٔ جدید آماده است. با اجرای آن برنامه دوباره باز می‌شود. تغییرات ذخیره‌نشده از دست می‌روند.',
     reload:'فایل‌ها دریافت شدند. برای ادامه، برنامه را دوباره باز کنید.',
     pending:'نسخهٔ جدید در انتظار است. همهٔ پنجره‌های برنامه را ببندید و دوباره وارد شوید.',
@@ -160,5 +203,13 @@ const PlusOffline=(()=>{
    },{signal:controller.signal});
    run(installed&&navigator.onLine);
  }
- return {panel};
+ // A new network response can still be controlled by an old offline reader.
+ // Do not change the on-disk format until the controlling package can read it.
+ async function beforeMigration(){
+   if(!navigator.serviceWorker&&!independent())return;
+   const state=await verify(false);
+   if(state==='ready'||state==='off'&&!independent()&&!navigator.serviceWorker?.controller)return;
+   throw Object.assign(Error('ارتقای دفتر متوقف شد. نسخهٔ آفلاین سازگار هنوز تأیید نشده است. داده‌ها را پاک نکنید. با اینترنت از «نصب و کار آفلاین» بررسی به‌روزرسانی را بزنید و پس از آماده شدن نسخهٔ سازگار، همهٔ پنجره‌های برنامه را ببندید و دوباره وارد شوید.'),{code:'OFFLINE_MIGRATION'});
+ }
+ return {panel,beforeMigration};
 })();

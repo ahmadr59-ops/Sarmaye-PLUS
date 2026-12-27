@@ -11,7 +11,7 @@ const store = journalStore({}, null, B);
 
 test('fmtIban normalizes Persian/Arabic digits and auto-prefixes IR', () => {
   a.equal(F.fmtIban('۱۲۳۴-۵۶۷۸-۹۰۱۲-۳۴۵۶-۷۸۹۰-۱۲۳۴'), 'IR123456789012345678901234');
-  a.equal(F.fmtIban('ir 06 0170 0000 0020 6528 7350 01'), 'IR060170000000206528735001');
+  a.equal(F.fmtIban('ir 11 2222 3333 4444 5555 6666 77'), 'IR112222333344445555666677');
   a.equal(F.fmtIban(''), '');
 });
 

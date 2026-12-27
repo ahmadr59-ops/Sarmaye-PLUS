@@ -32,7 +32,7 @@ const fs=require('node:fs'),path=require('node:path');
      let text;
      return {createWritable:async()=>({write:async data=>{text=data},close:async()=>writes.push({name,text})}),getFile:async()=>({text:async()=>text})};
     }});
-    await db.choose();
+    await (await v.authorizeFolder(pw))();
     const text=v.current(key);
     events.push({id:'s',at:base+1,kind:'expense',account:'bank',amount:42});
     failMarker=true;
@@ -50,12 +50,30 @@ const fs=require('node:fs'),path=require('node:path');
     const folder=await Protection.unlock(pw,writes[1].text);
     if(folder.books[key]!==v.current(key))throw Error('folder mismatch');
     db.stop();
+    // IA-03: a failed first copy must never leave the folder shown as active.
+    const beforeFailure=db.getItem(v.vaultKey);
+    for(const mode of ['unavailable','denied','write','mismatch']){
+      window.showDirectoryPicker=async()=>{
+        if(mode==='unavailable')throw new DOMException('unavailable','UnknownError');
+        return {getFileHandle:async()=>{
+          if(mode==='denied')throw new DOMException('denied','NotAllowedError');
+          return {createWritable:async()=>({write:async()=>{if(mode==='write')throw Error('capacity')},close:async()=>{},abort:async()=>{}}),
+            getFile:async()=>({text:async()=>''})};
+        }};
+      };
+      let failed=false;
+      try{await (await v.authorizeFolder(pw))()}catch{failed=true}
+      if(!failed||db.active()||!db.status().includes('پشتیبان دستی')||db.getItem(v.vaultKey)!==beforeFailure)
+        throw Error('IA-03 folder failure not recoverable: '+mode);
+    }
     // Exercise the real browser file writer, without requesting access to a user's files.
     const nativeFiles=!!navigator.storage?.getDirectory;
-    if(nativeFiles){
+    // Defer this failure until the independent IDB checks have also run.
+    let opfsError=null;
+    if(nativeFiles)try{
       const dir=await navigator.storage.getDirectory();
       window.showDirectoryPicker=async()=>dir;
-      await db.choose();
+      await (await v.authorizeFolder(pw))();
       const entries=[];
       for await(const handle of dir.values())entries.push(handle);
       if(entries.length!==1||!db.status().includes('بررسی شد'))throw Error('folder verification: '+db.status());
@@ -63,7 +81,7 @@ const fs=require('node:fs'),path=require('node:path');
       const recovered=await Protection.unlock(pw,await file.text());
       if(recovered.books[key]!==v.current(key))throw Error('OPFS restore mismatch');
       db.stop();
-    }
+    }catch(err){opfsError=err.name+': '+err.message}
     // Roll across five Tehran dates using real IndexedDB and authenticated envelopes.
     const snapshots=[],clock=Date.now,start=Date.UTC(2026,4,10,12);
     try{
@@ -93,23 +111,20 @@ const fs=require('node:fs'),path=require('node:path');
     const saved=performance.now()-t;
     const prev=await Protection.unlock(pw,(await db.previous()).text);
     if(prev.books[key]!==previous)throw Error('previous');
-    // Verify bioKey pure-string persistence, localStorage mirror, IDB reconnect after close, and clearBioKeys cleanup.
-    await db.putBioKey('cred-a', 'secret-string-a');
-    if(localStorage.getItem('plus.bio.1:cred-a')!=='secret-string-a')throw Error('bio localStorage mirror missing');
+    // Simulate an orphaned legacy mirror and verify cleanup on authenticated entry.
+    localStorage.setItem('plus.bio.1:cred-a', crypto.randomUUID());
     db.close();
-    if(await db.getBioKey('cred-a')!=='secret-string-a')throw Error('bio get after close/reconnect failed');
     const reopenedBio=await deviceStore(localStorage);
-    if(await reopenedBio.getBioKey('cred-a')!=='secret-string-a')throw Error('bio reload mismatch');
-    await reopenedBio.clearBioKeys('cred-keep');
-    if(await reopenedBio.getBioKey('cred-a')!==null||localStorage.getItem('plus.bio.1:cred-a')!==null)throw Error('bio clear failed');
     const reload=journalStore(reopenedBio,Protection,Book);
     await reload.enter(pw);
+    if(localStorage.getItem('plus.bio.1:cred-a')!==null)throw Error('legacy mirror retained');
     if(reload.current(key)!==v.current(key))throw Error('round trip');
-    return [JSON.parse(reload.current(key)).events.length,Math.round(saved),db.getItem(v.vaultKey).length,nativeFiles];
+    return [JSON.parse(reload.current(key)).events.length,Math.round(saved),db.getItem(v.vaultKey).length,nativeFiles,opfsError];
   });
   assert.equal(result[0],30000);
   if(b.browserType()===chromium)assert.ok(result[3]);
   console.log('PASS three daily copies, password rotation, legacy upgrade, conflict, folder simulation, previous point and 30k reload. Rows/ms/bytes',result.slice(0,3));
+  if(result[4])throw Error('OPFS restore failed: '+result[4]);
   console.log(result[3]?'PASS OPFS restore':'OPFS unavailable, manual export tested in browser.cjs');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -94,7 +94,16 @@ function buildCsv(book, mode = 'unified'){
   if(t.deposits) rows.push(['ودیعه (بدهی)', 'ودیعه‌های نزد من', '', 'تومان', -t.deposits]);
   if(t.partners) rows.push(['شریک (بدهی)', 'بدهی اجاره به شرکا', '', 'تومان', -t.partners]);
   if(t.receivables) rows.push(['شریک (طلب)', 'طلب از شرکا', '', 'تومان', t.receivables]);
-  rows.push(['جمع کل', 'خالص دارایی', '', 'تومان', t.net]);
+  // Signed outstanding cash leg per order, already included by Book.totals.
+  for(const [id, balance] of Object.entries(s.settlements)){
+   if(!balance) continue;
+   const order = s.orders[id];
+   const label = balance > 0 ? 'صرافی (پیش‌پرداخت یا طلب)' : 'صرافی (پیش‌دریافت یا بدهی)';
+   rows.push([label, [order?.currency, id].filter(Boolean).join(' · '), '', 'تومان', balance]);
+  }
+  const detail = rows.slice(1).reduce((sum, row) => sum + B.toRials(row[4] === '' ? 0 : row[4]), 0n);
+  if(detail !== B.toRials(t.net)) throw Error('جمع ریز مانده‌ها با خالص دارایی برابر نیست.');
+  rows.push(['جمع کل', t.unknown ? 'خالص با بدهی‌های معلوم' : 'خالص دارایی', '', 'تومان', t.net]);
   return joinCsv(rows);
  }
  // Unified chronological journal
@@ -201,19 +210,29 @@ const firebaseCloud = (()=>{
   if(!res.ok) throw Error('احراز هویت Firebase ناموفق بود: ' + (data?.error?.message || res.status));
   return {idToken: data.idToken, uid: data.localId};
  }
- async function uploadEncrypted({projectId, uid, idToken, encryptedText}, fetchFn = fetch){
+ async function uploadEncrypted({projectId, uid, idToken, encryptedText, expectedUpdateTime = ''}, fetchFn = fetch){
   if(!projectId || !uid || !idToken) throw Error('مشخصات پروژهٔ Firebase کامل نیست.');
   const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(projectId.trim()) + '/databases/(default)/documents/sarmaye_plus_backups/' + encodeURIComponent(uid);
-  const res = await fetchFn(url, {
+  // A missing generation authorizes creation only, never replacement.
+  const condition = expectedUpdateTime
+   ? 'currentDocument.updateTime=' + encodeURIComponent(expectedUpdateTime)
+   : 'currentDocument.exists=false';
+  const res = await fetchFn(url + '?' + condition, {
    method: 'PATCH',
    headers: {Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json'},
    body: JSON.stringify({fields: {payload: {stringValue: encryptedText}, updatedAt: {stringValue: new Date().toISOString()}}}),
    cache: 'no-store', credentials: 'omit'
   });
-  if(!res.ok) throw Error('ذخیره در Firestore ناموفق بود (' + res.status + ').');
-  return {at: Date.now()};
+  const result = await res.json();
+  if(!res.ok){
+   if([409,412].includes(res.status) || ['ALREADY_EXISTS','FAILED_PRECONDITION','ABORTED'].includes(result?.error?.status))
+    throw Error('تعارض نسخه در Firebase. ابتدا نسخهٔ محلی را جداگانه ذخیره و نسخهٔ ابری را بررسی کنید.');
+   throw Error('ذخیره در Firestore ناموفق بود (' + res.status + ').');
+  }
+  if(!result?.updateTime) throw Error('نسخهٔ ذخیره‌شده تأیید نشد. پیش از تلاش دوباره وضعیت ابری را بررسی کنید.');
+  return {at: Date.now(), updateTime: result.updateTime};
  }
- async function downloadEncrypted({projectId, uid, idToken}, fetchFn = fetch){
+ async function downloadVersion({projectId, uid, idToken}, fetchFn = fetch){
   const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(projectId.trim()) + '/databases/(default)/documents/sarmaye_plus_backups/' + encodeURIComponent(uid);
   const res = await fetchFn(url, {
    headers: {Authorization: 'Bearer ' + idToken},
@@ -223,9 +242,12 @@ const firebaseCloud = (()=>{
   const data = await res.json();
   const payload = data?.fields?.payload?.stringValue;
   if(!payload) throw Error('پشتیبان رمزدار در Firestore یافت نشد.');
-  return payload;
+  return {text:payload, updateTime:data.updateTime || ''};
  }
- return {signIn, uploadEncrypted, downloadEncrypted};
+ async function downloadEncrypted(identity, fetchFn = fetch){
+  return (await downloadVersion(identity, fetchFn)).text;
+ }
+ return {signIn, uploadEncrypted, downloadEncrypted, downloadVersion};
 })();
 
 // ---- 4. Browser UI Modals ----
@@ -262,13 +284,18 @@ function openCloudBackup(){
  const readJson = k => {try{return JSON.parse(localStorage.getItem(k) || '{}') || {}}catch{return {}}};
  const writeJson = (k, v) => {try{localStorage.setItem(k, JSON.stringify(v))}catch{}};
  const ghMeta = readJson(ghKey), fbMeta = readJson(fbKey);
+ // Only a successful upload or full restore advances this device's revision.
+ const vaultId = () => vault.secured() ? Protection.envelope(device.getItem(vault.vaultKey)).pass.salt : key;
+ const localId = vaultId();
+ const rememberVersion = (projectId, uid, updateTime) =>
+  writeJson(fbKey, {projectId, uid, localId:vaultId(), updateTime, lastAt:Date.now()});
  show('پشتیبان ابری رمزدار (GitHub / Firebase)',
   '<p class="rt">تمام پشتیبان‌های ابری فقط با رمزگذاری AES-GCM روی دستگاه ساخته می‌شوند. توکن‌ها و رمزها روی دستگاه ذخیره نمی‌شوند.</p>' +
   '<details open class="mt"><summary>پشتیبان ابری خصوصی در GitHub (بدون نیاز به فیلترشکن)</summary>' +
    '<label>نام مخزن خصوصی<input id="cgRepo" dir="ltr" placeholder="owner/repo" value="' + esc(ghMeta.repo || '') + '"></label>' +
    '<label>نام فایل پشتیبان<input id="cgPath" dir="ltr" value="' + esc(ghMeta.path || 'sarmaye-plus-backup.json') + '"></label>' +
    '<label>توکن دسترسی شخصی GitHub (فقط در حافظه)<input id="cgToken" type="password" dir="ltr" autocomplete="off"></label>' +
-   '<label>پین یا رمز پشتیبان / برنامه (حداقل ۴ رقم یا نویسه)<input id="cgPass" type="password" dir="ltr" autocomplete="off"></label>' +
+   '<label>رمز پشتیبان یا برنامه (برای ذخیره حداقل ۱۲ نویسه شامل حرف)<input id="cgPass" type="password" dir="ltr" autocomplete="off"></label>' +
    '<label class="checkLine"><input id="cgPause" type="checkbox" ' + (ghMeta.paused ? 'checked' : '') + '>توقف پشتیبان‌گیری خودکار</label>' +
    '<div class="actions"><button type="button" id="cgUpload" class="primary">آپلود رمزدار</button><button type="button" id="cgHistory" class="secondary">تاریخچه و بازیابی</button></div>' +
    '<small class="rt">' + (ghMeta.lastAt ? 'آخرین آپلود: ' + fd(ghMeta.lastAt, {dateStyle: 'short', timeStyle: 'short'}) : 'هنوز آپلودی ثبت نشده است.') + '</small>' +
@@ -279,7 +306,7 @@ function openCloudBackup(){
    '<label>Web API Key<input id="cfKey" dir="ltr" value="' + esc(fbMeta.apiKey || '') + '"></label>' +
    '<label>Email<input id="cfEmail" dir="ltr" type="email" value="' + esc(fbMeta.email || '') + '"></label>' +
    '<label>رمز حساب Firebase<input id="cfFbPass" type="password" dir="ltr" autocomplete="off"></label>' +
-   '<label>رمز پشتیبان / برنامه<input id="cfEncPass" type="password" dir="ltr" autocomplete="off"></label>' +
+   '<label>رمز پشتیبان یا برنامه (برای ذخیره حداقل ۱۲ نویسه شامل حرف)<input id="cfEncPass" type="password" dir="ltr" autocomplete="off"></label>' +
    '<div class="actions"><button type="button" id="cfUpload" class="primary">ذخیره در Firebase</button><button type="button" id="cfRestore" class="secondary">بازیابی از Firebase</button></div>' +
    '<div id="cfOut" class="mt"></div>' +
   '</details>');
@@ -288,7 +315,7 @@ function openCloudBackup(){
  $('#cgUpload').onclick = async () => {
   const repo = $('#cgRepo').value.trim(), path = $('#cgPath').value.trim(), token = $('#cgToken').value.trim(), pw = $('#cgPass').value;
   const out = $('#cgOut');
-  if(!repo || !token || pw.trim().length < 4) return out.innerHTML = '<p class="neg">مخزن، توکن و پین/رمز (حداقل ۴ رقم یا نویسه) را وارد کنید.</p>';
+  if(!repo || !token || pw.trim().length < 4) return out.innerHTML = '<p class="neg">مخزن، توکن و رمز متنی پشتیبان را وارد کنید.</p>';
   out.textContent = 'در حال رمزگذاری و آپلود…';
   try{
    const encryptedText = vault.secured() ? await vault.exportAll(pw) : await Protection.exportFile(pw, record.events, blank, record.transfer);
@@ -313,7 +340,7 @@ function openCloudBackup(){
     try{
      const text = await githubCloud.downloadAtRef({repo, path, token, ref: btn.dataset.ghRef});
      const parsed = JSON.parse(text);
-     if(parsed?.format === 'studio-journal-1') return await recoverDevice(text, pw, () => !studioLocked && modal.open);
+     if(Protection.isJournal(parsed?.format)) return await recoverDevice(text, pw, () => !studioLocked && modal.open);
      const d = await Protection.importFile(pw, text);
      if(d.kind === 'plus') return restorePlus(d);
      reviewRestore(d.events, d.savedAt, 'نسخهٔ GitHub');
@@ -325,12 +352,19 @@ function openCloudBackup(){
   const projectId = $('#cfProj').value.trim(), apiKey = $('#cfKey').value.trim(), email = $('#cfEmail').value.trim(), fbPass = $('#cfFbPass').value, pw = $('#cfEncPass').value;
   const out = $('#cfOut');
   if(!projectId || !apiKey || !email || !fbPass || pw.trim().length < 4) return out.innerHTML = '<p class="neg">تمام فیلدها را کامل کنید.</p>';
+  const acknowledged = {...fbMeta};
   out.textContent = 'در حال اتصال و ذخیره…';
   try{
+   Protection.requireBackupPassword(pw);
    const auth = await firebaseCloud.signIn({apiKey, email, password: fbPass});
    const encryptedText = vault.secured() ? await vault.exportAll(pw) : await Protection.exportFile(pw, record.events, blank, record.transfer);
-   await firebaseCloud.uploadEncrypted({projectId, uid: auth.uid, idToken: auth.idToken, encryptedText});
-   writeJson(fbKey, {projectId, apiKey, email, lastAt: Date.now()});
+   if(!out.isConnected || studioLocked || localId !== vaultId())return;
+   const same = acknowledged.projectId === projectId && acknowledged.uid === auth.uid && acknowledged.localId === localId;
+   const saved = await firebaseCloud.uploadEncrypted({projectId, uid:auth.uid, idToken:auth.idToken,
+    encryptedText, expectedUpdateTime:same ? acknowledged.updateTime : ''});
+   if(!out.isConnected || studioLocked || localId !== vaultId())return;
+   rememberVersion(projectId, auth.uid, saved.updateTime);
+   Object.assign(fbMeta, {projectId, uid:auth.uid, localId, updateTime:saved.updateTime});
    out.innerHTML = '<p class="pos">پشتیبان رمزدار در Firebase ذخیره شد.</p>';
   }catch(err){out.innerHTML = '<p class="neg">' + esc(err.message) + '</p>'}
  };
@@ -341,9 +375,10 @@ function openCloudBackup(){
   out.textContent = 'در حال دریافت و بررسی…';
   try{
    const auth = await firebaseCloud.signIn({apiKey, email, password: fbPass});
-   const text = await firebaseCloud.downloadEncrypted({projectId, uid: auth.uid, idToken: auth.idToken});
+   const {text,updateTime} = await firebaseCloud.downloadVersion({projectId, uid: auth.uid, idToken: auth.idToken});
    const parsed = JSON.parse(text);
-   if(parsed?.format === 'studio-journal-1') return await recoverDevice(text, pw, () => !studioLocked && modal.open);
+   if(Protection.isJournal(parsed?.format)) return await recoverDevice(text, pw, () => !studioLocked && out.isConnected,
+    () => rememberVersion(projectId, auth.uid, updateTime));
    const d = await Protection.importFile(pw, text);
    if(d.kind === 'plus') return restorePlus(d);
    reviewRestore(d.events, d.savedAt, 'نسخهٔ Firebase');

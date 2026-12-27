@@ -1,5 +1,6 @@
 'use strict';
-// Only authenticated envelopes go in IndexedDB. A local marker prevents older
+// Encrypted journals and an optional non-extractable, origin-local key live in IDB.
+// A local marker prevents older
 // releases from treating a migrated vault as a new, empty installation.
 async function deviceStore(local,dbFactory=globalThis.indexedDB){
  const key='studio.protected.4',prefix='plus-idb-1:',dbName='sarmaye-plus-v1',bioPrefix='plus.bio.1:';
@@ -54,7 +55,54 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
  const day=ms=>Math.floor((ms+3.5*60*60*1000)/86400000); // Tehran, UTC+03:30
  const security=text=>{const {pass,bio}=JSON.parse(text);return JSON.stringify([pass,bio])};
  let lastSecurity=entry?security(entry.text):null;
+ // The public random ID is a second commit marker, never key material.
+ // The journal and its recovery points have no pointer to this record.
+ const directMarker='plus.direct.1',slot='direct-entry-v1';
+ const directId=()=>local.getItem(directMarker);
+ const readDirect=()=>read(slot);
+ async function updateDirect(id,next,signal){
+   const tx=await txStore('readwrite'),os=tx.objectStore('vault');
+   await new Promise((resolve,reject)=>{
+     const active=os.get('active'),stored=os.get(slot);
+     stored.onsuccess=()=>{
+       try{
+         if(signal?.aborted||!entry||active.result?.marker!==entry.marker||
+            local.getItem(key)!==marker||directId()!==id){tx.abort();return}
+         if(next)os.put(next,slot);
+         else os.delete(slot);
+       }catch{tx.abort()}
+     };
+     tx.oncomplete=resolve;
+     tx.onabort=()=>reject(unavailable());
+   });
+ }
+ async function enableDirect(dataKey,signal,validate){
+   if(directId()||!entry||dataKey?.extractable!==false||!globalThis.navigator?.locks)throw unavailable();
+   const id=crypto.randomUUID();
+   try{
+     await updateDirect(null,{id,key:dataKey},signal);
+     const stored=await readDirect();
+     if(stored?.id!==id)throw unavailable();
+     await validate(stored.key);
+     if(signal?.aborted||directId()||local.getItem(key)!==marker)throw unavailable();
+     local.setItem(directMarker,id);
+   }catch{
+     // Without the matching marker a partial write cannot opt the user in.
+     if(!directId())await updateDirect(null,null).catch(()=>{});
+     throw Error('ورود مستقیم فعال نشد. با رمز وارد شوید. فضای ذخیره و پشتیبانی دستگاه را بررسی کنید.');
+   }
+ }
+ async function disableDirect(){
+   // Remove consent synchronously even if the page closes during IDB cleanup.
+   local.removeItem(directMarker);
+   await updateDirect(null,null);
+ }
  let directory=null,folderStatus='',queue=Promise.resolve();
+ function folderFailed(dest,message){
+   if(dest!==directory)return;
+   directory=null;
+   folderStatus=message+' از پشتیبان دستی استفاده کنید.';
+ }
  function copy(record){
    const dest=directory;
    if(!dest)return;
@@ -62,7 +110,7 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    queue=queue.then(async()=>{
      if(dest!==directory)return;
      if(record.text.length>64*1024*1024){
-       folderStatus='حجم همهٔ دفترها بیش از ۶۴ مگابایت است. از هر دفتر جداگانه پشتیبان دستی بگیرید.';
+       folderFailed(dest,'حجم همهٔ دفترها بیش از ۶۴ مگابایت است. هر دفتر را جداگانه ذخیره کنید.');
        return;
      }
      // New file each time. Never modify a user's existing backup.
@@ -72,7 +120,7 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
      try{await stream.write(record.text);await stream.close()}catch(e){await stream.abort().catch(()=>{});throw e}
      if(await (await handle.getFile()).text()!==record.text)throw Error();
      if(dest===directory)folderStatus='نسخهٔ رمزدار در پوشه ذخیره و بررسی شد.';
-   }).catch(()=>{if(dest===directory)folderStatus='ذخیرهٔ پوشه ناموفق بود. از پشتیبان دستی استفاده کنید.'});
+   }).catch(()=>folderFailed(dest,'ذخیره یا بررسی نسخهٔ پوشه ناموفق بود.'));
  }
  async function publish(text,rotate=true){
   if(local.getItem(key)!==marker)throw unavailable();
@@ -107,6 +155,7 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
        };
       }
      }
+     if(!same)os.delete(slot);
      os.put(next,'active');
     };
     tx.oncomplete=resolve;
@@ -118,6 +167,11 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    if(rotate&&same&&newDay)return publish(text,false);
    throw Error('ذخیره نشد. فضای دستگاه را بررسی کنید. داده‌های مرورگر را پاک نکنید.');
   }
+  if(directory && previous && JSON.parse(previous.text).pass.salt!==JSON.parse(text).pass.salt){
+   directory=null;
+   folderStatus='پس از تغییر رمز، پوشه را دوباره انتخاب کنید.';
+  }
+  if(!same)try{local.removeItem(directMarker)}catch{}
   lastSecurity=auth;entry=next;
   try{local.setItem(key,next.marker);marker=next.marker}
   catch{
@@ -128,6 +182,7 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
   copy(next);
  }
  return {
+  directId,directMarker,readDirect,enableDirect,disableDirect,
   getItem(k){
    if(k!==key)return local.getItem(k);
    if(local.getItem(key)!==marker)throw unavailable();
@@ -146,38 +201,13 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    if(!point||point.marker!==marker||security(point.text)!==lastSecurity)throw unavailable();
    return point;
   },
-  async putBioKey(id,value){
-   if(typeof id!=='string'||!id)throw unavailable();
-   const tx=await txStore('readwrite');
-   await new Promise((resolve,reject)=>{
-    tx.objectStore('vault').put({key:value,time:Date.now()},'bioKey:'+id);
-    tx.oncomplete=resolve;
-    tx.onerror=tx.onabort=()=>reject(unavailable());
-   });
-   if(typeof value==='string'){
-    try{local.setItem?.(bioPrefix+id,value)}catch{}
-   }
-  },
-  async getBioKey(id){
-   if(typeof id!=='string'||!id)return null;
-   try{
-    const row=await read('bioKey:'+id);
-    if(row?.key)return row.key;
-   }catch{}
-   try{
-    const s=local.getItem?.(bioPrefix+id);
-    if(s){this.putBioKey(id,s).catch(()=>{});return s}
-   }catch{}
-   return null;
-  },
-  async clearBioKeys(keepId=''){
-   const keep=keepId?'bioKey:'+keepId:'';
+  async clearBioKeys(){
    const tx=await txStore('readwrite'),os=tx.objectStore('vault');
    await new Promise((resolve,reject)=>{
     const req=os.getAllKeys();
     req.onsuccess=()=>{
      for(const k of req.result||[]){
-      if(typeof k==='string'&&k.startsWith('bioKey:')&&k!==keep)os.delete(k);
+      if(typeof k==='string'&&k.startsWith('bioKey:'))os.delete(k);
      }
     };
     tx.oncomplete=resolve;
@@ -185,21 +215,26 @@ async function deviceStore(local,dbFactory=globalThis.indexedDB){
    });
    try{
     if(typeof local.key==='function'&&typeof local.removeItem==='function'){
-     const keepLocal=keepId?bioPrefix+keepId:'';
      const toDel=[];
      for(let i=0;i<(local.length||0);i++){
       const k=local.key(i);
-      if(typeof k==='string'&&k.startsWith(bioPrefix)&&k!==keepLocal)toDel.push(k);
+      if(typeof k==='string'&&k.startsWith(bioPrefix))toDel.push(k);
      }
      for(const k of toDel)local.removeItem(k);
     }
    }catch{}
   },
   async upgrade(){if(!entry&&marker)await publish(marker)},
-  async choose(){
-   const handle=await window.showDirectoryPicker({mode:'readwrite'});
-   if(!entry)throw unavailable();
+  async choose(authorized){
+   let handle;
+   try{handle=await window.showDirectoryPicker({mode:'readwrite'})}
+   catch(err){
+     if(err.name!=='AbortError' && authorized?.())folderFailed(null,'دسترسی به پوشه ممکن نیست.');
+     throw err;
+   }
+   if(!entry || !authorized?.())throw unavailable();
    directory=handle;copy(entry);await queue;
+   if(directory!==handle)throw unavailable();
   },
   stop(){directory=null;folderStatus=''},
   status:()=>folderStatus,active:()=>!!directory,

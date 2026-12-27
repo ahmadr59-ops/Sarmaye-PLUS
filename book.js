@@ -1220,7 +1220,30 @@ function reportTotals(rows){
  }
  return out;
 }
-function read(events,blank=false,history=null){
+// Archive status controls new postings in recording order, not economic date.
+// A previously persisted entry may be replayed unchanged, including in an old backup.
+function checkArchivedPostings(events,activeRows,prior){
+ if(events===prior||!events.some(e=>e.archived===true||e.kind==='mergeAccount'))return;
+ const archived=new Set(),merged=new Set();
+ const closed=id=>archived.has(id)||merged.has(id);
+ for(const [i,e] of events.entries()){
+  const row=activeRows.get(e.id);
+  if(!row)continue;
+  if(e.kind==='accountMeta'){
+   if(e.archived===true)archived.add(e.account);
+   if(e.archived===false)archived.delete(e.account);
+   continue;
+  }
+  const transfer=e.kind==='transfer'||e.kind==='mergeAccount';
+  const posts=row.diff.flow||transfer||['investDelta','investMark','propertyMirror'].includes(e.kind);
+  if(posts&&(closed(e.account)||transfer&&closed(e.to))){
+   valid(prior[i]===e||JSON.stringify(prior[i])===JSON.stringify(e),
+    'ثبت در حساب بایگانی‌شده یا ادغام‌شده ممکن نیست. حساب فعال را انتخاب کنید یا ابتدا حساب را از بایگانی خارج کنید.');
+  }
+  if(e.kind==='mergeAccount')merged.add(e.account);
+ }
+}
+function read(events,blank=false,history=null,prior=[]){
  const state=initial(blank),rows=[],receipts=new Map(),activeRows=new Map(),byId=new Map(),voided=new Set();
  let latest=-Infinity;
  for(const e of events){
@@ -1249,19 +1272,38 @@ function read(events,blank=false,history=null){
    const e=active[i];if(earlier.has(e.id))active[i]={...e,effective:earlier.get(e.id)};
  }
  if(active.some(e=>e.effective!=null||e.replaces)){
-   const order=new Map();
+   const order=new Map(), statementIds=new Map();
    events.forEach((e,i)=>{
     if(e.replaces){
      valid(order.has(e.replaces)&&voided.has(e.replaces)&&(byId.get(e.replaces).kind===e.kind||e.reclassified===true&&
        ['income','expense'].includes(byId.get(e.replaces).kind)&&byId.get(e.replaces).account===e.account&&
        dayNumber(byId.get(e.replaces).effective??byId.get(e.replaces).at)===dayNumber(e.effective??e.at)),'سابقهٔ ویرایش معتبر نیست.');
+     const priorId=statementIds.get(e.replaces);
+     if(priorId && byId.get(e.replaces).account===e.account){
+       valid(!e.statementId || e.statementId===priorId,'شناسهٔ بانکی در ویرایش تغییر کرده است.');
+       statementIds.set(e.id,priorId);
+     }
      order.set(e.id,order.get(e.replaces));
     }else order.set(e.id,i);
+    if(e.statementId)statementIds.set(e.id,e.statementId);
    });
+   for(let i=0;i<active.length;i++){
+    const row=active[i];
+    if(!row.statementId && statementIds.has(row.id))active[i]={...row,statementId:statementIds.get(row.id)};
+   }
    for(const e of active)if(e.effective!=null)valid(Number.isSafeInteger(e.effective)&&e.effective>0&&dayNumber(e.effective)<=dayNumber(e.at),'تاریخ عملیات معتبر نیست.');
    active.sort((a,b)=>dayNumber(a.effective??a.at)-dayNumber(b.effective??b.at)||order.get(a.id)-order.get(b.id));
  }
+ const bankReferences=new Set();
  for(const source of active){
+   if(source.statementId!==undefined){
+     const ref=source.statementId;
+     valid(typeof source.account==='string' && typeof ref==='string' && ref.trim()===ref &&
+       ref.length>0 && ref.length<=128 && !/[\x00-\x1f]/.test(ref),'شناسهٔ بانکی نامعتبر است.');
+     const identity=JSON.stringify([source.account,ref]);
+     valid(!bankReferences.has(identity),'این شناسهٔ بانکی برای این حساب ثبت شده است.');
+     bankReferences.add(identity);
+   }
    const e=source.effective==null?source:{...source,recordedAt:source.at,at:source.effective};
    if(e.kind==='chequeLink'){
      const prev=activeRows.get(e.target),ch=state.cheques?.[e.cheque];
@@ -1298,6 +1340,7 @@ function read(events,blank=false,history=null){
    const balance=totals(state);const row={...e,diff,net:balance.net,unknown:balance.unknown};
    rows.push(row);activeRows.set(e.id,row);
  }
+ checkArchivedPostings(events,activeRows,prior);
  return {state,rows,summary:totals(state),voided,receipts};
 }
 // Only actual flows and valuation changes count as changes during a period.

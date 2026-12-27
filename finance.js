@@ -328,43 +328,207 @@ function parseStatementDate(x){
   const t=normInput(x).replace(/-/g,'/');
   const m=t.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
   if(m){return {y:+m[1],m:+m[2],d:+m[3]}}
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(x))return null;
+  const calendar=new Date(x.slice(0,10)+'T00:00:00Z');
+  if(!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0,10)!==x.slice(0,10))return null;
   const iso=Date.parse(x);
   if(Number.isFinite(iso))return B.localDay(iso);
  }
- if(x&&Number.isInteger(x.y)&&Number.isInteger(x.m)&&Number.isInteger(x.d)){
-  return {y:x.y,m:x.m>0&&x.m<=12?x.m:x.m+1,d:x.d};
+ if(x && typeof x==='object' && !Array.isArray(x)){
+  if(Object.hasOwn(x,'day') && Object.hasOwn(x,'d') && x.day!==x.d)return null;
+  const d=Object.hasOwn(x,'day')?x.day:x.d;
+  if([x.y,x.m,d].every(Number.isInteger))return {y:x.y,m:x.m,d};
  }
  return null;
 }
+function statementDay(r,index){
+ const supplied=[];
+ for(const field of ['date','jalali'])if(Object.hasOwn(r,field))supplied.push(r[field]);
+ if(['y','m','day','d'].some(k=>Object.hasOwn(r,k)))supplied.push(r);
+ let result;
+ for(const value of supplied){
+  const day=parseStatementDate(value);
+  if(!day || day.y<1300 || day.y>=1500 || day.m<1 || day.m>12 || day.d<1 || day.d>B.days(day.y,day.m))
+   throw Error('تاریخ ردیف '+index+' نامعتبر یا ناقص است.');
+  if(result && (day.y!==result.y || day.m!==result.m || day.d!==result.d))
+   throw Error('تاریخ‌های ردیف '+index+' متناقض‌اند. هیچ ردیفی ثبت نشد.');
+  result=day;
+ }
+ if(!result)throw Error('تاریخ ردیف '+index+' مشخص نیست.');
+ return result;
+}
+function statementKey(day, flow){
+ return [day.y,day.m,day.d,flow].join('/');
+}
+function bankLegs(rows, account){
+ const keys=new Set(), referenced=new Set(), references=new Map();
+ for(const event of rows){
+  const source=!account || event.account===account;
+  const destination=!account || event.to===account;
+  if(!source && !destination)continue;
+  const day=B.localDay(event.at);
+  const add=flow=>{
+   const fingerprint=statementKey(day,flow);
+   if(source && event.statementId){
+    references.set(event.statementId,fingerprint);
+    referenced.add(fingerprint);
+   }else keys.add(fingerprint);
+  };
+  if(event.kind==='transfer'){
+   if(destination)add(event.amount);
+   if(source){
+    add(-event.amount);
+    if(event.fee){
+     add(-event.fee);
+     add(B.cashAdd(-event.amount,-event.fee));
+    }
+   }
+  }else if(source && event.account){
+   if(event.diff?.flow)add(event.diff.flow);
+   else if(event.kind==='expense')add(-event.amount);
+   else if(event.kind==='income')add(event.amount);
+  }
+ }
+ return {keys,referenced,references};
+}
+function statementUnit(source, inherited, row){
+ const label=row?'ردیف '+row:'فایل';
+ let unit=inherited;
+ for(const field of ['unit','currency']){
+  if(!Object.hasOwn(source,field))continue;
+  const text=String(source[field]).trim().toLowerCase().replaceAll('ي','ی');
+  const resolved=['ریال','rial','irr'].includes(text)?'rial':
+    ['تومان','toman','irt'].includes(text)?'toman':null;
+  if(!resolved || (unit && unit!==resolved))throw Error('واحد نامعتبر یا متناقض در '+label+'؛ ریال یا تومان را صریح تعیین کنید.');
+  unit=resolved;
+ }
+ if(row && !unit)throw Error('واحد '+label+' مشخص نیست. در فایل یا ردیف، unit را ریال یا تومان تعیین کنید.');
+ return unit;
+}
+function statementRials(value,unit,label){
+ const invalid=()=>{throw Error('مبلغ '+label+' نامعتبر یا خارج از دقت یک ریال است.')};
+ if(typeof value!=='string' && typeof value!=='number')invalid();
+ const text=normInput(value);
+ if(text.length>32 || !/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text))invalid();
+ const [whole,fraction='']=text.replace(/^[+-]|,/g,'').split('.');
+ const precision=unit==='rial'?0:1;
+ if(/[1-9]/.test(fraction.slice(precision)))invalid();
+ const magnitude=unit==='rial'?BigInt(whole):BigInt(whole)*10n+BigInt(fraction[0]||0);
+ return text.startsWith('-')?-magnitude:magnitude;
+}
+function statementMovement(r,unit,index){
+ const label='ردیف '+index;
+ const amount=key=>statementRials(r[key],unit,label);
+ const invalid=()=>{throw Error('مبلغ یا جهت '+label+' ناقص یا متناقض است.')};
+ const fields=['amount','a'].filter(key=>Object.hasOwn(r,key));
+ let value,side;
+ if('credit' in r || 'debit' in r){
+  const credit='credit' in r?amount('credit'):0n;
+  const debit='debit' in r?amount('debit'):0n;
+  if(fields.length || credit<0n || debit<0n || (credit>0n)===(debit>0n))invalid();
+  value=credit-debit;
+  side=credit?'income':'expense';
+ }else{
+  if(fields.length!==1)invalid();
+  value=amount(fields[0]);
+ }
+ for(const field of ['direction','tp']){
+  if(!Object.hasOwn(r,field))continue;
+  const declared=r[field];
+  if(!['income','expense'].includes(declared) || (side && side!==declared))invalid();
+  side=declared;
+ }
+ if(value===0n || (value<0n && side==='income'))invalid();
+ if(side==='expense' && value>0n)value=-value;
+ return value;
+}
+// Check raw member names before JSON.parse can discard a prior occurrence.
+// Keep money tokens as decimal strings even on engines without reviver context.source.
+// JSON.parse remains the grammar validator, including for every escaped member name.
+function readStatementText(text){
+ if(typeof text!=='string')throw new SyntaxError();
+ const scopes=[],parts=[];
+ const money=new Set(['amount','a','credit','debit','total']);
+ const number=/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][+-]?\d+)?(?=[\t\n\r ,}\]]|$)/y;
+ const skipSpace=i=>{
+  while(i<text.length && /[\t\n\r ]/.test(text[i]))i++;
+  return i;
+ };
+ let start=0;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(c==='{'||c==='['){scopes.push(c==='{'?new Set():null);continue}
+  if(c==='}'||c===']'){scopes.pop();continue}
+  if(c!=='"')continue;
+  const pos=i;
+  while(++i<text.length && text[i]!=='"'){
+   if(text[i]==='\\')i++;
+  }
+  if(i>=text.length)throw new SyntaxError();
+  const colon=skipSpace(i+1);
+  if(text[colon]!==':')continue;
+  const keys=scopes.at(-1);
+  if(!keys)throw new SyntaxError();
+  const name=JSON.parse(text.slice(pos,i+1));
+  if(keys.has(name))throw Error('نام فیلد تکراری در نویسهٔ '+(pos+1)+' فایل است. هیچ ردیفی ثبت نشد.');
+  keys.add(name);
+  if(!money.has(name))continue;
+  const value=skipSpace(colon+1);
+  number.lastIndex=value;
+  const token=number.exec(text);
+  if(token){
+   parts.push(text.slice(start,value),'"',token[0],'"');
+   start=number.lastIndex;
+   i=start-1;
+  }
+ }
+ if(!parts.length)return JSON.parse(text);
+ parts.push(text.slice(start));
+ return JSON.parse(parts.join(''));
+}
 function parseStatementJSON(text,existingRows=[],accountId=''){
- const data=JSON.parse(text);
- const list=Array.isArray(data)?data:Array.isArray(data?.rows)?data.rows:Array.isArray(data?.transactions)?data.transactions:Array.isArray(data?.statements)?data.statements:null;
+ const data=readStatementText(text);
+
+ const fields=['rows','transactions','statements'].filter(key=>data && Object.hasOwn(data,key));
+ const list=Array.isArray(data)?data:fields.length===1 && Array.isArray(data[fields[0]])?data[fields[0]]:null;
  if(!list||!list.length)throw Error('ساختار فایل صورت‌حساب معتبر نیست یا خالی است.');
  if(list.length>2000)throw Error('حداکثر ۲۰۰۰ ردیف در هر فایل صورت‌حساب مجاز است.');
- const unit=data?.unit==='rial'||data?.currency==='IRR'?'rial':'toman';
+ if(Object.hasOwn(data,'count') && data.count!==list.length)throw Error('تعداد ردیف‌ها با تعداد اعلام‌شده برابر نیست.');
+ let total=0n;
+ const unit=statementUnit(data);
+ const legs=bankLegs(existingRows,accountId);
  const out=[];
  for(let i=0;i<list.length;i++){
   const r=list[i];
-  if(!r||typeof r!=='object')continue;
-  const dateObj=parseStatementDate(r.date||r.jalali||(r.y?{y:r.y,m:r.m,d:r.day??r.d}:null));
-  if(!dateObj||dateObj.y<1300||dateObj.y>=1500||dateObj.m<1||dateObj.m>12||dateObj.d<1||dateObj.d>B.days(dateObj.y,dateObj.m))
-   throw Error('تاریخ ردیف '+(i+1)+' نامعتبر است.');
-  const rawAmt=r.amount??r.a??(r.credit?r.credit:r.debit?-r.debit:null);
-  const num=typeof rawAmt==='number'?rawAmt:parseFloat(cleanNumText(rawAmt));
-  if(!Number.isFinite(num)||num===0)throw Error('مبلغ ردیف '+(i+1)+' نامعتبر است.');
-  const dir=r.direction==='income'||r.tp==='income'||r.credit>0?'income':r.direction==='expense'||r.tp==='expense'||r.debit>0?'expense':num>0?'income':'expense';
-  const rowUnit=r.unit==='rial'||r.currency==='IRR'?'rial':r.unit==='toman'||r.currency==='IRT'?'toman':unit;
-  const absToman=rowUnit==='rial'?Math.abs(num)/10:Math.abs(num);
-  if(!B.cashValue(absToman)||absToman<=0)throw Error('مبلغ ردیف '+(i+1)+' خارج از دقت یک ریال است.');
+  if(!r||typeof r!=='object'||Array.isArray(r))throw Error('ردیف '+(i+1)+' ناقص است.');
+  const dateObj=statementDay(r,i+1);
+  const rowUnit=statementUnit(r,unit,i+1);
+  const movement=statementMovement(r,rowUnit,i+1);
+  const dir=movement>0n?'income':'expense';
+  let absToman;
+  try{absToman=B.fromRials(movement>0n?movement:-movement)}
+  catch{throw Error('مبلغ ردیف '+(i+1)+' خارج از دقت یک ریال است.')}
+  total+=movement;
   const note=String(r.note??r.dsc??r.description??'').trim().slice(0,72);
   const category=String(r.category??r.cat??'').trim().slice(0,40);
-  const dup=existingRows.some(e=>{
-   if(accountId&&e.account!==accountId)return false;
-   if(e.kind!==dir)return false;
-   const ed=B.localDay(e.at);
-   return ed.y===dateObj.y&&ed.m===dateObj.m&&ed.d===dateObj.d&&Math.abs(e.amount-absToman)<0.001;
-  });
-  out.push({index:i+1,date:dateObj,direction:dir,amount:absToman,note,category,duplicate:dup});
+  const fingerprint=statementKey(dateObj,dir==='income'?absToman:-absToman);
+  const statementId=r.id===undefined?'':String(r.id).trim();
+  if(r.id!==undefined && (!(typeof r.id==='string'||Number.isSafeInteger(r.id)) ||
+     !statementId || statementId.length>128 || /[\x00-\x1f]/.test(statementId)))
+   throw Error('شناسهٔ ردیف '+(i+1)+' معتبر نیست.');
+  const exact=!!statementId && legs.references.has(statementId);
+  if(exact && legs.references.get(statementId)!==fingerprint)
+   throw Error('مبلغ، جهت یا تاریخ شناسهٔ تکراری در ردیف '+(i+1)+' متفاوت است.');
+  const dup=exact || legs.keys.has(fingerprint) || (!statementId && legs.referenced.has(fingerprint));
+  if(statementId){
+   legs.references.set(statementId,fingerprint);
+   legs.referenced.add(fingerprint);
+  }else legs.keys.add(fingerprint);
+  out.push({index:i+1,date:dateObj,direction:dir,amount:absToman,note,category,statementId,exact,duplicate:dup});
+ }
+ if(Object.hasOwn(data,'total')){
+  if(!unit || total!==statementRials(data.total,unit,'جمع فایل'))
+   throw Error('جمع خالص ردیف‌ها با مبلغ اعلام‌شدهٔ فایل برابر نیست. واحد فایل را هم بررسی کنید.');
  }
  return out;
 }
@@ -784,6 +948,8 @@ function openRecurring(editId=''){
  });
  modal.querySelectorAll('[data-rec-post]').forEach(b=>b.onclick=async()=>{
   const r=s.recurring[b.dataset.recPost];if(!r)return;
+  if(r.account&&(s.archivedAccounts?.[r.account]||s.mergedAccounts?.[r.account]))
+   return toast('حساب پیش‌فرض بایگانی یا ادغام شده است. پیش از ثبت، حساب فعال را در ویرایش انتخاب کنید.');
   const acc=r.account||Object.keys(accounts).find(k=>!s.archivedAccounts?.[k]&&!s.mergedAccounts?.[k]);
   if(!acc)return needs('newAccount','ابتدا یک حساب بسازید.');
   try{
@@ -851,40 +1017,96 @@ function openStatementImport(){
  const active=Object.fromEntries(Object.entries(accounts).filter(([k])=>!all.state.archivedAccounts?.[k]&&!all.state.mergedAccounts?.[k]));
  if(!Object.keys(active).length)return needs('newAccount','ابتدا یک حساب بسازید.');
  show('ورود گروهی صورت‌حساب بانکی (فایل JSON)',
-  '<p class="rt">اگر خروجی صورت‌حساب را به صورت فایل متنی ساختاریافته (JSON) دارید، اینجا انتخاب کنید تا تکراری‌ها قبل از ثبت مشخص شوند.</p>'+
+  '<p class="rt">اگر خروجی صورت‌حساب را به صورت فایل متنی ساختاریافته (JSON) دارید، اینجا انتخاب کنید (حداکثر ۲۰۰۰ ردیف) تا تکراری‌ها قبل از ثبت مشخص شوند. واحد فایل یا هر ردیف را با unit یا currency تعیین کنید (ریال یا تومان).</p>'+
   select('stmtAcc','حساب مقصد',active)+
   '<label>فایل صورت‌حساب<input id="stmtFile" type="file" accept=".json,application/json"></label>'+
   '<div id="stmtPreview"></div><p id="problem" class="neg" role="alert"></p>');
- let parsedRows=[];
+ let parsedRows=[], generation=0;
  const accSel=$('[name=stmtAcc]'),fileIn=$('#stmtFile'),box=$('#stmtPreview');
- function draw(){
+ function draw(account,source){
   if(!parsedRows.length){box.innerHTML='';return}
   const fresh=parsedRows.filter(r=>!r.duplicate);
-  box.innerHTML='<div class="preview">'+row('کل ردیف‌ها',fa(parsedRows.length))+row('تکراری احتمالی',fa(parsedRows.length-fresh.length))+row('آمادهٔ ثبت',fa(fresh.length))+'</div>'+
-   '<div class="stmtList">'+parsedRows.slice(0,120).map(r=>'<label class="checkLine"><input type="checkbox" data-stmt-i="'+r.index+'" '+(r.duplicate?'':'checked')+'><span>'+stamp(r.date)+' · '+(r.direction==='income'?'واریز ':'برداشت ')+money(r.amount)+' تومان'+(r.note?' · '+esc(r.note):'')+(r.duplicate?' <small class="attention">(تکراری)</small>':'')+'</span></label>').join('')+'</div>'+
+  box.innerHTML='<div class="preview">'+row('کل ردیف‌ها',fa(parsedRows.length))+row('تکراری احتمالی',fa(parsedRows.length-fresh.length))+row('انتخاب‌شده برای ثبت','<span id="stmtSelected" aria-live="polite">'+fa(fresh.length)+'</span>')+
+   row('جمع واریز (تومان)','<bdi id="stmtCredit" dir="ltr"></bdi>')+row('جمع برداشت (تومان)','<bdi id="stmtDebit" dir="ltr"></bdi>')+
+   row('خالص انتخاب (تومان)','<bdi id="stmtNet" dir="ltr" aria-live="polite"></bdi>')+'</div>'+
+   '<div class="stmtList">'+parsedRows.map(r=>'<label class="checkLine"><input type="checkbox" data-stmt-i="'+r.index+'" '+(r.exact?'disabled':r.duplicate?'':'checked')+'><span>'+stamp(r.date)+' · '+(r.direction==='income'?'واریز ':'برداشت ')+money(r.amount)+' تومان'+(r.note?' · '+esc(r.note):'')+(r.exact?' <small>(شناسهٔ تکراری)</small>':r.duplicate?' <small class="attention">(گردش مشابه موجود است؛ فقط برای رویداد مستقل انتخاب کنید)</small>':'')+'</span></label>').join('')+'</div>'+
    '<button type="button" id="stmtCommit" class="primary full mt">ثبت ردیف‌های انتخاب‌شده</button>';
-  $('#stmtCommit').onclick=async()=>{
+  const submit=$('#stmtCommit');
+  const selected=$('#stmtSelected');
+  const selection=()=>{
+   const chosen=new Set([...box.querySelectorAll('[data-stmt-i]:checked:not(:disabled)')].map(el=>+el.dataset.stmtI));
+   return parsedRows.filter(r=>!r.exact&&chosen.has(r.index));
+  };
+  // Gross turnover may exceed the safe Number range even with a small net.
+  const formatted=n=>{
+   if(hidden)return '••••••';
+   const abs=n<0n?-n:n;
+   return (n<0n?'−':'')+(abs/10n).toLocaleString('fa-IR')+(abs%10n?'٫'+fa(Number(abs%10n)):'');
+  };
+  const updateCount=()=>{
+   const rows=selection();
+   let credit=0n,debit=0n;
+   for(const r of rows){
+    if(r.direction==='income')credit+=Book.toRials(r.amount);
+    else debit+=Book.toRials(r.amount);
+   }
+   selected.textContent=fa(rows.length);
+   $('#stmtCredit').textContent=formatted(credit);
+   $('#stmtDebit').textContent=formatted(debit);
+   $('#stmtNet').textContent=formatted(credit-debit);
+   submit.disabled=rows.length===0;
+  };
+  box.onchange=updateCount;
+  updateCount();
+  submit.onclick=async()=>{
+   if(submit.disabled || writing)return;
    try{
-    const acc=accSel.value;
-    const chosen=new Set([...box.querySelectorAll('[data-stmt-i]:checked')].map(el=>+el.dataset.stmtI));
-    const events=parsedRows.filter(r=>chosen.has(r.index)).map(r=>{
+    if(account!==accSel.value || source!==record.events)throw Error('دفتر یا حساب تغییر کرده است. فایل را دوباره انتخاب کنید.');
+    const acc=account;
+    const events=selection().map(r=>{
      const at=atNow();
-     return {id:crypto.randomUUID(),kind:r.direction,at,effective:dated([r.date.y,r.date.m,r.date.d].join('/'),at),account:acc,amount:r.amount,category:r.category||undefined,note:r.note||'صورت‌حساب بانکی'};
+     return {id:crypto.randomUUID(),kind:r.direction,at,effective:dated([r.date.y,r.date.m,r.date.d].join('/'),at),account:acc,amount:r.amount,...(r.statementId?{statementId:r.statementId}:{}),category:r.category||undefined,note:r.note||'صورت‌حساب بانکی'};
     });
     if(!events.length)throw Error('هیچ ردیفی انتخاب نشده است.');
-    await save([...record.events,...events]);modal.close();render();toast(fa(events.length)+' ردیف ثبت شد.');
-   }catch(e){$('#problem').textContent=e.message}
+    submit.disabled=true;
+    accSel.disabled=fileIn.disabled=true;
+    await save([...source,...events]);
+    if(box.isConnected){
+     modal.close();render();
+     toast(fa(events.length)+' از '+fa(parsedRows.length)+' ردیف ثبت شد.');
+    }
+   }catch(e){
+    if(box.isConnected){
+     $('#problem').textContent=e.message;
+     accSel.disabled=fileIn.disabled=false;
+     updateCount();
+    }
+   }
   };
  }
- fileIn.onchange=async()=>{
-  const file=fileIn.files[0];if(!file)return;
+ async function preview(){
+  const request=++generation, file=fileIn.files[0], account=accSel.value;
+  const source=record.events;
+  parsedRows=[];
+  box.replaceChildren();
+  $('#problem').textContent='';
+  if(!file)return;
   try{
-   $('#problem').textContent='';
-   parsedRows=parseStatementJSON(await file.text(),all.rows,accSel.value);
-   draw();
-  }catch(e){parsedRows=[];box.innerHTML='';$('#problem').textContent=e.message}
- };
- accSel.onchange=async()=>{if(fileIn.files[0])fileIn.onchange()};
+   const bytes=await file.arrayBuffer();
+   if(request!==generation || !box.isConnected)return;
+   let text;
+   try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+   catch{throw Error('فایل باید متن UTF-8 معتبر باشد.')}
+   parsedRows=parseStatementJSON(text,all.rows,account);
+   draw(account,source);
+  }catch(e){
+   if(request===generation && box.isConnected){
+    box.replaceChildren();
+    $('#problem').textContent=e instanceof SyntaxError?'ساختار JSON نامعتبر است. هیچ ردیفی ثبت نشد.':e.message;
+   }
+  }
+ }
+ fileIn.onchange=accSel.onchange=preview;
 }
 
 function openLiquidity(){

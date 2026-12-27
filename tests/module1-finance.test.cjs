@@ -136,7 +136,7 @@ test('Messages.extractBalance, smsRule matching, statement JSON parser, liquidit
   a.equal(F.matchSmsRule(book.state, 'برداشت از اسنپ فود', 'expense').category, 'رفت‌وآمد');
 
   const d = B.localDay(now);
-  const stmt = JSON.stringify({ rows: [{ date: `${d.y}/${d.m}/${d.d}`, amount: -100000, note: 'تست' }] });
+  const stmt = JSON.stringify({ unit:'toman', rows: [{ date: `${d.y}/${d.m}/${d.d}`, amount: -100000, note: 'تست' }] });
   const parsed = F.parseStatementJSON(stmt, book.rows, 'a1');
   a.equal(parsed.length, 1);
   a.equal(parsed[0].amount, 100000);

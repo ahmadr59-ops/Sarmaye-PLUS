@@ -5,10 +5,11 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),types={html:'text/html',css:'text/css',js:'text/javascript',woff2:'font/woff2',png:'image/png',webmanifest:'application/manifest+json'};
 // Optionally exercise a real prior build from an extracted release tree.
 let release=process.env.PREVIOUS_RELEASE||root;
+const parentAssets=release===root?null:require('./verify-parent.cjs')(release,fs.readFileSync(path.join(release,'index.html'),'utf8').match(/<title>(.+?)<\/title>/)[1]);
 const server=http.createServer((req,res)=>{
  let name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
  const type=types[name.split('.').pop()];
- if(!/^[a-zA-Z0-9.-]+$/.test(name)||!type||!fs.existsSync(path.join(release,name))){res.writeHead(404);res.end();return}
+ if((release!==root&&!parentAssets.has(name))||!/^[a-zA-Z0-9.-]+$/.test(name)||!type||!fs.existsSync(path.join(release,name))){res.writeHead(404);res.end();return}
  res.setHeader('content-type',type);res.setHeader('Cache-Control','no-store');res.end(fs.readFileSync(path.join(release,name)));
 });
 (async()=>{
@@ -43,7 +44,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/(?:۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶]|۱۷٫۵(?:٫۱)?)/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -72,7 +73,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.match(await p.title(),/۲۱٫۹/);assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۲٫۰');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -89,7 +90,34 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 21.9 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 22.0 service worker and encrypted journal upgrade');
+  }
+  {
+   p=await fresh(360);await action('security');await secure();
+   await p.evaluate(async()=>{await save([{kind:'newAccount',name:'الف',amount:1000,id:'A',at:Date.UTC(2026,11,26,8)}]);render()});
+   await action('page:finance');
+   const file=async()=>{
+    const trigger=p.locator('[data-do="stmtImport"]').last();
+    if(!await trigger.isVisible())await p.locator('details').filter({has:trigger}).last().locator('summary').first().click();
+    await action('stmtImport');
+    const rows=[1001,-253,1001,-748].map((amount,i)=>({amount,date:'1405/10/05',id:'s'+(i===2?0:i)}));
+    await p.setInputFiles('#stmtFile',{name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({unit:'rial',rows}))});
+    await p.waitForSelector('#stmtCommit');
+   };
+   await file();
+   const values=()=>p.locator('#stmtCredit,#stmtDebit,#stmtNet').allTextContents();
+   const rows=p.locator('[data-stmt-i]');
+   assert.equal(await rows.nth(2).isDisabled(),true);
+   assert.deepEqual(await values(),['۱۰۰٫۱','۱۰۰٫۱','۰']);
+   assert.equal(await p.isEnabled('#stmtCommit'),true);
+   await rows.nth(3).uncheck();assert.deepEqual(await values(),['۱۰۰٫۱','۲۵٫۳','۷۴٫۸']);
+   await rows.nth(0).uncheck();assert.deepEqual(await values(),['۰','۲۵٫۳','−۲۵٫۳']);
+   await rows.nth(1).uncheck();assert.equal(await p.isDisabled('#stmtCommit'),true);
+   await rows.nth(0).check();assert.deepEqual(await values(),['۱۰۰٫۱','۰','۱۰۰٫۱']);
+   await sub('close');await action('eye');await file();
+   assert.deepEqual(await values(),Array(3).fill('••••••'));
+   await p.context().close();
+   console.log('PASS IA-04 exact selected totals, exclusion, signed net, masking');
   }
   {
    p=await fresh(360);await action('switch');
@@ -253,7 +281,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(await p.evaluate(()=>studioLocked&&record===null&&all===null&&!modal.open),true);
    assert.equal(await p.inputValue('#lockDelay'),'5');await login();
    assert.equal(await snapshot(),before);
-   await action('page:more');await action('security');await p.selectOption('#lockDelay','1');
+   await action('page:more');await action('security');await p.selectOption('#lockDelay','1');await p.fill('#currentPass',pw);await submit();
    await p.click('#now');await p.waitForSelector('#loginPass');
    assert.equal(await p.inputValue('#lockDelay'),'1');await login();
    await visibility(true);await visibility(false,-5000);await p.waitForSelector('#loginPass');await login();
@@ -261,7 +289,7 @@ const server=http.createServer((req,res)=>{
    await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
    await p.waitForSelector('#loginPass');await login();await p.reload();await p.waitForSelector('#loginPass');
    assert.equal(await p.inputValue('#lockDelay'),'1');await login();assert.equal(await snapshot(),before);
-   // Verify 1-scan Face ID Tier 2 (no-PRF iOS fallback with non-extractable CryptoKey in real IndexedDB).
+   // Verify 1-scan Face ID using PRF.
    await action('page:more');await action('security');
    await p.evaluate(()=>{
     window.PublicKeyCredential=class{};
@@ -269,21 +297,21 @@ const server=http.createServer((req,res)=>{
     const auth=new Uint8Array(37);auth[32]=5; // UP + UV flags set
     window.__bioCalls=[];
     Object.defineProperty(navigator,'credentials',{configurable:true,value:{
-     create:async()=>{window.__bioCalls.push('create');return {rawId:raw,response:{getTransports:()=>['internal','hybrid'],getAuthenticatorData:()=>auth.buffer},getClientExtensionResults:()=>({})}},
-     get:async()=>{window.__bioCalls.push('get');return {rawId:raw,response:{authenticatorData:auth.buffer},getClientExtensionResults:()=>({})}}
+     create:async()=>{window.__bioCalls.push('create');return {rawId:raw,response:{getTransports:()=>['internal','hybrid'],getAuthenticatorData:()=>auth.buffer},getClientExtensionResults:()=>({prf:{results:{first:new Uint8Array(32).buffer}}})}},
+     get:async()=>{window.__bioCalls.push('get');return {rawId:raw,response:{authenticatorData:auth.buffer},getClientExtensionResults:()=>({prf:{results:{first:new Uint8Array(32).buffer}}})}}
     }});
    });
    await p.click('#register');await p.fill('#currentPass',pw);await submit();
    await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
    await p.waitForSelector('#removeKey');
-   assert.deepEqual(await p.evaluate(()=>[vault.bioMode(),window.__bioCalls]),['idb',['create']]);
+   assert.deepEqual(await p.evaluate(()=>[vault.bioMode(),window.__bioCalls]),['prf',['create']]);
    await p.click('#now');await p.waitForSelector('#deviceLogin');
    assert.equal(await p.isVisible('#loginPass'),false);
    await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
    assert.deepEqual(await p.evaluate(()=>window.__bioCalls),['create','get']);
    assert.equal(await snapshot(),before);
    await p.context().close();
-   console.log('PASS five-minute default, instant lock, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock, restart and 1-scan Face ID (idb)');
+   console.log('PASS five-minute default, instant lock, authenticated choice, hidden draft, fast return, expiry, clock rollback, manual lock, restart and 1-scan Face ID (PRF)');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -515,7 +543,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۱٫۹/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۲٫۰/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -634,7 +662,7 @@ const server=http.createServer((req,res)=>{
   p=await fresh();
   await action('page:more');await action('intake');await p.click('#auditAdvanced');await p.click('#openIndependent');
   await action('keepPlus');await secure();const old=await snapshot();
-  await action('backups');await p.click('#makeFile');await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await submit();
+  await action('backups');await p.click('#makeFile');await p.fill('#currentPass',pw);await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await submit();
   const [file]=await Promise.all([p.waitForEvent('download'),p.click('a[download]')]);
   const buffer=fs.readFileSync(await file.path());
   p=await fresh();await action('backups');await p.click('#readFile');await p.setInputFiles('#fileInput',{name:'test.json',mimeType:'application/json',buffer});
@@ -872,15 +900,15 @@ const server=http.createServer((req,res)=>{
    console.log('PASS 21.6 bank emblems, auto-IR IBAN, copy, running balance, #tags, loan ring/paidBefore/defaultInterest, SMS loan edit & unassign');
   }
   {
-   // v21.7 E2E: exact user screenshot (6,469,800 vs 1,143,500) + 3-mode overpayment + universal backup/restore
+   // Synthetic overpayment and universal backup/restore
    p=await fresh(320);await action('security');await secure();
    await action('form:newAccount');await fill({name:'بانک رفاه ۱',amount:'20000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
    await action('page:finance');await action('form:loan');
-   await fill({name:'بانک رفاه ۱',amount:'1143500',term:'10'});await submit();await p.waitForSelector('.loanRingWrap');await sub('close');
+   await fill({name:'بانک رفاه ۱',amount:'1000000',term:'10'});await submit();await p.waitForSelector('.loanRingWrap');await sub('close');
    const now=await p.evaluate(()=>Object.values(Book.localDay()).join('/'));
    await action('sms');
    if(!await p.isVisible('#pasteText'))await p.locator('dialog summary').first().click();
-   await p.fill('#pasteText','بانک رفاه\nبرداشت 6,469,800-\nبابت تسهیلات\n'+now+' 10:00');
+   await p.fill('#pasteText','بانک رفاه\nبرداشت 5,500,000-\nبابت تسهیلات\n'+now+' 10:00');
    await p.click('#messageForm button.primary');
    await p.waitForSelector('[data-sms-unit="تومان"]');await p.click('[data-sms-unit="تومان"]');
    await p.waitForSelector('[data-purpose="payment"]');await p.click('[data-purpose="payment"]');
@@ -900,8 +928,8 @@ const server=http.createServer((req,res)=>{
     return {nextIdx:Book.period(l).index,lastPaid:l.schedule.at(-1).paid,paid:l.paid};
    });
    assert.equal(loanAfterEnd.nextIdx,1);
-   assert.equal(loanAfterEnd.lastPaid,1143500);
-   assert.equal(loanAfterEnd.paid,6469800);
+   assert.equal(loanAfterEnd.lastPaid,1000000);
+   assert.equal(loanAfterEnd.paid,5500000);
    await sub('close');
    // Test single-installment overpayment even > remaining total
    const leftNow=await p.evaluate(()=>Book.period(Object.values(all.state.loans)[0]).left);
@@ -915,7 +943,7 @@ const server=http.createServer((req,res)=>{
    await submit();await p.waitForSelector('.loanRingWrap');
    // Export single-book backup and restore directly on a fresh unsecured device (no prior password!)
    await sub('close');await action('page:more');await action('backups');
-   await p.click('#makeFile');await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await submit();
+   await p.click('#makeFile');await p.fill('#currentPass',pw);await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await submit();
    const [singleDl]=await Promise.all([p.waitForEvent('download'),p.click('a[download]')]);
    const singleBuf=fs.readFileSync(await singleDl.path());
    const exportedNet=await p.evaluate(()=>all.summary.net);
@@ -940,7 +968,7 @@ const server=http.createServer((req,res)=>{
    await action('page:more');await action('backups');await p.click('#readFile');
    await p.setInputFiles('#fileInput',{name:'Sarmaye-PLUS-All.json',mimeType:'application/json',buffer:allBuf});
    await p.fill('#currentPass',pw);await submit();
-   await p.waitForSelector('#restoreAll');await p.click('#restoreAll');await secure();
+   await p.waitForSelector('#restoreAll');await p.click('#restoreAll');await p.check('#confirmDrafts');await secure();
    await closed();
    assert.equal(await p.evaluate(()=>all.summary.net),exportedNet);
    await p.context().close();
@@ -966,7 +994,7 @@ const server=http.createServer((req,res)=>{
   }
   {
    // v21.8 E2E: numeric Persian PIN, show/hide eye toggle, multi-reload Face ID (string secret),
-   // active tab preservation across lock, close-only lock (-1), 1-tap repairBio & legacy needsBioUpgrade prompt.
+   // active tab preservation across lock, close-only lock (-1), authenticated repairBio & legacy needsBioUpgrade prompt.
    p=await fresh(360);await action('security');
    await p.click('[data-secret-kind="pin"]');
    await p.fill('#passOne','۱۲۳۴');await p.fill('#passTwo','۱۲۳۴');
@@ -986,7 +1014,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(await p.evaluate(()=>gate.scrollWidth<=gate.clientWidth),true);
    await p.fill('#loginPass','1234');await p.click('#login button.primary');await p.waitForSelector('#view:visible');
    assert.equal(await p.evaluate(()=>page),'more');
-   // Enroll Face ID (Tier 2 pure Base64 string secret) and verify across 2 full page reloads
+   // Enroll Face ID (PRF) and verify across 2 full page reloads
    await action('security');
    const mockBio=()=>p.evaluate(()=>{
     window.PublicKeyCredential=class{};
@@ -994,15 +1022,15 @@ const server=http.createServer((req,res)=>{
     const auth=new Uint8Array(37);auth[32]=5;
     window.__bioCalls=(window.__bioCalls||0);
     Object.defineProperty(navigator,'credentials',{configurable:true,value:{
-     create:async opts=>{window.__bioCalls++;window.__lastCreateOpts=opts;return {rawId:raw,response:{getTransports:()=>['internal','hybrid'],getAuthenticatorData:()=>auth.buffer},getClientExtensionResults:()=>({})}},
-     get:async opts=>{window.__bioCalls++;window.__lastGetOpts=opts;return {rawId:raw,response:{authenticatorData:auth.buffer},getClientExtensionResults:()=>({})}}
+     create:async opts=>{window.__bioCalls++;window.__lastCreateOpts=opts;return {rawId:raw,response:{getTransports:()=>['internal','hybrid'],getAuthenticatorData:()=>auth.buffer},getClientExtensionResults:()=>({prf:{results:{first:new Uint8Array(32).buffer}}})}},
+     get:async opts=>{window.__bioCalls++;window.__lastGetOpts=opts;return {rawId:raw,response:{authenticatorData:auth.buffer},getClientExtensionResults:()=>({prf:{results:{first:new Uint8Array(32).buffer}}})}}
     }});
    });
    await mockBio();
    await p.click('#register');await p.fill('#currentPass','1234');await submit();
    await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
    await p.waitForSelector('#repairBio');
-   assert.equal(await p.evaluate(()=>vault.bioMode()==='idb'&&!vault.needsBioUpgrade()),true);
+   assert.equal(await p.evaluate(()=>vault.bioMode()==='prf'&&!vault.needsBioUpgrade()),true);
    // Switch to property tab, lock, reload (#1) & unlock with Face ID
    await sub('close');await action('page:property');
    await p.evaluate(()=>lockScreen(false));await p.waitForSelector('#deviceLogin');
@@ -1015,7 +1043,7 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(await p.evaluate(()=>window.__lastGetOpts.publicKey.allowCredentials[0].transports),['internal']);
    // Close-only lock (-1): 1h visibility hidden/visible does NOT lock; pagehide DOES lock
    await action('page:more');await action('security');
-   await p.selectOption('#lockDelay','-1');
+   await p.selectOption('#lockDelay','-1');await p.fill('#currentPass','1234');await submit();await p.waitForSelector('#repairBio');
    await sub('close');await action('page:finance');
    await p.evaluate(()=>{
     const now=Date.now;
@@ -1030,25 +1058,27 @@ const server=http.createServer((req,res)=>{
    assert.equal(await p.evaluate(()=>!studioLocked&&page==='finance'),true);
    await p.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'))});
    await p.waitForSelector('#deviceLogin');
-   // Test 1-tap repairBio directly from unlocked securityPage
+   // Confirm password before starting passkey repair
    await p.click('#deviceLogin');await p.waitForSelector('#view:visible');
    assert.equal(await p.evaluate(()=>page),'finance');
    await action('page:more');await action('security');await mockBio();
-   await p.click('#repairBio');await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
+   await p.click('#repairBio');await p.fill('#currentPass','1234');await submit();await p.waitForSelector('#enrollFaceId');await p.click('#enrollFaceId');
    await p.waitForSelector('#removeKey');
-   // Simulate legacy v1 bio envelope -> password unlock shows 1-tap upgrade prompt
-   await p.evaluate(()=>{
+   // A previous IDB binding is disabled and removed on authenticated entry.
+   await p.evaluate(async()=>{
     const env=JSON.parse(device.getItem(vault.vaultKey));
-    delete env.bio.v;
-    return device.setItem(vault.vaultKey,JSON.stringify(env)).then(()=>lockScreen(false));
+    env.bio.mode='idb';
+    env.bio.v=2;
+    await device.setItem(vault.vaultKey,JSON.stringify(env));
+    lockScreen(false);
    });
-   await p.waitForSelector('#passFallback summary');await p.click('#passFallback summary');
-   await p.fill('#loginPass','١٢٣٤');await p.click('#passFallback button[type=submit]');
-   await p.waitForSelector('#enrollFaceId');
-   await mockBio();await p.click('#enrollFaceId');await p.waitForSelector('#repairBio');
-   assert.equal(await p.evaluate(()=>!vault.needsBioUpgrade()),true);
+   await p.waitForSelector('#loginPass');
+   assert.equal(await p.locator('#deviceLogin').count(),0);
+   await p.fill('#loginPass','١٢٣٤');await p.click('#login button.primary');
+   await p.waitForSelector('#view:visible');
+   assert.equal(await p.evaluate(()=>!vault.paired()&&!vault.needsBioUpgrade()),true);
    assert.deepEqual(errors,[]);
-   console.log('PASS 21.8 Persian/English PIN, eye toggle, multi-reload string Face ID, tab preservation, close-only lock, 1-tap repair & legacy upgrade');
+   console.log('PASS 21.8 Persian/English PIN, eye toggle, multi-reload PRF Face ID, tab preservation, close-only lock, authenticated repair & legacy upgrade');
    await p.context().close();
   }
   {
