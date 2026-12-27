@@ -386,6 +386,6 @@ function openCloudBackup(){
  };
 }
 
-return {buildCsv,githubCloud,firebaseCloud,openExportModal,openCloudBackup};
+return {buildCsv,joinCsv,githubCloud,firebaseCloud,openExportModal,openCloudBackup};
 })();
 if(typeof module !== 'undefined') module.exports = Shared;

@@ -22,7 +22,7 @@ const server=http.createServer((q,r)=>{
   if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:mode==='big'?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now(),id:'A',name:'آزمون'}]})}:books});
   await p.evaluate(()=>document.fonts.ready)
  }
- const click=s=>p.locator(s).first().click(),act=k=>click('[data-do="'+k+'"]:visible'),text=s=>p.locator(s).first().innerText();
+ const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:property','page:exchange'].includes(k)&&!await p.locator('.assetSections:visible').count())await act('page:finance');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
  const snap=async id=>{if(out){await p.waitForTimeout(120);await p.screenshot({path:path.join(out,engine+'-'+id+'.png'),animations:'disabled'})}};
  const check=async(i,fn,w,h,mode,theme)=>{
   try{await open(w,h,mode,theme);await fn();await snap(i);console.log('PASS',i)}
@@ -78,12 +78,24 @@ const server=http.createServer((q,r)=>{
   await p.fill('[name=name]','وام آزمایشی');await p.fill('[name=term]','۳');await p.fill('[name=amount]','۲۰۰۰۰۰');
   assert.match(await text('#plan'),/۶۰۰٬۰۰۰/);assert.match(await text('#plan'),/ماندهٔ اصل/);
  });
+ await check('transaction-ledger',async()=>{
+  const last=p.locator('.txRecent [data-do]').last();
+  const pos=await last.boundingBox();assert(pos.y+pos.height<(await p.locator('#nav').boundingBox()).y);
+  await act('page:transactions');assert.match(await text('#txTotals'),/۶۱٬۷۰۸٬۷۰۷٫۸/);
+  await p.fill('#txQuery','١٬١٥٠٬٠٠٠');await p.getByText('۱ تراکنش',{exact:true}).waitFor();
+  assert.match(await text('#txTotals'),/۹٬۲۰۰/);await act('detail:t');
+  await p.getByText('بازگشت به تراکنش‌ها',{exact:true}).click();
+  assert.equal(await p.inputValue('#txQuery'),'١٬١٥٠٬٠٠٠');
+  await click('#txOptions summary');await p.selectOption('[name=txBank]','B');
+  assert.match(await text('#txRows'),/۳٬۵۵۰٬۰۰۰/);await act('eye');assert(!await p.isVisible('#txCsv'));
+  assert.equal(await net(),671408878);
+ });
  await check('dark-report',async()=>{await act('report');await p.waitForSelector('.assetBridge');assert.match(await text('.assetBridge'),/۶۷٬۱۴۰/);},390,844,'normal','dark');
  await check('large-text',async()=>{
   await p.evaluate(()=>document.documentElement.style.fontSize='200%');
   assert(await p.locator('.figure bdi').first().evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.getBoundingClientRect().left>=0));
  });
- for(const width of [320,390,1440])await check('layout-'+width,async()=>{for(const k of ['home','finance','exchange','property','more']){await act('page:'+k);await snap(width+'-'+k);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}},width,width>500?1000:844);
+ for(const width of [320,390,1440])await check('layout-'+width,async()=>{for(const k of ['home','transactions','finance','exchange','property','more']){await act('page:'+k);await snap(width+'-'+k);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}},width,width>500?1000:844);
  assert.deepEqual(errors,[]);
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e.message.slice(0,200));process.exitCode=1});
