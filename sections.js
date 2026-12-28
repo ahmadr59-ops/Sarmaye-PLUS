@@ -17,11 +17,11 @@ const Sections=(()=>{
   ['form:loan','loan','وام جدید','وام قسط اقساط تسهیلات ثبت قرارداد افزودن'],
   ['pickLoan','calendar','ثبت پرداخت قسط','وام اقساط'],
   ['loanSchedule','list','جدول و سوابق اقساط','قسط وام'],
-  ['lateLoans','loan','وام‌های معوق','قسط اقساط سررسید معوقات'],
+  ['lateLoans','loan','وام‌های معوق','قسط اقساط سررسید معوقات عقب افتاده عقبافتاده'],
   ['form:newAccount','finance','حساب جدید','بانک افتتاح'],
   ['form:expense','expense','ثبت هزینه','خرج'],
   ['form:income','income','ثبت درآمد','واریز'],
-  ['form:transfer','transfer','ثبت انتقال','کارمزد'],
+  ['form:transfer','transfer','ثبت انتقال','کارمزد جابجایی پول جابه‌جایی وجه'],
   ['sms','sms','صندوق پیامک','بانک'],
   ['list:home','search','جست‌وجو در سوابق','تاریخچه'],
   ['page:transactions','list','تراکنش‌ها','گردش حساب'],
@@ -30,7 +30,7 @@ const Sections=(()=>{
   ['form:rent','rent','ثبت دریافت اجاره','ملک املاک'],
   ['form:newPlace','property','ملک جدید','املاک'],
   ['openDeals','exchange','معاملات باز','معامله ارز صرافی'],
-  ['market','rate','تابلوی بازار','دلار طلا صرافی'],
+  ['market','rate','تابلوی بازار','قیمت نرخ دلار یورو طلا ارز صرافی'],
   ['rateHistory','rate','تاریخچهٔ نرخ ارز','بازار قیمت مبنا دلار صرافی'],
   ['liquidity','rate','برنامهٔ نقدینگی','گزارش'],
   ['report','chart','کارنامه مالی','گزارش عملکرد'],
@@ -44,7 +44,8 @@ const Sections=(()=>{
   ['csvExport:unified','import','خروجی اکسل','csv'],
   ['page:more','settings','تنظیمات','پوسته مدیریت دفتر'],
   ['shortcutSettings','home','میان‌برهای خانه','سفارشی سازی'],
-  ['backups','backup','پشتیبان و بازیابی','فایل'],
+  ['nameBook','settings','نام نمایشی دفتر','تغییر نام دفتر'],
+  ['backups','backup','پشتیبان و بازیابی','فایل بکاپ بک آپ backup'],
   ['offline','device','نصب و کار آفلاین','به روزرسانی'],
   ['security','lock','قفل و ورود سریع','رمز']
  ];
@@ -67,26 +68,29 @@ const Sections=(()=>{
    '<div id="matches24" hidden></div><div class="tiles24">'+groups.map(([id,ic,hint])=>{
     const alert=id==='loans'&&info.late||id==='property'&&info.rents;
     return link('page:'+id,'<span class="art24">'+I(ic,28)+'</span><b>'+pages[id]+'</b><small class="'+(alert?'neg':'')+'">'+(info[id]||hint)+'</small>','tile24 '+id);
-   }).join('')+'</div><div class="panel hubActions"><h2>دسترسی سریع</h2>'+menuLinks([['pickLoan','calendar','ثبت پرداخت قسط'],['notifications','calendar','مرکز اعلان‌ها'],['sms','sms','صندوق پیامک']])+'</div></section>';
+   }).join('')+'</div><div class="panel hubActions"><h2>دسترسی سریع</h2>'+menuLinks([['pickLoan','calendar','ثبت پرداخت قسط'],['notifications','bell243','مرکز اعلان‌ها'],['sms','sms','صندوق پیامک']])+'</div></section>';
  }
  const norm=s=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\s\u200c\u064b-\u065f]/g,'');
  // Keep search text out of URLs, history state and persistent storage.
  const searches=new Map();
- let seq=0,fromHub=0;
- function clearSearch(){searches.clear();fromHub=0}
+ let seq=0,fromHub=0,fromTransactions=null;
+ function clearSearch(){searches.clear();fromHub=0;fromTransactions=null}
  function remember(){
   const input=$('#findArea')||$('#loanFind241');
   const state={section:page,y:scrollY};
-  if(input&&!hidden&&!curtain&&(input.value||page==='loans')){
+  const tx=page==='transactions'&&!hidden&&!curtain?$('#txPage')?.captureFilters?.():null;
+  if(tx||input&&!hidden&&!curtain&&(input.value||page==='loans')){
    state.view=++seq;
-   searches.set(seq,{q:input.value,filter,key});
+   searches.set(seq,{q:input?.value,filter,key,tx});
    if(searches.size>24)searches.delete(searches.keys().next().value);
   }
+  if(tx)fromTransactions=state;
   return state;
  }
  function restore(state){
   const item=searches.get(state?.view);
   if(!item||item.key!==key||hidden||curtain)return;
+  if(item.tx)return $('#txPage')?.restoreFilters?.(item.tx);
   const input=$('#findArea')||$('#loanFind241');
   if(!input)return;
   if(page==='loans')filter=item.filter;
@@ -96,17 +100,33 @@ const Sections=(()=>{
   const input=$('#findArea'),box=$('#matches24');
 
   const catalog=groups.map(([id,ic,h,keys])=>['page:'+id,ic,pages[id],h+' '+keys]).concat(actions);
+  const records=hidden?[]:[
+   ['وام‌های دفتر',Object.values(all.state.loans).map(l=>['loanDetail:'+l.id,'loan',l.name,all.state.loanMeta?.[l.id]?.lender||''])],
+   ['حساب‌ها',Object.keys(accounts).map(id=>['account:'+id,'finance',all.state.accounts[id],'حساب'])],
+   ['املاک',Object.entries(all.state.places).map(([id,name])=>['place:'+id,'property',name,'ملک'])],
+   ['ارزها',Object.entries(names).map(([id,name])=>['currency:'+id,'exchange',name,id+' ارز'])]
+  ];
   input.oninput=()=>{
    const words=input.value.trim().split(/\s+/).map(norm).map(w=>w.replace(/^(وام|قسط|حساب|ملک|گزارش|چک)ها(?:ی)?$/,'$1')).filter(Boolean);
-   const matches=catalog.filter(([a,ic,t,k])=>!(migrationSession&&['offline','security','backups','shortcutSettings'].includes(a))&&words.every(w=>norm(t+' '+k).includes(w)));
-   const loans=hidden||!words.length?[]:Object.values(all.state.loans)
-    .filter(l=>words.every(w=>norm(l.name).includes(w)));
    box.hidden=!words.length;
    $('.tiles24').hidden=$('.hubActions').hidden=!!words.length;
-   const total=matches.length+loans.length;
-   box.innerHTML=box.hidden?'':'<section class="panel"><div role="status">'+(total?fa(total)+' نتیجه':'موردی پیدا نشد. نام کوتاه‌تری را امتحان کنید.')+'</div>'+
-    (loans.length?'<h3 class="mt">وام‌های دفتر</h3>'+menuLinks(loans.map(l=>['loanDetail:'+l.id,'loan',esc(l.name)])):'')+
-    (matches.length&&loans.length?'<h3 class="mt">امکانات</h3>':'')+menuLinks(matches)+'</section>';
+   if(!words.length){box.replaceChildren();return}
+   const match=([a,ic,t,k])=>words.every(w=>norm(t+' '+k).includes(w));
+   const matches=catalog.filter(entry=>{
+    const a=entry[0];
+    if(a==='nameBook'&&(migrationSession||!blank||record.transfer?.sample||hidden))return false;
+    return !(migrationSession&&['offline','security','backups','shortcutSettings'].includes(a))&&match(entry);
+   });
+   let total=0,body='';
+   for(const [title,entries] of [['امکانات',matches],...records]){
+    const results=entries===matches?matches:entries.filter(match);
+    if(!results.length)continue;
+    total+=results.length;
+    const links=results.map(([a,ic,t])=>[a,ic,esc(t)]);
+    body+='<h3 class="mt">'+title+'</h3>'+menuLinks(links.slice(0,8))+
+     (links.length>8?'<details><summary>'+fa(links.length-8)+' نتیجهٔ دیگر</summary>'+menuLinks(links.slice(8))+'</details>':'');
+   }
+   box.innerHTML='<section class="panel"><div role="status">'+(total?fa(total)+' نتیجه':'موردی پیدا نشد. نام کوتاه‌تری را امتحان کنید.')+'</div>'+body+'</section>';
   };
  }
  function pickLoan(schedule=false){
@@ -163,6 +183,7 @@ const Sections=(()=>{
  function navigate(to,back=false,viaPath=false){
   if(!Object.hasOwn(pages,to))return;
   if(modal.open)modal.close();
+  if(page==='transactions'&&(back||page===to))remember();
   if(!back&&to!==page){
    try{
     const current=remember();
@@ -173,6 +194,9 @@ const Sections=(()=>{
   }
   if(to==='loans'&&page!==to)filter='active';
   page=to;render();window.scrollTo(0,0);
+  if(!back&&to==='transactions'&&fromTransactions&&searches.has(fromTransactions.view)){
+   restore(fromTransactions);window.scrollTo(0,fromTransactions.y);
+  }
   if(viaPath&&to==='hub'&&fromHub){restore(fromHub);window.scrollTo(0,fromHub.y)}
   $('#title').tabIndex=-1;$('#title').focus({preventScroll:true});
  }

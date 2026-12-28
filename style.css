@@ -1419,3 +1419,89 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .trend242{color:var(--blue);font-size:.875rem;line-height:1.65}
 .rateRow242:focus-visible,.rateLink242:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 #rates242 select{max-width:100%}
+
+/* 24.3 • Compact page tools, transaction controls and review prompts */
+.tools243{position:relative;z-index:12;margin:0;padding:0}
+.tools243>summary,.txControls summary,#txTotals summary,.loanExtra243>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;min-height:44px}
+:is(.tools243,.txControls details,#txTotals,.loanExtra243)>summary::-webkit-details-marker{display:none}
+.tools243>summary{justify-content:center;min-width:44px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.tools243>div{position:absolute;inset-inline-end:0;top:calc(100% + 6px);padding:6px 12px;width:min(16rem,75vw);background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 24px #062d3c24;border-radius:18px}
+.tools243 .block{min-height:54px;color:var(--ink);width:100%;text-align:start}
+.tools243 .right,.dueFocus .right,#matches24 .right{min-width:0;overflow-wrap:anywhere}
+.tools243 .badge,.dailyHome .dueFocus .block .badge{height:30px;width:30px;flex-shrink:0;border-radius:10px}
+#tools:has(.tools243){position:relative}
+@media(min-width:731px){.tools243{order:2}}
+#txPage .txPanel{padding-block:12px}
+.txControls{display:grid;grid-template-columns:1.55fr 1fr;gap:6px;margin-block:6px}
+#txPage .txControls details{margin:0;padding:0;border:0;min-width:0}
+.txControls details[open]{grid-column:1/-1}
+.txControls:has(details[open]) details:not([open]){grid-column:1/-1}
+#txPage .txControls summary,.loanExtra243>summary{background:var(--surface-alt);padding:5px 10px;border-radius:12px;color:var(--blue);font-size:.91rem;line-height:1.6;font-weight:650;justify-content:space-between}
+.txControls summary span{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.txControls summary svg{flex-shrink:0}
+:is(.txControls details,#txTotals,.loanExtra243)>summary:after{content:'';flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin:0 4px 4px}
+:is(.txControls details,#txTotals,.loanExtra243)[open]>summary:after{transform:rotate(135deg);margin-block:4px 0}
+#txPage #txTotals{padding:3px 12px;margin:0;border-radius:15px}
+#txTotals summary{color:white;line-height:1.65}
+#txTotals .txNet{flex:1;align-items:center;gap:3px 8px;min-width:0}
+.txNet strong{font-size:1.1rem;max-width:100%;font-variant-numeric:tabular-nums}
+.txNet strong small{font-size:.81rem;font-weight:500}
+.txNet bdi,.txAmount bdi{white-space:nowrap;display:inline-block;vertical-align:middle;max-width:100%;overflow-x:auto}
+#txTotals #txExplain{color:#e3faf4;padding-bottom:8px;font-size:.88rem}
+#txTotals .txPair{margin-top:0}
+#txPeriod .fieldPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:10px}
+#txPeriod :is(label,input){min-width:0;width:100%}
+#txActive>span:empty{display:none}
+#txPage .txRow{padding-block:9px}
+#txPage .txDay{padding-block:4px}
+#txPage .txPanel .txTypes{margin:6px 0}
+#loans .summary24{padding:12px 16px;border-radius:18px}
+#loans .scope241{margin-bottom:3px}
+#loans .dueTotal24{margin:0;line-height:1.5}
+.loanExtra243{margin:5px 0 8px}
+.loanExtra243 .split24{display:flex;border:none;color:var(--muted);padding:10px}
+.loanExtra243 .split24 b{color:var(--ink)}
+#loans .loanTotals24{margin:0}
+.reviewBook243{display:flex;align-items:center;gap:6px;margin:3px 0 9px;color:var(--blue);font-weight:600;overflow-wrap:anywhere}
+.earlier243{padding:12px 14px;background:var(--surface-alt);border-inline-start:4px solid #d6942b;border-radius:10px;color:var(--ink);font-weight:650}
+#fieldError243{font-size:.92rem;line-height:1.75;display:block;margin-block:4px}
+.dialogBody [aria-invalid=true]{outline:2px solid #c33c4a;outline-offset:1px}
+.saved243{display:grid;justify-items:center;overflow-wrap:anywhere}
+.dailyHome .dueFocus .between{min-height:46px;flex-wrap:wrap}
+.dailyHome .dueFocus .between h2{margin:0;font-size:1rem}
+.dailyHome .dueFocus .plain{display:flex;align-items:center;gap:4px;color:var(--blue);min-height:44px;font-size:.88rem}
+.dailyHome .dueFocus .block,.dailyHome .dueFocus .dueRow{border-top:1px solid var(--line);border-radius:0;color:var(--ink);text-align:start}
+.dailyHome .dueFocus .block{min-height:46px;font-size:.91rem;padding:6px 0;width:100%}
+@container ledgerTools (max-width:15rem){.txControls{grid-template-columns:1fr}}
+@container ledgerTools (max-width:18rem){
+ #txPage .txControls summary{padding-inline:7px;gap:3px;font-size:.86rem}
+ .txControls summary svg{display:none}
+ #txTotals .txNet{font-size:.84rem}
+ #txTotals .txNet strong{font-size:.98rem}
+}
+.attentionHead243{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.attentionHead243 h2{flex:1;margin:0;font-size:.98rem}
+.dailyHome .attentionHead243 button{justify-content:center;min-width:44px;padding-inline:4px}
+.attentionHead243 [aria-expanded] svg{transform:rotate(-90deg)}
+.attentionHead243 [aria-expanded=true] svg{transform:rotate(90deg)}
+.addRate243{margin-top:8px;color:var(--blue);min-height:44px;font-size:.93rem}
+@media(max-width:945px){
+ .dailyHome:has(.dueFocus) .txRecent .txRow{padding-block:3px;min-height:53px}
+ .dailyHome:has(.dueFocus) .dailyHero{padding-block:9px}
+}
+@media(max-width:340px) and (max-height:640px){
+ #txPage .txPanel{padding-block:7px}
+ #txPage .txNet{gap:2px;line-height:1.45}
+ #txTotals .txNet>span{font-size:.82rem}
+ #txTotals .txNet strong{font-size:.92rem}
+ #txPage #txTotals{padding:2px 8px}
+ #txPage .txResults{padding-top:2px}
+ #txPage .txDay:first-child{margin-top:0}
+ #txPage .txRow{padding-block:6px}
+}
+.tools243>div{max-height:65dvh;overflow-y:auto}
+#txTotals summary:focus-visible{outline:2px solid white;outline-offset:0;border-radius:12px}
+
+.dailyHome:has(.dueFocus) .txRecent{padding-block:5px}
+.dailyHome .dueFocus .dueRow{min-height:64px;padding-block:6px}
+.dailyHome [hidden]{display:none}

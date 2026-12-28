@@ -56,7 +56,7 @@ const srv=http.createServer((req,res)=>{
   await p.fill('#currentPass',pw);await send();await p.waitForSelector('#csvBuild');await close();
   await action('ai');await p.waitForSelector('#currentPass');await close();
   console.log('PASS CSV and analysis require fresh authorization');
-  await action('backups');await p.click('#makeFile');
+  await action('page:more');await action('backups');await p.click('#makeFile');
   a.ok(await p.isVisible('#currentPass'));await close();
   await action('backups');await p.click('#makeAll');await p.check('#separateBackup');
   await p.fill('#currentPass',pw);await p.fill('#passOne',backup);await p.fill('#passTwo',backup);await send();

@@ -98,7 +98,14 @@ function keepButton(){
 function savedLinks(){
  if(!vault.secured())return '';
  const list=[false,true].filter(sample=>vault.current(vault.plusKey(sample))!==null);
- return list.length?panel('Sarmaye PLUS',list.map(sample=>link('openPlus:'+(sample?'example':'import'),plusLabel(sample),'block full')).join('')):'';
+ return list.length?panel('Sarmaye PLUS',list.map(sample=>{
+  const slot=vault.plusKey(sample);
+  let name='';
+  if(!hidden&&!sample){
+   try{name=savedAlias(slot,JSON.parse(vault.current(slot)).transfer)}catch{}
+  }
+  return link('openPlus:'+(sample?'example':'import'),name?'<b>'+esc(name)+'</b><small class="captionLine">'+plusLabel(sample)+'</small>':plusLabel(sample),'block full saved243');
+ }).join('')):'';
 }
 function plusReport(){
  const t=record.transfer;

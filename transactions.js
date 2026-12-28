@@ -101,17 +101,16 @@ const Transactions=(()=>{
   return '<div id="txPage"><section class="panel txPanel" aria-label="جست‌وجو و گردش">'+
    '<div class="txSearch">'+I('search',21)+'<input type="search" id="txQuery" aria-label="جست‌وجوی تراکنش‌ها" placeholder="شرح، حساب یا مبلغ به تومان" autocomplete="off"></div>'+
    '<div class="txTypes" role="group" aria-label="نوع گردش">'+Object.entries({all:'همه',in:'واریز',out:'برداشت',move:'انتقال'}).map(([v,n])=>'<button type="button" data-flow="'+v+'" aria-pressed="'+(v==='all')+'">'+n+'</button>').join('')+'</div>'+
-   '<div class="txDates"><button type="button" id="txPrev" aria-label="رفتن به ماه پیشین">'+I('next',20)+'</button><button type="button" id="txMonth"></button><button type="button" id="txNext" aria-label="ماه بعد">'+I('next',20)+'</button></div>'+
+   '<div class="txControls"><details id="txPeriod"><summary><span>'+I('calendar',18)+'<span id="txRange">همهٔ تاریخ‌ها</span></span></summary><div class="txDates"><button type="button" id="txPrev" aria-label="رفتن به ماه پیشین">'+I('next',20)+'</button><button type="button" id="txMonth"></button><button type="button" id="txNext" aria-label="ماه بعد">'+I('next',20)+'</button></div>'+
    '<div class="txPresets" role="group" aria-label="بازهٔ سریع">'+['امروز','۷ روز اخیر','این ماه','ماه قبل'].map((label,i)=>'<button type="button" data-span="'+i+'" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
-   '<div id="txTotals"></div><small id="txExplain"></small>'+
-   '<details id="txOptions"><summary>فیلترهای بیشتر</summary><div class="fieldPair">'+
+   '<div class="fieldPair">'+jDateWrap('fromDate','از تاریخ')+jDateWrap('toDate','تا تاریخ')+'</div></details>'+
+   '<details id="txOptions"><summary>فیلترها</summary><div class="fieldPair">'+
    select('txBank','حساب',{'':'همهٔ حساب‌ها',...Object.fromEntries(Object.entries(accounts).map(([k,v])=>[esc(k),v]))})+select('txKind','نوع ثبت',{'':'همه',...Object.fromEntries([...typesInUse].map(k=>[k,types[k]]))})+'</div><div class="fieldPair">'+
    select('txCategory','دسته‌بندی',{'':'همه',...Object.fromEntries([...categories].map(c=>[esc(c),esc(c)]))})+
    select('txSource','منبع یا تطبیق',{'':'همه',sms:'پیامک',file:'صورت‌حساب',migrated:'انتقال از دفتر'})+'</div><div class="fieldPair">'+
-   jDateWrap('fromDate','از تاریخ')+jDateWrap('toDate','تا تاریخ')+'</div><div class="fieldPair">'+
    select('txOrder','مرتب‌سازی',{newest:'جدیدترین',oldest:'قدیمی‌ترین',high:'بیشترین گردش',low:'کمترین گردش'})+
    select('txGroup','گروه‌بندی',{day:'روزانه',week:'هفتگی',month:'ماهانه'})+'</div></details>'+
-   '<div id="txActive" hidden></div></section><section class="panel txResults" aria-label="نتایج تراکنش‌ها"><div class="between"><b role="status" id="txCount"></b><button type="button" class="plain" id="txCsv">خروجی CSV</button></div>'+
+   '</div><div id="txActive" hidden></div><details id="txTotals"><summary><span class="txNet"></span></summary><div id="txBreakdown"></div><small id="txExplain"></small></details></section><section class="panel txResults" aria-label="نتایج تراکنش‌ها"><div class="between"><b role="status" id="txCount"></b><button type="button" class="plain" id="txCsv">خروجی CSV</button></div>'+
    '<div id="txRows"></div></section></div>';
  }
  const category=e=>['income','expense'].includes(e.kind)?Finance.resolveCategory(all.state,e.kind,e.category):e.category;
@@ -126,8 +125,8 @@ const Transactions=(()=>{
  }
  function summary(rows,account){
   const t=aggregate(rows,account);
-  return '<div class="txNet"><span>خالص گردش نتایج</span><strong>'+amount(t.net)+'</strong><small>تومان</small></div>'+
-   '<div class="txPair"><span>ورودی<b>'+amount(t.incoming,false)+'</b></span><span>خروجی<b>'+amount(t.outgoing,false)+'</b></span></div>';
+  return {net:'<span>خالص گردش</span><strong>'+amount(t.net)+' <small>تومان</small></strong>',
+   breakdown:'<div class="txPair"><span>ورودی<b>'+amount(t.incoming,false)+'</b></span><span>خروجی<b>'+amount(t.outgoing,false)+'</b></span></div>'};
  }
  function exportResults(rows,account,map){
   if(hidden||!rows.length)return;
@@ -160,10 +159,13 @@ const Transactions=(()=>{
   resetFields();
   const current=bucket(Date.now(),'month'),last=rows.length?Math.min(current,bucket(rows.at(-1).at,'month')):current;
   let month=null,dir='all',limit=50,timer;
+  const dates=find('#txPeriod'),totals=find('#txTotals');
+  for(const [a,b] of [[dates,options],[options,dates]])a.ontoggle=()=>{if(a.open)b.open=false};
   const presets=[...root.querySelectorAll('[data-span]')];
   const jalali=day=>{const d=civil(day);return [d.y,d.m,d.d].join('/')};
   const dayNow=()=>B.dayNumber(Date.now());
   for(const btn of presets)btn.onclick=()=>{
+   dates.open=false;dates.querySelector('summary').focus({preventScroll:true});
    if(btn.getAttribute('aria-pressed')==='true')return setMonth(null);
    const i=Number(btn.dataset.span);
    if(i>=2)return setMonth(i===2?current:current-1);
@@ -183,6 +185,7 @@ const Transactions=(()=>{
    presets.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===selected)));
    const filterLabels=[bank,kind,cat,source,sort,group].filter(el=>el.value!==defaults.get(el)&&!(el===group&&['high','low'].includes(sort.value))).map(el=>el.selectedOptions[0].textContent);
    find('#txMonth').textContent=custom?(presets[selected]?.textContent||'بازهٔ دلخواه')+' ×':month===null?'همهٔ تاریخ‌ها':monthName(month)+' ×';
+   find('#txRange').textContent=find('#txMonth').textContent.replace(' ×','');
    find('#txMonth').setAttribute('aria-label',find('#txMonth').textContent.replace(' ×','')+'، '+(month===null&&!custom?'انتخاب ماه جاری':'نمایش همهٔ تاریخ‌ها'));
    find('#txNext').disabled=month!==null&&month>=current;
    find('#txPrev').disabled=month!==null&&month<=12000;
@@ -192,7 +195,7 @@ const Transactions=(()=>{
     resetFields();
     q.value=from.value=to.value='';month=null;setDirection('all');refresh();q.focus();
    };
-   csv.disabled=true;csv.onclick=null;find('#txTotals').innerHTML='';find('#txExplain').textContent='';
+   csv.disabled=true;csv.onclick=null;totals.hidden=true;find('#txExplain').textContent='';
    box.innerHTML='';
    try{
     const lo=month!==null?B.dayNumber(Trial.dateOf({y:Math.floor(month/12),m:month%12,d:1})):from.value?B.dayNumber(parseDay(from.value)):-Infinity;
@@ -218,7 +221,9 @@ const Transactions=(()=>{
     }
     const map=id?balances(all.rows,id,B.initial(blank).cash[id]??0):null;
     count.textContent=fa(matches.length)+' تراکنش';
-    find('#txTotals').innerHTML=summary(matches,id);
+    const parts=summary(matches,id);
+    find('.txNet').innerHTML=parts.net;find('#txBreakdown').innerHTML=parts.breakdown;
+    totals.hidden=false;
     find('#txExplain').textContent=(id?'گردش همین حساب با انتقال‌ها.':'از انتقال داخلی فقط کارمزد در گردش می‌آید.')+' ماندهٔ اولیه و اصلاح مانده محاسبه نمی‌شوند.';
     csv.hidden=hidden;csv.disabled=hidden||!matches.length;
     csv.onclick=()=>exportResults(matches,id,map);
@@ -241,8 +246,8 @@ const Transactions=(()=>{
   find('#txPrev').onclick=()=>setMonth(month===null?last:month-1);
   find('#txNext').onclick=()=>setMonth(month===null?current:month+1);
   for(const btn of root.querySelectorAll('[data-flow]'))btn.onclick=()=>{setDirection(btn.dataset.flow);refresh()};
-  q.oninput=()=>{clearTimeout(timer);csv.disabled=true;timer=setTimeout(refresh,120)};
-  options.oninput=ev=>{
+  q.oninput=()=>{totals.open=dates.open=options.open=false;clearTimeout(timer);csv.disabled=true;timer=setTimeout(refresh,120)};
+  dates.oninput=options.oninput=ev=>{
    if(ev.target===from||ev.target===to)month=null;
    refresh();
   };
@@ -254,6 +259,15 @@ const Transactions=(()=>{
    const back=document.createElement('button');back.type='button';back.className='plain';back.textContent='بازگشت به تراکنش‌ها';
    back.onclick=()=>{modal.close();if(btn.isConnected){window.scrollTo(0,top);btn.focus({preventScroll:true})}};
    modal.querySelector('.dialogBody').prepend(back);
+  };
+  // Private to the current document. Sections stores only an opaque index in browser history.
+  const fields=[q,bank,kind,cat,source,sort,group,from,to];
+  root.captureFilters=()=>({values:fields.map(el=>el.value),month,dir,limit,
+   period:dates.open,options:options.open,totals:totals.open});
+  root.restoreFilters=data=>{
+   fields.forEach((el,i)=>{el.value=data.values[i];if(el.selectedIndex===-1)el.value=defaults.get(el)});
+   month=data.month;limit=data.limit;setDirection(data.dir);
+   dates.open=data.period;options.open=data.options;totals.open=data.totals;update();
   };
   update();
  }

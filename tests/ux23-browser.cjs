@@ -41,7 +41,7 @@ const server=http.createServer((q,r)=>{
   if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:['many','rates','manyRates'].includes(mode)?{...books,'studio.practice.2':JSON.stringify(expanded)}:mode==='big'?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now(),id:'A',name:'آزمون'}]})}:books});
   await p.evaluate(()=>document.fonts.ready)
  }
- const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await act('page:hub');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
+ const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await act('page:hub');if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await click('.tools243 summary');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
  const snap=async id=>{if(out){await p.waitForTimeout(120);await p.screenshot({path:path.join(out,engine+'-'+id+'.png'),animations:'disabled'})}};
  const check=async(i,fn,w,h,mode,theme)=>{
   try{await open(w,h,mode,theme);await fn();await snap(i);console.log('PASS',i)}
@@ -58,13 +58,103 @@ const server=http.createServer((q,r)=>{
  });
  try{
  const snapshot=()=>p.evaluate(()=>JSON.stringify([record.events,all.summary,all.state]));
+ await check('transaction-return-243',async()=>{
+  const before=await snapshot();
+  await act('page:transactions');
+  assert.equal(await text('#txRange'),'همهٔ تاریخ‌ها');
+  const nav=await p.locator('#nav').boundingBox();
+  const third=await p.locator('#txRows button').nth(2).boundingBox();
+  assert(third.y+third.height<nav.y);
+  await snap('rows243');
+  await p.fill('#txQuery','کنترل');await p.getByText('۱ تراکنش',{exact:true}).waitFor();
+  await click('#txOptions summary');await p.selectOption('[name=txBank]','A');
+  await click('#txOptions summary');await click('#txTotals summary');
+  assert.match(await text('#txBreakdown'),/۱۲٫۳/);
+  await act('page:hub');assert(!await p.evaluate(()=>JSON.stringify(history.state).includes('کنترل')));
+  await p.goBack();await p.waitForSelector('#txQuery');
+  assert.equal(await p.inputValue('#txQuery'),'کنترل');assert.equal(await p.inputValue('[name=txBank]'),'A');
+  assert.equal(await text('#txCount'),'۱ تراکنش');assert(await p.isVisible('#txExplain'));
+  await act('page:home');await act('page:transactions');assert.equal(await p.inputValue('#txQuery'),'کنترل');
+  await act('eye');assert.equal(await p.inputValue('#txQuery'),'');await act('eye');
+  await p.fill('#txQuery','کنترل');await act('page:more');await act('openPlus:import');await act('page:transactions');
+  assert.equal(await p.inputValue('#txQuery'),'');await act('page:more');await act('leavePlus');
+  await act('page:transactions');assert.equal(await p.inputValue('#txQuery'),'');
+  assert.equal(await snapshot(),before);
+ });
+ await check('date-flow-243',async()=>{
+  await p.clock.setFixedTime(new Date('2026-07-16T08:00:00Z'));await act('page:transactions');
+  await click('#txPeriod summary');await click('[data-span="1"]');
+  assert.equal(await text('#txRange'),'۷ روز اخیر');assert(!await p.isVisible('.txPresets'));
+  await act('page:hub');await p.goBack();await p.waitForSelector('#txQuery');assert.equal(await text('#txRange'),'۷ روز اخیر');
+  await click('#txReset');await p.fill('#txQuery','کنترل');await p.getByText('۱ تراکنش',{exact:true}).waitFor();
+  const first=await p.locator('#txRows button').first().boundingBox();assert(first.y+first.height<(await p.locator('#nav').boundingBox()).y);
+ },360,740);
+ await check('find-243',async()=>{
+  const before=await snapshot();await act('page:hub');
+  for(const [q,action] of [['آزمایش الف','account:A'],['آزمایش ملک','place:p'],['USD','currency:USD'],['نام دفتر','nameBook'],['بکاپ','backups'],['جابجایی پول','form:transfer'],['مستاجر','tenants'],['اقساط عقب افتاده','lateLoans']]){
+   await p.fill('#findArea',q);
+   const item='#matches24 [data-do="'+action+'"]';
+   assert(await p.isVisible(item),q);
+   if(action.includes(':')&&action!=='form:transfer'){
+    await click(item);await p.waitForSelector('dialog[open]');await act('close');
+    await p.waitForSelector('dialog[open]',{state:'detached'});
+   }
+  }
+  await p.fill('#findArea','آزمایش');await snap('local243');
+  await act('eye');await p.fill('#findArea','آزمایش');
+  assert.doesNotMatch(await text('#matches24'),/آزمایش الف|آزمایش ملک/);
+  assert.equal(await snapshot(),before);
+ });
+ await check('attention-243',async()=>{
+  const before=await snapshot();await act('page:home');
+  assert(await p.isVisible('.dueFocus'));assert(!await p.isVisible('#followUp243'));
+  await act('expandAttention');assert.match(await text('#followUp243'),/بدون نرخ/);
+  assert(await p.locator('.dueFocus .block,.dueFocus .dueRow').count()<=3);await snap('attention243');
+  await click('.dueFocus [data-do="notifications"]');assert.match(await text('dialog'),/بدون نرخ/);await act('close');
+  await act('page:exchange');assert.match(await text('.cards'),/ارزش دفتری ارزها/);
+  assert.match(await text('.cards'),/ثبت نرخ برای محاسبه/);await snap('cost243');
+  await click('.addRate243');await p.waitForSelector('#entry');await act('close');
+  assert.equal(await snapshot(),before);
+ });
+ await check('valuation-243',async()=>{
+  const before=await snapshot();await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
+  await act('page:exchange');assert.match(await text('.cards'),/آخرین نرخ دفتر/);
+  assert.match(await text('.cards'),/۱۹۴٬۰۰۰/);assert.match(await text('.cards'),/۱۱٬۸۲۰/);
+  assert.equal(await snapshot(),before);
+ },390,844,'rates');
+ await check('loan-review-243',async()=>{
+  const before=await snapshot();await act('page:loans');
+  const pay=await p.locator('.loanCardFoot button').first().boundingBox();
+  assert(pay.y+pay.height<(await p.locator('#nav').boundingBox()).y);await snap('loans243');
+  await act('form:payment:ln');await click('#pay button.primary');
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'part');
+  assert.equal(await p.getAttribute('#pay [name=part]','aria-invalid'),'true');
+  await snap('field243');await p.fill('#pay [name=part]','۷۰۰۰۰۰۰');await click('#pay button.primary');
+  assert(!await p.isVisible('.earlier243'));await click('#edit23');await p.selectOption('#pay [name=dueIndex]','2');
+  await p.fill('#pay [name=part]','۷۰۰۰۰۰۰');await click('#pay button.primary');
+  assert.match(await text('.earlier243'),/قسط ۲ همچنان باز/);assert.match(await text('.reviewBook243'),/دفتر شخصی/);
+  await p.locator('#accept23').scrollIntoViewIfNeeded();await snap('earlier243');
+  await click('#edit23');await act('close');assert.equal(await snapshot(),before);
+ });
+ await check('alias-menu-243',async()=>{
+  await act('page:more');await act('openPlus:import');await act('page:more');await act('nameBook');
+  await p.fill('#nameBook242 input','خانواده');await click('#nameBook242 button');
+  await act('leavePlus');assert.match(await text('[data-do="openPlus:import"]'),/خانواده/);
+  await act('eye');assert.doesNotMatch(await text('#view'),/خانواده/);await act('eye');
+  await act('page:hub');await click('.tools243 summary');assert(await p.isVisible('.tools243 [data-do=backups]'));
+  await p.keyboard.press('Escape');assert(!await p.isVisible('.tools243 [data-do=backups]'));
+  await act('page:more');await snap('switch243');
+ },320,680);
  await check('saved-book-242',async()=>{
   await act('page:more');await act('openPlus:import');
   const before=await snapshot();
   assert.equal(await text('#title'),'دفتر منتقل‌شده');
   for(const name of ['home','transactions','finance','loans','exchange','property','budgets','reports','more','hub']){
    await act('page:'+name);assert.equal(await p.locator('.migrationBar').count(),0);
-   assert(await p.isVisible('#tools [data-do=backups]'));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(name!=='home')await click('.tools243 summary');
+   assert(await p.isVisible('#tools [data-do=backups]'));
+   if(name!=='home')await p.keyboard.press('Escape');
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   assert((await p.locator('.tiles24').boundingBox()).height+(await p.locator('.tiles24').boundingBox()).y<=(await p.locator('#nav').boundingBox()).y);
   assert.equal(await snapshot(),before);
@@ -215,6 +305,7 @@ const server=http.createServer((q,r)=>{
   assert(l.y===a.y&&l.x<a.x&&l.y+l.height<(await p.locator('#nav').boundingBox()).y);
   await click('.tile24.loans');
   assert.match(await text('.dueTotal24'),/۴۸٬۰۰۰٬۰۰۰/);
+  assert(!await p.isVisible('.split24'));await click('.loanExtra243 summary');
   assert.match(await text('.split24'),/۴۰٬۰۰۰٬۰۰۰/);
   assert.match(await text('.split24'),/۸٬۰۰۰٬۰۰۰/);
   for(const [key,n] of [['all',2],['active',1],['closed',1],['late',1]]){
@@ -297,7 +388,10 @@ const server=http.createServer((q,r)=>{
   const before=await snapshot();
   await p.clock.setFixedTime(new Date('2026-07-16T08:00:00Z'));
   await act('page:transactions');
-  const range=i=>click('[data-span="'+i+'"]');
+  const range=async i=>{
+   if(!await p.isVisible('.txPresets'))await click('#txPeriod summary');
+   await click('[data-span="'+i+'"]');
+  };
   await range(0);assert.match(await text('#txCount'),/۱۲ تراکنش/);
   await range(1);assert.equal(await p.inputValue('[name=fromDate]'),'1405/4/19');
   assert.equal(await p.inputValue('[name=toDate]'),'1405/4/25');

@@ -1,6 +1,8 @@
 'use strict';
 // Presentation only. Every balance and due amount comes from the active book.
 Object.assign(icons,{
+ more243:'M12 5h.01M12 12h.01M12 19h.01M13 5a1 1 0 1 1-2 0 1 1 0 1 1 2 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M13 19a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+ bell243:'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4',
  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
  faceid:'M4 8V6q0-2 2-2h2M16 4h2q2 0 2 2v2M20 16v2q0 2-2 2h-2M8 20H6q-2 0-2-2v-2M9 9v2M15 9v2M12 9v4h-1M9 15q3 3 6 0',
  restore:'M3 16v4h18v-4M12 3v12m-5-5 5 5 5-5',
@@ -45,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.2</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.3</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -87,6 +89,18 @@ function quickButtons(keys){
  const tones={loans:'amber',payment:'amber',expense:'rose',income:'teal',buy:'purple',sell:'purple',rent:'amber',repair:'amber',budget:'teal',sms:'neutral',add:'neutral'};
  return '<div class="shortcuts" style="--shorts:'+keys.length+'">'+keys.map(k=>link(custom[k]?.[0]||(['budget','sms','add'].includes(k)?k:'form:'+k),badge(custom[k]?.[1]||art(k),tones[k]||'')+'<span>'+(shortcutLabels[k]||types[k])+'</span>','shortcut')).join('')+'</div>';
 }
+function attentionItems(){
+ if(hidden)return [];
+ const items=[],fx=fxCoverage();
+ const deals=Object.values(all.state.orders).filter(o=>!o.delivered||o.paid!==o.total).length;
+ if(!migrationSession&&device?.status()&&!device.active())
+  items.push(['backups','backup','بررسی پشتیبان پوشه']);
+ if(fx.missing||fx.old)items.push(['page:exchange','rate',[
+  fx.missing?fa(fx.missing)+' ارز بدون نرخ دفتر':'',fx.old?fa(fx.old)+' ارز با نرخ قبلی':''
+ ].filter(Boolean).join(' · ')]);
+ if(deals)items.push(['openDeals','exchange',fa(deals)+' معامله در انتظار تحویل یا تسویه']);
+ return items;
+}
 function upcoming(){
  const now=Book.localDay(),curM=now.y*12+now.m-1,dateKey=d=>d.y*10000+d.m*100+d.d,lines=[];
  for(const rent of [false,true]){
@@ -115,15 +129,22 @@ function upcoming(){
  for(const ch of Object.values(all.state.cheques||{})){
   if(ch.purpose!=='rent'||!['pending','bounced'].includes(ch.status))continue;
   const cd=Book.localDay(ch.due),d=dateKey(cd),over=ch.status==='bounced'||d<dateKey(now);
-  if(ch.status!=='bounced'&&d>dateKey(now)+7)continue;
-  lines.push({d,bounced:ch.status==='bounced',html:link('clearCheque:'+ch.id,
+  if(ch.status!=='bounced'&&Book.dayNumber(ch.due)>Book.dayNumber(Date.now())+7)continue;
+  lines.push({d,cheque:true,bounced:ch.status==='bounced',html:link('clearCheque:'+ch.id,
    badge('rent',over?'rose':'amber')+'<span class="dueName">'+(ch.status==='bounced'?'چک برگشتی · ':'چک اجاره · ')+(hidden?'••••':places[ch.property]||'ملک')+
    '<small class="captionLine '+(over?'neg':'')+'">'+(ch.status==='bounced'?'برگشتی · ':d<dateKey(now)?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(cd)+'</small></span>'+
    '<span class="dueAmount">'+money(ch.amount)+' تومان<small class="captionLine">ثبت وصول</small></span>'+I('next',16),'dueRow')});
  }
  lines.sort((a,b)=>a.d-b.d);
- const urgent=lines.findIndex(x=>x.bounced||x.d<=dateKey(now));
- const first=urgent<0?'':'<section class="panel dues dueFocus" aria-label="نیاز به بررسی در دفتر">'+lines.splice(urgent,1)[0].html+'</section>';
+ const priority=lines.filter(x=>x.bounced||x.d<=dateKey(now)||x.cheque).slice(0,3);
+ for(const x of priority)lines.splice(lines.indexOf(x),1);
+ const extras=attentionItems().slice(0,3-priority.length);
+ const more=priority.length>0&&extras.length>0;
+ const first=!priority.length&&!extras.length?'':'<section class="panel dues dueFocus" aria-label="نیازمند توجه">'+
+  '<div class="attentionHead243"><h2>نیازمند توجه</h2>'+
+   (more?'<button type="button" class="plain" data-do="expandAttention" aria-controls="followUp243" aria-expanded="false">'+fa(extras.length)+' مورد دیگر '+I('next',16)+'</button>':'')+
+   link('notifications',I('bell243',20),'plain','همهٔ اعلان‌ها')+'</div>'+
+  priority.map(x=>x.html).join('')+(more?'<div id="followUp243" hidden>'+menuLinks(extras)+'</div>':menuLinks(extras))+'</section>';
  const rest=!lines.length?'':'<section class="panel dues"><div class="between"><h2>'+(first?'سایر سررسیدها':'سررسیدها')+'</h2></div>'+lines.slice(0,2).map(x=>x.html).join('')+
  (lines.length>2?'<details><summary>'+fa(lines.length-2)+' سررسید دیگر</summary>'+lines.slice(2).map(x=>x.html).join('')+'</details>':'')+'</section>';
  return {first,rest};
@@ -152,10 +173,14 @@ function budgetsPage(){
  return monthPulseCard()+menuGroup('بودجه و برنامه‌ریزی',manage);
 }
 // Device-only display preference. Never write a nickname to the financial journal.
-function aliasKey(){return 'plus.bookAlias.1.'+key+'.'+(record.transfer?.id||'local')}
+function aliasKey(slot=key,transfer=record.transfer){return 'plus.bookAlias.1.'+slot+'.'+(transfer?.id||'local')}
+function savedAlias(slot,transfer){
+ if(hidden||migrationSession||transfer?.sample||Sections.covered)return '';
+ try{return (localStorage.getItem(aliasKey(slot,transfer))||'').trim().slice(0,24)}catch{return ''}
+}
 function bookAlias(){
  if(hidden||migrationSession||!blank||record.transfer?.sample||Sections.covered)return '';
- try{return (localStorage.getItem(aliasKey())||'').trim().slice(0,24)}catch{return ''}
+ return savedAlias(key,record.transfer)
 }
 function nameBook(){
  if(migrationSession||!blank||record.transfer?.sample)return;
@@ -176,8 +201,9 @@ function nameBook(){
 function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
  const files=[['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود گروهی صورت‌حساب (JSON)']];
- const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۲']];
- const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
+ const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۳']];
+ const previousName=saved&&!trial&&usePersonal()?savedAlias('studio.practice.2',null):'';
+ const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی'+(previousName?' · '+esc(previousName):'')]]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  if(!trial&&blank&&!record.transfer?.sample)books.unshift(['nameBook','settings','نام نمایشی دفتر']);
  const storage=[['backups','backup','پشتیبان و بازیابی'],['cloudBackup','restore','پشتیبان ابری (GitHub / Firebase)'],['security','lock','قفل و ورود سریع']];
@@ -190,13 +216,14 @@ function morePage(){
  (!trial?menuGroup('امنیت و پشتیبان',storage):'')+((trial||saved)?menuGroup('انتقال دفتر',[[trial?'migrationReport':'plusReport','import','گزارش انتقال']]):'')+
  menuGroup(trial?'دفتر موقت':bookLabel()+(bookAlias()?' · '+esc(bookAlias()):''),books)+(!trial?menuGroup('مدیریت اطلاعات',files):'')+
  themeCard+(!trial?menuGroup('دربارهٔ برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «تنظیمات» بروید.':blank?'سرمایه پلاس ۲۴٫۲ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۴٫۲ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «تنظیمات» بروید.':blank?'سرمایه پلاس ۲۴٫۳ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۴٫۳ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
 }
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۲',[
- ['home','دفتر فعال','نام دفتر در سربرگ دیده می‌شود. از تنظیمات، نام نمایشی دفتر شخصی یا منتقل‌شده را تغییر دهید. پیش‌نمایش موقت همچنان هشدار دارد.'],
- ['exchange','تراکنش‌ها','تغییر نرخ روز از فهرست تراکنش‌ها و آخرین فعالیت‌ها کنار گذاشته شد. خرید، فروش و تسویه همچنان نمایش داده می‌شوند.'],
- ['rate','تابلوی بازار','در صرافی، نرخ بازار و مبنای ارزش‌گذاری دفتر را مقایسه کنید. تاریخچهٔ نرخ‌های ثبت‌شده از بخش گزارش‌ها هم در دسترس است.'],
- ['backup','پشتیبان و بازیابی','از آیکون سپر بالای صفحه یا بخش تنظیمات به پشتیبان دسترسی دارید.']
+ show('تازه‌های نسخهٔ ۲۴٫۳',[
+ ['list','تراکنش‌ها','با لمس تاریخ، بازه را انتخاب کنید. جزئیات گردش باز می‌شود و با بازگشت مرورگر، جست‌وجو و فیلترهای همان دفتر برمی‌گردند.'],
+ ['loan','وام و اقساط','جزئیات تعهدات را باز کنید. اگر قسط قبلی باز بماند، پیش از تأیید به شما یادآوری می‌شود.'],
+ ['rate','ارزش ارزها','وضعیت نرخ‌ها کنار ارزش دفتر مشخص است. نرخ‌ها و تاریخچه را در تابلو ببینید.'],
+ ['bell243','نیازمند توجه','خانه تا سه یادآوری را نشان می‌دهد. در بخش‌ها نام حساب، ملک، وام یا ارز را جست‌وجو کنید.'],
+ ['backup','ابزارهای دفتر','پشتیبان در خانه و تنظیمات در دسترس است. در صفحات داخلی از منوی سه‌نقطه استفاده کنید.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }
