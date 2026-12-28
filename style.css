@@ -1255,8 +1255,8 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .hub24,#view[data-page=loans],#view[data-page=budgets],#view[data-page=reports]{max-width:760px;margin:auto}
 .find24{background:var(--surface);border:1px solid var(--border-input);border-radius:16px;gap:8px;color:var(--muted);padding:0 14px;margin:0 0 15px}
 .find24:focus-within{outline:2px solid var(--blue)}
-#findArea{background:none;color:var(--ink);border:0;outline:0;box-shadow:none;padding:9px 0;min-width:0;margin:0;height:52px;font:inherit}
-#findArea::placeholder{color:var(--muted);opacity:1}
+#findArea,#loanFind241{background:none;color:var(--ink);border:0;outline:0;box-shadow:none;padding:9px 0;min-width:0;margin:0;height:52px;font:inherit}
+#findArea::placeholder,#loanFind241::placeholder{color:var(--muted);opacity:1}
 .tiles24{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 16px}
 .hub24 .tile24{position:relative;align-items:flex-start;justify-content:center;text-align:start;flex-direction:column;gap:4px;padding:15px 16px;border:1px solid var(--line);border-radius:21px;background:var(--surface);color:var(--ink);box-shadow:0 4px 12px #163c3505;line-height:1.55;min-width:0;overflow-wrap:anywhere;white-space:normal}
 .tile24 b{font-size:1.05rem;font-weight:780}
@@ -1323,3 +1323,75 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #modal.record24 .loanHeroTop{flex-wrap:wrap}
 #modal.record24 .loanTabs button{padding-inline:6px}
 #modal.record24 .loanCardFoot,.sectionPath{line-height:1.55}
+
+/* 24.1 — Give amounts their own line before wrapping the unit or caption. */
+.cards .panel{min-width:0;container:amountCard / inline-size}
+.cards .panel:first-child{display:block}
+.cards .balance,.cards>.panel:not(:first-child) .balance{
+ display:flex;align-items:baseline;justify-content:space-between;gap:0 6px;flex-wrap:wrap;
+ margin-top:6px;line-height:1.55;font-variant-numeric:tabular-nums
+}
+.cards .balance bdi{white-space:nowrap;max-width:100%;overflow-x:auto;overflow-y:hidden;line-height:1.65}
+.cards .panel:first-child .balance bdi{font-size:clamp(1.05rem,7.6cqi,1.55rem)}
+.cards .balance small,.cards>.panel:not(:first-child) .balance small{margin:0;font-size:.85rem}
+.cards .kpiSub{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.cards .balance bdi.long241{font-size:clamp(15px,7cqi,1.16rem)!important}
+.cards>.panel:has(.long241){grid-column:1/-1}
+.hub24{container:hub241 / inline-size}
+@container hub241 (max-width:16.5rem){.tiles24{grid-template-columns:1fr}}
+.privacyBar241,.scope241{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.privacyBar241{background:var(--surface);color:var(--muted);font-size:.9rem;padding:4px 12px;border:1px solid var(--line);border-radius:16px;margin:0 auto 10px;max-width:760px}
+.privacyBar241 button{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.scope241{margin-bottom:8px}
+.scope241 small{padding:2px 9px;border-radius:12px;background:#ffedd2;color:#793506;font-weight:700}
+.summary24 .between{flex-wrap:wrap;gap:6px}
+.summary24 .dueTotal24,.split24 b,#loans .loanKpis b,.loanTotals24 b{font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%;overflow-x:auto}
+.split24 div{flex-basis:max-content;max-width:100%}
+.loanFind241{margin:5px 0 10px}
+#loans .filters24{margin-bottom:6px}
+.filters24 button{flex-direction:column;align-items:center;gap:0;line-height:1.4}
+.filters24 button span{font-weight:700;font-size:.88rem}
+.privacyOptions241{display:grid;gap:10px;margin-top:18px}
+.privacyOptions241 [aria-pressed=true]{border:2px solid var(--blue)}
+#tools [data-do=eye]{touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
+.accCard:has(.wide241){flex-wrap:wrap}
+.accCard .accAmt.wide241{max-width:100%;flex-flow:row wrap;flex-basis:100%;text-align:start}
+.accAmt.wide241 b{font-size:clamp(15px,5vw,1.04rem);white-space:nowrap}
+.accCard:has(.wide241) .accMain{flex-basis:100%}
+#view[data-page=finance],#view[data-page=exchange],#view[data-page=property]{container:ledger241 / inline-size}
+@container ledger241 (max-width:16.5rem){
+ .cards{display:flex;flex-direction:column}
+ .accCard{flex-wrap:wrap}
+ .accCard .accAmt{max-width:100%;flex-basis:100%;flex-flow:row wrap}
+ .workspace .between:has(>h2){flex-wrap:wrap}
+ .accCard .accMain{flex-basis:100%}
+ #view .bankBadgeTxt{display:none}
+ .cards .panel .balance bdi{font-size:min(1rem,7.5cqi)}
+ .accCard .accAmt b{font-size:clamp(15px,5vw,1rem)}
+}
+@container loans24 (max-width:16rem){
+ .summary24 .dueTotal24{font-size:clamp(1.05rem,12cqi,1.45rem)}
+ .loanTotals24 b{white-space:normal;overflow-wrap:normal}
+ .scope241 strong{font-size:1rem}
+}
+#loanCount241{font-size:.9rem;color:var(--muted);margin:8px 4px;line-height:1.6}
+#paymentContext241{display:block;color:var(--blue);font-size:.92rem;font-weight:600;line-height:1.65}
+#pay .step241{font-size:1rem;margin:0 0 8px;color:var(--blue)}
+#pay .step241:not(:first-child){padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
+#modal:has(#pay){scroll-padding-block:7rem 1rem}
+#modal:has(#pay) .line{flex-wrap:wrap;gap:4px 10px}
+#modal:has(#pay) .line b{font-variant-numeric:tabular-nums}
+#modal:has(#pay) .line bdi{white-space:nowrap}
+.postingDetails241{margin-top:12px;border-top:1px solid var(--line)}
+.postingDetails241 summary{min-height:44px;cursor:pointer;padding:12px 0;color:var(--blue);font-weight:700}
+@media(max-height:460px){#modal:has(#pay) .dialogHead{position:static}}
+
+/* Let long figures use the complete width of a transaction row. */
+#view :is(.item,.txRow).wideRow241,#modal .item.wideRow241{grid-template-columns:38px minmax(0,1fr);gap:6px}
+.wideRow241>.acc,.wideRow241>svg{display:none}
+#view .wideRow241 .mobileAccount,#modal .wideRow241 .mobileAccount{display:inline}
+#view .panel .item.wideRow241>.value,#view .wideRow241>:is(.value,.txAmount),#modal .wideRow241>.value{
+ grid-column:1/-1;display:flex;align-items:baseline;gap:2px 6px;flex-wrap:wrap;white-space:nowrap;
+ font-size:clamp(14px,4.7vw,1.05rem);text-align:start;font-variant-numeric:tabular-nums
+}
+.wideRow241 .runBal{white-space:normal}

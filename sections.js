@@ -68,16 +68,44 @@ const Sections=(()=>{
     return link('page:'+id,'<span class="art24">'+I(ic,28)+'</span><b>'+pages[id]+'</b><small class="'+(alert?'neg':'')+'">'+(info[id]||hint)+'</small>','tile24 '+id);
    }).join('')+'</div><div class="panel hubActions"><h2>دسترسی سریع</h2>'+menuLinks([['pickLoan','calendar','ثبت پرداخت قسط'],['notifications','calendar','مرکز اعلان‌ها'],['sms','sms','صندوق پیامک']])+'</div></section>';
  }
+ const norm=s=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\s\u200c\u064b-\u065f]/g,'');
+ // Keep search text out of URLs, history state and persistent storage.
+ const searches=new Map();
+ let seq=0,fromHub=0;
+ function clearSearch(){searches.clear();fromHub=0}
+ function remember(){
+  const input=$('#findArea')||$('#loanFind241');
+  const state={section:page,y:scrollY};
+  if(input&&!hidden&&!curtain&&(input.value||page==='loans')){
+   state.view=++seq;
+   searches.set(seq,{q:input.value,filter,key});
+   if(searches.size>24)searches.delete(searches.keys().next().value);
+  }
+  return state;
+ }
+ function restore(state){
+  const item=searches.get(state?.view);
+  if(!item||item.key!==key||hidden||curtain)return;
+  const input=$('#findArea')||$('#loanFind241');
+  if(!input)return;
+  if(page==='loans')filter=item.filter;
+  input.value=item.q;input.oninput();
+ }
  function bindHub(){
   const input=$('#findArea'),box=$('#matches24');
-  const norm=s=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\s\u200c\u064b-\u065f]/g,'');
+
   const catalog=groups.map(([id,ic,h,keys])=>['page:'+id,ic,pages[id],h+' '+keys]).concat(actions);
   input.oninput=()=>{
    const words=input.value.trim().split(/\s+/).map(norm).map(w=>w.replace(/^(وام|قسط|حساب|ملک|گزارش|چک)ها(?:ی)?$/,'$1')).filter(Boolean);
    const matches=catalog.filter(([a,ic,t,k])=>!(migrationSession&&['offline','security','backups','shortcutSettings'].includes(a))&&words.every(w=>norm(t+' '+k).includes(w)));
+   const loans=hidden||!words.length?[]:Object.values(all.state.loans)
+    .filter(l=>words.every(w=>norm(l.name).includes(w)));
    box.hidden=!words.length;
    $('.tiles24').hidden=$('.hubActions').hidden=!!words.length;
-   box.innerHTML=box.hidden?'':'<section class="panel"><div role="status">'+(matches.length?fa(matches.length)+' نتیجه':'موردی پیدا نشد. نام کوتاه‌تری را امتحان کنید.')+'</div>'+menuLinks(matches)+'</section>';
+   const total=matches.length+loans.length;
+   box.innerHTML=box.hidden?'':'<section class="panel"><div role="status">'+(total?fa(total)+' نتیجه':'موردی پیدا نشد. نام کوتاه‌تری را امتحان کنید.')+'</div>'+
+    (loans.length?'<h3 class="mt">وام‌های دفتر</h3>'+menuLinks(loans.map(l=>['loanDetail:'+l.id,'loan',esc(l.name)])):'')+
+    (matches.length&&loans.length?'<h3 class="mt">امکانات</h3>':'')+menuLinks(matches)+'</section>';
   };
  }
  function pickLoan(schedule=false){
@@ -89,9 +117,28 @@ const Sections=(()=>{
   }).join('');
   show(schedule?'جدول و سوابق اقساط':'انتخاب وام برای ثبت قسط',items||'<p class="rt">وامی برای این عملیات وجود ندارد.</p>'+link('form:loan','وام جدید','primary full mt'));
  }
+ function privacyBar(){
+  return '<div class="privacyBar241"><span>مبالغ پنهان‌اند</span>'+link('curtain',I('privacy',18)+'پوشاندن کل صفحه','plain')+'</div>';
+ }
+ function bindEye(){
+  const eye=$('#tools [data-do=eye]');if(!eye)return;
+  eye.setAttribute('aria-description','برای گزینه‌های حریم خصوصی نگه دارید یا کلید پایین را بزنید.');
+  let timer;
+  const cancel=()=>clearTimeout(timer);
+  eye.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   cancel();
+   timer=setTimeout(()=>{if(eye.isConnected&&!studioLocked&&!writing&&!modal.open)privacy()},550);
+  };
+  eye.onpointercancel=eye.onpointerleave=eye.onpointerup=cancel;
+  eye.oncontextmenu=e=>e.preventDefault();
+  eye.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();privacy()}};
+ }
  function privacy(){
-  show('حریم خصوصی','<p class="rt">با دکمهٔ چشم می‌توانید مبلغ‌ها را بپوشانید. در حالت حریم خصوصی، نام‌ها، حساب‌ها، سوابق و قراردادها هم از دید پنهان می‌شوند. برای نمایش دوباره نیازی به رمز نیست.</p>'+
-   '<button type="button" class="primary full mt" data-do="curtain">پوشاندن اطلاعات دفتر</button>');
+  show('حریم خصوصی','<p class="rt">با لمس چشم مبلغ‌ها را پنهان کنید. برای انتخاب حالت، چشم را نگه دارید. نمایش دوباره رمز نمی‌خواهد. برای جلوگیری از دسترسی، دفتر را قفل کنید.</p>'+
+   '<div class="privacyOptions241">'+[['full','نمایش کامل'],['mask','فقط پنهان کردن مبالغ']].map(([value,label])=>
+    '<button type="button" class="secondary full" data-do="visibility:'+value+'" aria-pressed="'+(hidden===(value==='mask'))+'">'+label+'</button>').join('')+
+   '<button type="button" class="primary full" data-do="curtain">پوشاندن کل صفحه</button></div>');
  }
  function coverView(){
   $('.asideFoot').textContent='';
@@ -102,26 +149,30 @@ const Sections=(()=>{
  }
  function toggle(){
   if(modal.open)modal.close();
-  curtain=!curtain;
+  clearSearch();curtain=!curtain;
   $('.brand').hidden=curtain;
   render();window.scrollTo(0,0);
+  $('#tools button')?.focus({preventScroll:true});
  }
  function deals(){
   show('معاملات باز',orderPanel()||'<p class="rt">معاملهٔ بازی برای تحویل یا تسویه ندارید.</p>'+link('page:exchange','ورود به صرافی','secondary full mt'));
  }
  // History entries hold only stable section keys. Browser history never contains a record ID or a name.
 
- function navigate(to,back=false){
+ function navigate(to,back=false,viaPath=false){
   if(!Object.hasOwn(pages,to))return;
   if(modal.open)modal.close();
   if(!back&&to!==page){
    try{
-    history.replaceState({section:page,y:scrollY},'');
+    const current=remember();
+    if(page==='hub')fromHub=current;
+    history.replaceState(current,'');
     history.pushState({section:to},'');
    }catch{}
   }
   if(to==='loans'&&page!==to)filter='active';
   page=to;render();window.scrollTo(0,0);
+  if(viaPath&&to==='hub'&&fromHub){restore(fromHub);window.scrollTo(0,fromHub.y)}
   $('#title').tabIndex=-1;$('#title').focus({preventScroll:true});
  }
  function detail(title,html,kind){
@@ -143,26 +194,41 @@ const Sections=(()=>{
  window.addEventListener('popstate',e=>{
   if(studioLocked||writing||!e.state?.section)return;
   if(modal.open){modal.close();if(page===e.state.section)return}
-  if(page!==e.state.section)navigate(e.state.section,true);
+  if(page!==e.state.section){navigate(e.state.section,true);restore(e.state)}
   if(e.state.y!=null)window.scrollTo(0,e.state.y);
  });
  function filterLoans(key){
   filter=key;
   const list=$('#loans');if(!list)return;
-  const rows=list.querySelectorAll('.loanRow');
-  let count=0;
-  for(const row of rows){
-   row.hidden=!(key==='all'||key===row.dataset.state||key==='active'&&row.dataset.state==='late');
-   if(!row.hidden)count++;
+  const term=norm($('#loanFind241')?.value||'');
+  const totals={all:0,active:0,late:0,closed:0};
+  for(const row of list.querySelectorAll('.loanRow')){
+   const state=row.dataset.state;
+   const match=!term||norm(row.querySelector('.loanCardTop b').textContent+' '+row.dataset.lender).includes(term);
+   if(match){
+    totals.all++;totals[state]++;
+    if(state==='late')totals.active++;
+   }
+   row.hidden=!(match&&(key==='all'||key===state||key==='active'&&state==='late'));
   }
-  list.querySelectorAll('[data-filter24]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter24===key)));
-  const empty=$('#emptyLoan24');if(empty)empty.hidden=!!count;
+  list.querySelectorAll('[data-filter24]').forEach(b=>{
+   const k=b.dataset.filter24;
+   b.setAttribute('aria-pressed',String(b.dataset.filter24===key));
+   b.querySelector('span').textContent=fa(totals[k]);
+  });
+  const result=$('#loanCount241');
+  if(!result)return;
+  const label={all:'',active:' فعال',late:' دارای قسط معوق',closed:' تسویه‌شده'}[key];
+  result.textContent=totals[key]?fa(totals[key])+' وام'+label:'وامی با این مشخصات پیدا نشد.';
+  $('#emptyLoan24').hidden=!!totals[key];
  }
  function mountLoans(){
   if(!$('#loans'))return;
   if(!Object.values(all.state.loans).some(l=>Book.period(l).left)&&filter==='active')filter='all';
+  const input=$('#loanFind241');
+  if(input)input.oninput=()=>filterLoans(filter);
   filterLoans(filter);
   $('#loans').querySelectorAll('[data-filter24]').forEach(b=>b.onclick=()=>filterLoans(b.dataset.filter24));
  }
- return {hub,bindHub,pickLoan,privacy,coverView,toggle,deals,navigate,detail,mountLoans,filterLoans,get covered(){return curtain}};
+ return {hub,bindHub,bindEye,pickLoan,privacy,privacyBar,clearSearch,coverView,toggle,deals,navigate,detail,mountLoans,filterLoans,get covered(){return curtain}};
 })();

@@ -46,6 +46,88 @@ const server=http.createServer((q,r)=>{
  });
  try{
  const snapshot=()=>p.evaluate(()=>JSON.stringify([record.events,all.summary,all.state]));
+ await check('amounts-241',async()=>{
+  const before=await snapshot();
+  await act('page:exchange');
+  for(const w of [320,360,375,390,412,430]){
+   await p.setViewportSize({width:w,height:844});
+   const number=p.locator('.cards .balance bdi').first();
+   assert.equal(await number.innerText(),'۱۸۲٬۱۸۰');
+   assert(await number.evaluate(el=>{
+    const range=document.createRange();range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].map(r=>r.top)).size===1&&el.scrollWidth<=el.clientWidth+1;
+   }),String(w));
+  }
+  assert.equal(await snapshot(),before);
+ });
+ await check('wide-241',async()=>{
+  await finance();
+  for(const size of ['100%','200%']){
+   await p.evaluate(s=>document.documentElement.style.fontSize=s,size);
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+    [...document.querySelectorAll('.wideRow241>.value,.accCard .accAmt')].every(e=>e.scrollWidth<=e.clientWidth+1)));
+   for(const selector of ['.cards .balance bdi','.accCard .accAmt b']){
+    const el=p.locator(selector).first();
+    assert.equal(await el.innerText(),'۹۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹٫۹');
+    assert(await el.evaluate(e=>{
+     const range=document.createRange();range.selectNodeContents(e);
+     const rect=range.getBoundingClientRect();
+     return rect.left>=0&&rect.right<=innerWidth&&rect.height<parseFloat(getComputedStyle(e).fontSize)*2&&e.scrollWidth<=e.clientWidth+1;
+    }),selector+' '+size);
+   }
+  }
+ },320,680,'big');
+ await check('filters-241',async()=>{
+  await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
+  const before=await snapshot();await act('page:loans');
+  const summary=await text('.summary24');
+  assert.match(summary,/کل وام‌های فعال دفتر/);assert.match(summary,/۵ قسط معوق/);
+  assert.deepEqual(await p.locator('[data-filter24] span').allTextContents(),['۲','۱','۱','۱']);
+  await click('[data-filter24=closed]');
+  assert.equal(await text('.summary24'),summary);assert.match(await text('#loanCount241'),/۱ وام تسویه‌شده/);
+  assert.match(await text('.loanRow:visible'),/وام بسته/);await snap('settled241');
+  await p.fill('#loanFind241','بسته');assert.equal(await p.locator('.loanCard:visible').count(),1);
+  await p.fill('#loanFind241','الف');assert(await p.isVisible('#emptyLoan24'));
+  await click('[data-filter24=all]');assert.match(await text('.loanRow:visible'),/وام الف/);
+  assert.equal(await snapshot(),before);
+ },390,844,'many');
+ await check('return-241',async()=>{
+  const before=await snapshot();await act('page:hub');await p.fill('#findArea','قسط');
+  await click('#matches24 [data-do=lateLoans]');await p.goBack();await p.waitForSelector('#findArea');
+  assert.equal(await p.inputValue('#findArea'),'قسط');
+  await click('#matches24 [data-do=lateLoans]');await click('.sectionPath button');
+  assert.equal(await p.inputValue('#findArea'),'قسط');
+  await p.fill('#findArea','وام الف');await snap('find241');await click('#matches24 [data-do="loanDetail:ln"]');
+  assert(await p.isVisible('#modal.record24'));
+  assert(!await p.evaluate(()=>JSON.stringify(history.state).includes('وام الف')||decodeURI(location.href).includes('وام الف')));
+  await p.goBack();await p.waitForSelector('dialog[open]',{state:'detached'});
+  assert.equal(await p.inputValue('#findArea'),'وام الف');
+  await act('eye');await p.fill('#findArea','وام الف');assert.equal(await p.locator('#matches24 [data-do="loanDetail:ln"]').count(),0);
+  assert.equal(await snapshot(),before);
+ });
+ await check('payment-241',async()=>{
+  const before=await snapshot();await act('page:loans');await act('form:payment:ln');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'dialogTitle');
+  assert(await p.evaluate(()=>document.querySelector('#pay [name=dueIndex]').getBoundingClientRect().top>=document.querySelector('.dialogHead').getBoundingClientRect().bottom-1));
+  assert.match(await text('#paymentContext241'),/قسط ۲ از ۱۰/);await snap('firstPay241');
+  await p.selectOption('#pay [name=dueIndex]','2');assert.match(await text('#paymentContext241'),/قسط ۳ از ۱۰/);
+  await p.fill('#pay [name=part]','۷۰۰۰۰۰۰');await click('#pay button.primary');
+  assert.match(await text('#review23'),/سررسید قسط ۳/);assert.match(await text('#review23'),/۱۴۰۵\/۶\/۲۵/);
+  assert.match(await text('#review23'),/۸۱٬۷۴۰٬۸۸۷٫۸/);assert.match(await text('#review23'),/۱٬۰۰۰٬۰۰۰/);
+  await snap('review241');await click('.postingDetails241 summary');
+  assert.match(await text('.postingDetails241'),/تغییر خالص دارایی/);
+  await click('#edit23');assert.equal(await p.inputValue('#pay [name=dueIndex]'),'2');
+  await act('close');assert.equal(await snapshot(),before);
+ });
+ await check('privacy-241',async()=>{
+  const before=await snapshot();
+  await p.focus('#tools [data-do=eye]');await p.keyboard.press('ArrowDown');await p.waitForSelector('.privacyOptions241');await snap('privacyMenu241');
+  await click('[data-do="visibility:mask"]');await p.waitForSelector('.privacyBar241');
+  await click('.privacyBar241 button');assert(await p.isVisible('.privacy24'));
+  await act('curtain');assert(await p.isVisible('.privacyBar241'));await act('eye');
+  assert.match(await text('.dailyHero'),/آزمایش الف/);
+  assert.equal(await snapshot(),before);
+ });
  await check('hub-15-accounts',async()=>{
   await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
   const before=await snapshot();

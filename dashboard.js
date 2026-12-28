@@ -45,7 +45,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.0</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.1</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -154,7 +154,7 @@ function budgetsPage(){
 function morePage(){
  const trial=!!migrationSession,saved=!!record.transfer;
  const files=[['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود گروهی صورت‌حساب (JSON)']];
- const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۰']];
+ const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۱']];
  const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی']]:
  [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
  const storage=[['backups','backup','پشتیبان و بازیابی'],['cloudBackup','restore','پشتیبان ابری (GitHub / Firebase)'],['security','lock','قفل و ورود سریع']];
@@ -167,14 +167,14 @@ function morePage(){
  (!trial?menuGroup('امنیت و پشتیبان',storage):'')+((trial||saved)?menuGroup('انتقال دفتر',[[trial?'migrationReport':'plusReport','import','گزارش انتقال']]):'')+
  menuGroup(trial?'دفتر موقت':saved?'دفتر منتقل‌شده':bookLabel(),books)+(!trial?menuGroup('مدیریت اطلاعات',files):'')+
  themeCard+(!trial?menuGroup('دربارهٔ برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «تنظیمات» بروید.':blank?'سرمایه پلاس ۲۴٫۰ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۴٫۰ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
+ '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «تنظیمات» بروید.':blank?'سرمایه پلاس ۲۴٫۱ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۴٫۱ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
 }
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۰',[
- ['more','بخش‌ها','از نوار پایین به حساب‌ها، وام و اقساط، صرافی، املاک و اجاره، بودجه و گزارش‌ها بروید.'],
- ['loan','وام و اقساط','معوقات ماه‌های قبل و ماندهٔ اقساط این ماه را جدا ببینید. با لمس نام وام به جدول و سوابق آن می‌رسید.'],
- ['search','جست‌وجوی امکانات','در بخش‌ها نام کار مورد نظر مثل «قسط» را جست‌وجو کنید.'],
- ['hidden','حریم خصوصی','از تنظیمات، پوشاندن مشخصات را هم فعال کنید. برای قفل دفتر از قفل و ورود سریع استفاده کنید.'],
- ['home','میان‌برها','از تنظیمات، وام، ثبت قسط، چک اجاره یا کارنامه را به خانه اضافه کنید.']
+ show('تازه‌های نسخهٔ ۲۴٫۱',[
+ ['loan','وام و اقساط','خلاصهٔ وام‌های فعال از فهرست جداست. تعداد وام‌ها را کنار هر فیلتر ببینید و نام وام را جست‌وجو کنید.'],
+ ['calendar','بررسی قسط','شماره و سررسید در بالای فرم می‌ماند. قبل از ثبت، حساب، مانده و سهم اصل و سود را بررسی کنید.'],
+ ['exchange','خوانایی مبلغ','در کارت‌های مالی، مبلغ ردیف مستقلی دارد.'],
+ ['search','بازگشت به نتایج','با بازگشت از یک بخش، عبارت جست‌وجوی امکانات دوباره نمایش داده می‌شود.'],
+ ['hidden','حریم خصوصی','پس از لمس چشم، «پوشاندن کل صفحه» را انتخاب کنید. این حالت جای قفل دفتر را نمی‌گیرد.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

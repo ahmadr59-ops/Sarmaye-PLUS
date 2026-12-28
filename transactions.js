@@ -87,9 +87,10 @@ const Transactions=(()=>{
   const note=transfer&&e.fee?'کارمزد '+money(e.fee)+' تومان':'';
   const meta=[compact?fd(e.at):label,bank,compact||origin(e)==='دفتر'?'':origin(e)].filter(Boolean).join(' · ');
   const actual=transfer&&!account?B.toRials(e.amount):n;
+  const displayAmount=amount(actual,!transfer||!!account);
   return link('detail:'+e.id,'<span class="txMark '+tone+'">'+I(transfer?'transfer':n>0n?'income':'expense',20)+'</span>'+
    '<span class="txLabel"><b>'+title+'</b><small>'+meta+'</small>'+(note?'<small>'+note+'</small>':'')+balanceText+'</span>'+
-   '<span class="txAmount '+tone+'">'+amount(actual,!transfer||!!account)+'<small>تومان</small></span>','txRow');
+   '<span class="txAmount '+tone+'">'+displayAmount+'<small>تومان</small></span>',displayAmount.replace(/<[^>]+>/g,'').length>11?'txRow wideRow241':'txRow');
  }
  const normalize=s=>digits(String(s)).replace(/[,٬،]/g,'').replace(/٫/g,'.').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ').toLowerCase().trim();
  function view(){

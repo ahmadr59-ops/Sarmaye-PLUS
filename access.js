@@ -90,7 +90,7 @@ function cover(){
  clearAway();
  shell.hidden=true;
  leaveMigration(false);
- studioLocked=true;MarketBoard.pause();SmsBox.clear();pending?.abort();pending=null;vault?.drop();
+ studioLocked=true;Sections.clearSearch();MarketBoard.pause();SmsBox.clear();pending?.abort();pending=null;vault?.drop();
  gate.hidden=false;
  if(modal.open)modal.close();
  modal.replaceChildren();releaseFile();
@@ -379,14 +379,14 @@ function directSettings(enable){
 }
 function securityPage(){
  if(!vault.secured()){
-   accessForm('قفل مشترک','<p class="rt hint">هر سه بخش روی این مرورگر رمزگذاری می‌شوند و پس از بستن کامل برنامه قفل می‌شوند. پین یا رمز فراموش‌شده قابل بازیابی نیست. ابتدا یک فایل پشتیبان بگیرید.</p>'+
+   accessForm('قفل مشترک','<p class="rt hint">دفترهای این مرورگر با یک رمز مشترک محافظت می‌شوند. با بستن کامل برنامه، دفترها قفل می‌شوند. پین یا رمز فراموش‌شده قابل بازیابی نیست. ابتدا یک فایل پشتیبان بگیرید.</p>'+
    freshPass('پین عددی یا رمز برنامه')+delayField(localStorage.getItem(delayKey)===null?5:lockMinutes()),'فعال‌سازی قفل',async({pw,active,signal})=>{
      const delay=$('#lockDelay').value;
      await vault.enable(pw,key,raw,record,signal);
      rememberPinMode(pw);
      rememberDelay(delay);
      if(document.hidden)return lockScreen(false);
-     if(!studioLocked){localStorage.setItem(preference,blank?'blank':'sample');load();render();if(active())modal.close();toast('قفل هر سه بخش فعال شد.')}
+     if(!studioLocked){localStorage.setItem(preference,blank?'blank':'sample');load();render();if(active())modal.close();toast('قفل مشترک دفترها فعال شد.')}
    },'فعال‌سازی انجام نشد.');
    delayHint();$('#lockDelay').onchange=delayHint;return;
  }
