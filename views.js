@@ -164,11 +164,13 @@ function priceNote(){
 const recentDay=at=>Book.dayNumber(Date.now())-Book.dayNumber(at);
 function list(first,scope=null,initialTag=''){
  let type=first,limit=50;
- const kindsInBook=[...new Set(all.rows.map(e=>e.kind))];
+ // Quote entries stay in the book. Browse them from the market board.
+ const historyRows=all.rows.filter(e=>e.kind!=='rate');
+ const kindsInBook=[...new Set(historyRows.map(e=>e.kind))];
  const kindOptions=Object.fromEntries(kindsInBook.map(k=>[k,types[k]]));
  const catSet=[...new Set(all.rows.filter(r=>r.category).map(r=>['income','expense'].includes(r.kind)?Finance.resolveCategory(all.state,r.kind,r.category):r.category))];
  const catOptions=Object.fromEntries(catSet.map(c=>[c,c]));
- const tagList=Finance.allTags(all.rows,12);
+ const tagList=Finance.allTags(historyRows,12);
  const normalize=s=>digits(s).replace(/[,٬،]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ').trim().toLowerCase();
  show('تاریخچه و جست‌وجو','<div id="historyView">'+
   (scope?'<button type="button" class="plain" id="backReport">بازگشت به گزارش</button><div class="scopeLabel">'+esc(scope.label)+' · '+stamp(Book.localDay(scope.lo))+' تا '+stamp(Book.localDay(scope.hi))+'</div>':'')+
@@ -200,8 +202,8 @@ function list(first,scope=null,initialTag=''){
    const hi=scope?Book.dayNumber(scope.hi):to.value?Book.dayNumber(parseDay(to.value)):Infinity;
    if(lo>hi)throw Error('بازهٔ تاریخ را بررسی کنید.');
    const sortMode=pickSort.value;
-   for(let i=all.rows.length-1;i>=0&&(sortMode!=='newest'||matches.length<=limit);i--){
-    const e=all.rows[i],day=Book.dayNumber(e.at);
+   for(let i=historyRows.length-1;i>=0&&(sortMode!=='newest'||matches.length<=limit);i--){
+    const e=historyRows[i],day=Book.dayNumber(e.at);
     if(day<lo||day>hi||kind.value&&kind.value!==e.kind||pick.value&&![e.account,e.to,e.kind==='newAccount'?e.id:null].includes(pick.value))continue;
     if(pickCat.value){
      const resolved=['income','expense'].includes(e.kind)?Finance.resolveCategory(all.state,e.kind,e.category):e.category;

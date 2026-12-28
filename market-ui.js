@@ -16,22 +16,76 @@ const MarketBoard=(()=>{
  const held=()=>Object.values(all.state.qty).some(x=>x>0);
  const visible=()=>!studioLocked&&!document.hidden&&!hidden&&!migrationSession;
  const interested=()=>visible()&&enabled()&&(page==='exchange'||automatic()&&held());
- let board=Market.merge(read('prices',{}),{}),flight,attempt=0,retry=period,alarm,owner,status='',detail='',dirty=false;
+ let board=Market.merge(read('prices',{}),{}),flight,attempt=0,retry=period,alarm,owner,status='',boardMessage='',dirty=false;
  let live={},received=0;
  const stamp=at=>fd(at,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
  const display=(c,n)=>'<bdi>'+fa(n)+'</bdi> <span class="quoteUnit">'+(Market.dollar(c)?'دلار':'تومان')+'</span>';
+ // The board cache is public. Read each book's valuation and history from its active rows.
+ function basis(code){
+  const s=all.state;
+  if(!Object.hasOwn(names,code))return '';
+  if(!s.rates[code])return s.qty[code]?'<small class="basis242">دفتر · بهای تمام‌شده</small>':'';
+  return '<small class="basis242">مبنای دفتر · '+display(code,s.rates[code])+'</small>';
+ }
+ function historyView(initial='',limit=30){
+  if(hidden||Sections.covered)return toast('ابتدا نمایش ارقام را فعال کنید.');
+  const rows=all.rows.filter(e=>e.kind==='rate').reverse();
+  const options=Object.fromEntries(Object.keys(names).filter(c=>all.state.rates[c]||all.state.qty[c]||board[c]).map(c=>[c,names[c]]));
+  const code=Object.hasOwn(options,initial)?initial:rows[0]?.currency||Object.keys(options)[0]||'USD';
+  options[code]=names[code];
+  show('تاریخچهٔ نرخ ارز','<section id="rates242">'+
+   select('rateCode242','انتخاب ارز',options,code)+
+   '<div id="rateBasis242"></div><p id="rateCount242" class="rt" role="status"></p>'+
+   '<div id="rateRows242"></div>'+(!migrationSession?link('market','تابلوی بازار و تنظیمات','secondary full mt'):'')+'</section>');
+  const picker=$('#rates242 select');
+  function draw(){
+   const c=picker.value,s=all.state,q=board[c],series=rows.filter(e=>e.currency===c);
+   const fullTime=t=>fd(t,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+   const info=q?(q.conflict?'اختلاف منابع · ':'')+(Market.today(q.at,Date.now())?'':'قدیمی · ')+fullTime(q.at)+' · '+esc(q.source):'نرخ بازار دریافت نشده است';
+   const ledgerTime=s.rateDates?.[c];
+   $('#rateBasis242').innerHTML='<div class="compare242">'+
+    '<div><small>آخرین نرخ بازار</small><b>'+(q?display(c,q.amount):'—')+'</b><small>'+info+'</small></div>'+
+    '<div><small>مبنای ارزش‌گذاری دفتر</small><b>'+(s.rates[c]?display(c,s.rates[c]):s.qty[c]?'بهای تمام‌شده':'بدون نرخ')+'</b>'+
+    '<small>'+(ledgerTime?fullTime(ledgerTime):'')+'</small></div></div>';
+   $('#rateCount242').textContent=series.length?fa(series.length)+' نرخ ثبت‌شده در دفتر · تغییر نسبت به ثبت قبلی همین ارز':'نرخی برای این ارز در دفتر ثبت نشده است.';
+   $('#rateRows242').innerHTML=series.slice(0,limit).map((e,i)=>{
+    const prior=series[i+1]?.amount;
+    const type=sourceIds(e.id)?.length?'انتقالی':!e.observed?'دستی':e.note?.startsWith('نرخ خودکار')?'خودکار':'دریافتی';
+    const delta=prior?Math.round((e.amount-prior)/prior*10000)/100:null;
+    const trend=delta===null?'':delta===0?'بدون تغییر':fa(Math.abs(delta))+'٪ '+(delta>0?'افزایش':'کاهش');
+    return link('detail:'+e.id,'<span><b>'+display(c,e.amount)+'</b><small>'+fullTime(e.at)+' · '+type+'</small></span>'+
+     '<span class="trend242">'+trend+I('next',16)+'</span>','rateRow242');
+   }).join('')+(limit<series.length?actionBtn('moreRates242','نمایش نرخ‌های قدیمی‌تر','secondary full mt'):'');
+   const more=$('#moreRates242');
+   if(more)more.onclick=()=>{const index=limit;limit+=30;draw();$('#rateRows242').children[index]?.focus()};
+  }
+  picker.onchange=()=>{limit=30;draw()};
+  $('#rateRows242').onclick=ev=>{
+   const btn=ev.target.closest('.rateRow242');if(!btn)return;
+   ev.stopPropagation();
+   const top=modal.scrollTop,c=picker.value,id=btn.dataset.do.slice(7);
+   detail(id);
+   const back=document.createElement('button');back.type='button';back.className='plain';back.textContent='بازگشت به تاریخچهٔ نرخ';
+   back.onclick=()=>{
+    historyView(c,limit);modal.scrollTop=top;
+    [...modal.querySelectorAll('.rateRow242')].find(x=>x.dataset.do===btn.dataset.do)?.focus({preventScroll:true});
+   };
+   modal.querySelector('.dialogBody').prepend(back);
+  };
+  draw();
+ }
  function tile(code){
   const q=board[code],current=q&&Market.today(q.at,Date.now());
   const time=q?(q.conflict?'اختلاف منابع · ':current?'':'قدیمی · ')+stamp(q.at):'بدون نرخ';
   const label=Market.labels[code]+(code==='GOLD18'?' · گرم':'');
-  return '<div class="marketTile"><span>'+label+'</span><b>'+(q?display(code,q.amount):'—')+'</b><small class="'+(current&&!q.conflict?'':'neg')+'">'+time+'</small></div>';
+  return '<div class="marketTile"><span>'+label+'</span><b>'+(q?display(code,q.amount):'—')+'</b><small class="'+(current&&!q.conflict?'':'neg')+'">'+time+'</small>'+basis(code)+'</div>';
  }
  function summary(){
   if(hidden||migrationSession)return '';
   const text=!enabled()?'دریافت دستی':automatic()?'به‌روزرسانی خودکار دفتر':'به‌روزرسانی خودکار تابلو';
   return '<section class="panel quotePanel"><div class="between"><h2>تابلوی بازار</h2>'+
     link('market','همه و تنظیمات '+I('next',16),'plain')+'</div><div class="quoteGrid">'+watch().map(tile).join('')+'</div>'+
-    '<small class="marketNote">'+text+' · وقت تهران</small><div class="rt" role="status">'+(detail||status)+'</div></section>';
+    '<small class="marketNote">'+text+' · وقت تهران</small><div class="rt" role="status">'+(boardMessage||status)+'</div>'+link('rateHistory',I('history',18)+'تاریخچهٔ نرخ ارز','plain rateLink242')+'</section>';
  }
  function paint(){
   if(!visible())return;
@@ -47,16 +101,16 @@ const MarketBoard=(()=>{
    const extra=q?.conflict?'اختلاف با منبع پشتیبان'+(q.other?' · '+display(c,q.other):''):
     c==='BTC'&&q&&board.USD&&[q,board.USD].every(x=>!x.conflict&&Market.today(x.at,Date.now()))?'حدود '+fa(Math.round(q.amount*board.USD.amount))+' تومان':'';
    return '<div class="marketLine"><div class="between"><b>'+Market.labels[c]+(c==='GOLD18'?' · هر گرم':'')+'</b><b>'+(q?display(c,q.amount):'—')+'</b></div>'+
-    '<small>'+desc+'</small>'+(extra?'<small class="'+(q.conflict?'neg':'')+'">'+extra+'</small>':'')+'</div>';
+    '<small>'+desc+'</small>'+basis(c)+(extra?'<small class="'+(q.conflict?'neg':'')+'">'+extra+'</small>':'')+'</div>';
   }).join('');
  }
  // Only public data and the throttle survive a short app switch.
  function pause(){
-  clearTimeout(alarm);flight?.controller.abort();flight=null;detail='';
+  clearTimeout(alarm);flight?.controller.abort();flight=null;boardMessage='';
  }
  function clear(){
   pause();
-  owner=null;live={};attempt=received=0;detail=status='';dirty=false;
+  owner=null;live={};attempt=received=0;boardMessage=status='';dirty=false;
  }
  function schedule(delay=600){
   clearTimeout(alarm);
@@ -79,7 +133,7 @@ const MarketBoard=(()=>{
  async function tick(){
   if(!interested()||modal.open)return;
   if(writing||flight)return schedule(1500);
-  if(!navigator.onLine){status='آفلاین · آخرین قیمت‌های ذخیره‌شده';detail='';paint();return schedule(60000)}
+  if(!navigator.onLine){status='آفلاین · آخرین قیمت‌های ذخیره‌شده';boardMessage='';paint();return schedule(60000)}
   if(!dirty&&delayUntilCheck())return schedule(Math.min(delayUntilCheck(),60000));
   const snapshot=record,slot=owner;
   if(!dirty||!Market.today(received,Date.now())||!delayUntilCheck())await refresh();
@@ -90,14 +144,14 @@ const MarketBoard=(()=>{
    const plans=Market.plan(all,live,Date.now(),record.events);
    const allowed=plans.filter(r=>r.auto);
    const review=plans.filter(r=>r.selectable&&!r.auto&&all.state.qty[r.code]);
-   if(review.length)detail='نیازمند تأیید در «همه و تنظیمات» · '+review.map(r=>Market.labels[r.code]).join('، ');
+   if(review.length)boardMessage='نیازمند تأیید در «همه و تنظیمات» · '+review.map(r=>Market.labels[r.code]).join('، ');
    if(allowed.length){
     try{
      await save([...snapshot.events,...entries(allowed,true)]);
      if(slot!==owner||studioLocked)return;
-     if(!detail)detail='نرخ دفتر به‌روز شد · '+allowed.map(r=>Market.labels[r.code]).join('، ');
-     if(!modal.open){render();if(page!=='exchange'&&!hidden)toast('ارزش روز ارزها به‌روز شد.')}
-    }catch{if(slot===owner)detail='ثبت خودکار تأیید نشد. دفتر را بررسی کنید.'}
+     if(!boardMessage)boardMessage='نرخ دفتر به‌روز شد · '+allowed.map(r=>Market.labels[r.code]).join('، ');
+     if(!modal.open)render();
+    }catch{if(slot===owner)boardMessage='ثبت خودکار تأیید نشد. دفتر را بررسی کنید.'}
    }
   }
   paint();schedule(60000);
@@ -105,7 +159,7 @@ const MarketBoard=(()=>{
  async function refresh(){
   if(flight)return flight.promise;
   const job={controller:new AbortController()};
-  flight=job;status='در حال دریافت…';detail='';paint();
+  flight=job;status='در حال دریافت…';boardMessage='';paint();
   job.promise=(async()=>{
    let result;
    try{result=await Market.load(job.controller.signal)}catch{result={prices:{},status:'unavailable'}}
@@ -134,7 +188,7 @@ const MarketBoard=(()=>{
   if(hidden)return toast('ابتدا نمایش ارقام را فعال کنید.');
   if(migrationSession)return toast('در پیش‌نمایش انتقال، دریافت نرخ غیرفعال است.');
   const snapshot=record,can=canSave(),manual=can||!blank||record?.transfer?.sample,selected=watch();
-  show('تابلوی بازار',
+  show('تابلوی بازار',link('rateHistory',I('history',18)+'تاریخچهٔ نرخ ارز و مبنای دفتر','secondary full rateLink242')+
    '<label class="checkLine"><input type="checkbox" id="autoBoard" '+(enabled()?'checked':'')+'>دریافت خودکار قیمت‌ها</label>'+
    (can?'<label class="checkLine mt"><input type="checkbox" id="autoLedger" '+(read(pref(),false)?'checked':'')+'>اعمال خودکار روی ارزهای موجود در این دفتر</label>':'')+
    '<p class="rt mt">تابلو هنگام باز شدن صرافی و هر ۳۰ دقیقه در زمان استفاده تازه می‌شود. زمان‌ها به وقت تهران است.</p>'+
@@ -197,7 +251,7 @@ const MarketBoard=(()=>{
      if(record!==snapshot||studioLocked||can&&!canSave())throw Error('دفتر تغییر کرد. دوباره بررسی کنید.');
      const chosen=choices.filter(({code})=>box.querySelector('input[value="'+code+'"]').checked);
      await save([...snapshot.events,...entries(chosen,false)]);
-     dirty=false;detail='';modal.close();render();toast('نرخ‌ها به‌روز شدند.');
+     dirty=false;boardMessage='';modal.close();render();toast('نرخ‌ها به‌روز شدند.');
     }catch(e){if($('#accessIssue'))$('#accessIssue').textContent=e.message}
    };
   }
@@ -217,5 +271,5 @@ const MarketBoard=(()=>{
  window.addEventListener('pageshow',()=>schedule());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else{paint();schedule()}});
  window.addEventListener('storage',e=>{if(e.key?.startsWith(root)&&e.key!==root+'prices'){clear();schedule();paint()}});
- return {open,summary,schedule,pause};
+ return {open,summary,schedule,pause,historyView};
 })();

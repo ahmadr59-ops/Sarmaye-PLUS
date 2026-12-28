@@ -1395,3 +1395,27 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  font-size:clamp(14px,4.7vw,1.05rem);text-align:start;font-variant-numeric:tabular-nums
 }
 .wideRow241 .runBal{white-space:normal}
+
+/* 24.2 — rate comparisons and book history */
+#date,#title{overflow-wrap:anywhere;white-space:normal}
+#nameBook242 input{width:100%}
+.rateLink242,.rateRow242,.trend242{display:flex;align-items:center;gap:8px}
+.rateLink242{min-height:44px;margin-block:6px;justify-content:center;flex-wrap:wrap}
+.marketTile .basis242,.marketLine .basis242{display:block;color:var(--blue);font-weight:600;line-height:1.75}
+.marketTile .basis242{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.marketTile,.marketLine .between{min-width:0;flex-wrap:wrap}
+.marketLine .between{gap:4px}
+.compare242{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:10px;margin:16px 0}
+.compare242>div{background:var(--surface-alt);border-radius:16px;padding:14px;min-width:0}
+.compare242>div:last-child{background:linear-gradient(125deg,#066957,#053438);color:white}
+.compare242 b,.compare242 small,.rateRow242 small{display:block}
+.compare242 b{font-size:1.1rem;line-height:1.85;margin:4px 0}
+.compare242 small,.rateRow242 small{color:var(--muted);font-size:.875rem;line-height:1.7}
+.compare242>div:last-child small{color:#dcfff6}
+#rates242 bdi,.marketTile bdi,.marketLine bdi{font-variant-numeric:tabular-nums;white-space:nowrap;display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}
+#rates242 .quoteUnit{font-size:.85rem;font-weight:500}
+.rateRow242{background:none;color:var(--ink);border-bottom:1px solid var(--line);border-radius:0;min-height:52px;padding:12px 0;width:100%;justify-content:space-between;text-align:start;flex-wrap:wrap}
+.rateRow242>span{min-width:0;max-width:100%}
+.trend242{color:var(--blue);font-size:.875rem;line-height:1.65}
+.rateRow242:focus-visible,.rateLink242:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#rates242 select{max-width:100%}

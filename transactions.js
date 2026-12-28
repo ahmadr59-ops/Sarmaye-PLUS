@@ -57,7 +57,7 @@ const Transactions=(()=>{
   return '<section class="panel activities txRecent"><div class="between"><h2>آخرین تراکنش‌ها</h2>'+link('page:transactions','مشاهدهٔ همه '+I('next',16),'plain')+'</div>'+
    (rows.length?rows.map(e=>rowView(e,'',null,true)).join(''):'<p class="rt">پس از اولین تراکنش، جزئیات آن را اینجا می‌بینید.</p>')+'</section>';
  }
- const include=e=>!configKinds.has(e.kind)&&!['budget','smsLink'].includes(e.kind);
+ const include=e=>!configKinds.has(e.kind)&&!['budget','smsLink','rate'].includes(e.kind);
  function origin(e){
   const sources=[];
   if(e.statementId)sources.push('صورت‌حساب');

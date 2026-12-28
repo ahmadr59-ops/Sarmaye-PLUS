@@ -65,7 +65,7 @@ function leaveMigration(redraw=true){
  }
 }
 function migrationBar(){
- if(!migrationSession)return record.transfer?plusBar():'';
+ if(!migrationSession)return '';
  return '<div class="migrationBar"><div><strong>دفتر مستقل · '+(migrationSession.sample?'نمونه':'موقت')+'</strong>'+
  '<small>تغییرات ذخیره نمی‌شوند</small></div><div>'+keepButton()+link('migrationReport','گزارش انتقال','plain')+
  link('leaveMigration','بازگشت به دفتر قبلی','secondary')+'</div></div>';
@@ -100,10 +100,6 @@ function savedLinks(){
  const list=[false,true].filter(sample=>vault.current(vault.plusKey(sample))!==null);
  return list.length?panel('Sarmaye PLUS',list.map(sample=>link('openPlus:'+(sample?'example':'import'),plusLabel(sample),'block full')).join('')):'';
 }
-function plusBar(){
- return '<div class="migrationBar"><div><strong>'+plusLabel(record.transfer.sample)+'</strong><small>رمزدار · روی این مرورگر</small></div>'+
- link('backups','پشتیبان و بازیابی','secondary')+'</div>';
-}
 function plusReport(){
  const t=record.transfer;
  if(!t)return;
@@ -128,7 +124,7 @@ function openPlus(sample){
  const dest=vault.plusKey(sample),text=vault.current(dest);
  if(text===null)return;
  const next=vault.parse(text,dest);
- try{localStorage.setItem(plusResume,dest)}catch{toast('دفعهٔ بعد از بخش بیشتر وارد شوید.')}
+ try{localStorage.setItem(plusResume,dest)}catch{toast('دفعهٔ بعد از تنظیمات وارد شوید.')}
  key=dest;blank=true;record=next;raw=text;page='home';period=30;
  modal.close();modal.replaceChildren();render();window.scrollTo(0,0);
 }
