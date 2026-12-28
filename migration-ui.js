@@ -145,7 +145,7 @@ function keepPlus(){
  const {data,sample,previous}=migrationSession;
  const plan=data.plan;
  if(vault.current(vault.plusKey(sample))!==null){
-   show('دفتر قبلاً ذخیره شده است','<p>برای جلوگیری از جایگزینی، این پیش‌نمایش جدا باقی می‌ماند. برای دیدن دفتر ذخیره‌شده، به دفتر قبلی برگردید و «بیشتر» را باز کنید.</p>'+link('close','ادامهٔ پیش‌نمایش','secondary full mt'));
+   show('دفتر قبلاً ذخیره شده است','<p>برای جلوگیری از جایگزینی، این پیش‌نمایش جدا باقی می‌ماند. برای دیدن دفتر ذخیره‌شده، به دفتر قبلی برگردید و «تنظیمات» را باز کنید.</p>'+link('close','ادامهٔ پیش‌نمایش','secondary full mt'));
    return;
  }
  const transfer={version:1,pricingVersion:2,reviewVersion:1,id:crypto.randomUUID(),sample,at:Date.now(),net:plan.net,count:plan.events.length,
@@ -182,7 +182,7 @@ function restorePlus(d){
  const next={events:d.events,transfer:d.transfer},sample=d.transfer.sample,dest=vault.plusKey(sample);
  vault.parse(JSON.stringify(next),dest);
  if(vault.current(dest)===null)return preparePlus(next,{raw,record},true);
- if(key!==dest)throw Error('ابتدا از «بیشتر» وارد «'+plusLabel(sample)+'» شوید و فایل را همان‌جا بررسی کنید.');
+ if(key!==dest)throw Error('ابتدا از «تنظیمات» وارد «'+plusLabel(sample)+'» شوید و فایل را همان‌جا بررسی کنید.');
  if(!vault.sameTransfer(record,next))throw Error('این فایل مربوط به انتقال دیگری است. دفتر فعلی تغییر نکرد.');
  reviewRestore(next.events,d.savedAt,'پشتیبان PLUS');
 }

@@ -48,7 +48,7 @@ const srv=http.createServer((req,res)=>{
   a.ok(await p.evaluate(()=>vault.direct()&&!JSON.stringify(localStorage).includes('آزمون خصوصی')));
   a.equal(await p.evaluate(async()=>{const d=await device.readDirect();return d.key.extractable}),false);
   console.log('PASS authenticated opt-in, non-extractable device key, direct cold navigation',engine,b.version());
-  await action('page:more');await action('csvExport:unified');
+  await action('page:hub');await action('page:reports');await action('csvExport:unified');
   a.equal(await p.isVisible('#csvBuild'),false);await p.fill('#currentPass',crypto.randomUUID());await send();
   await p.waitForFunction(()=>!document.querySelector('#accessForm button[type=submit]')?.disabled);
   a.equal(await p.isVisible('#csvBuild'),false);

@@ -1246,3 +1246,80 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  html:has(aside){scroll-padding-bottom:calc(6rem + env(safe-area-inset-bottom))}
  main{padding-bottom:calc(max(100px,6rem) + env(safe-area-inset-bottom))}
 }
+/* 24.0 · topic navigation */
+.sectionPath,.find24,.art24,.hub24 .tile24,.split24,.filters24{display:flex;align-items:center}
+.sectionPath{gap:6px;margin:-6px 0 10px;color:var(--muted);flex-wrap:wrap}
+.sectionPath .plain{padding:4px;min-height:44px}
+.sectionPath svg,.return24 svg{transform:rotate(180deg)}
+.sectionPath span:before{content:"/";margin-inline-end:12px}
+.hub24,#view[data-page=loans],#view[data-page=budgets],#view[data-page=reports]{max-width:760px;margin:auto}
+.find24{background:var(--surface);border:1px solid var(--border-input);border-radius:16px;gap:8px;color:var(--muted);padding:0 14px;margin:0 0 15px}
+.find24:focus-within{outline:2px solid var(--blue)}
+#findArea{background:none;color:var(--ink);border:0;outline:0;box-shadow:none;padding:9px 0;min-width:0;margin:0;height:52px;font:inherit}
+#findArea::placeholder{color:var(--muted);opacity:1}
+.tiles24{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.hub24 .tile24{position:relative;align-items:flex-start;justify-content:center;text-align:start;flex-direction:column;gap:4px;padding:15px 16px;border:1px solid var(--line);border-radius:21px;background:var(--surface);color:var(--ink);box-shadow:0 4px 12px #163c3505;line-height:1.55;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.tile24 b{font-size:1.05rem;font-weight:780}
+.tile24 small{font-weight:500;line-height:1.65}
+.tile24 small.neg{font-weight:750}
+.art24{width:44px;height:44px;border-radius:15px;justify-content:center;color:#006856;background:#daf5ec;margin-block-end:3px}
+.art24 path{fill:currentColor;fill-opacity:.12;fill-rule:evenodd}
+.loans .art24{color:#874508;background:#ffecd2}
+.exchange .art24{color:#6741ac;background:#ede6fd}
+.exchange .art24 path{fill:none}
+.property .art24{color:#265992;background:#e2effd}
+.budgets .art24{color:#a22c45;background:#ffeaef}
+.tile24:after{content:"";position:absolute;inset-inline-end:18px;top:31px;width:7px;height:7px;border:solid var(--muted);border-width:0 0 2px 2px;transform:rotate(45deg)}
+.hub24 .tile24:hover,.hub24 .tile24:focus-visible{border-color:var(--blue)}
+.hub24 .block,.filters24 button,.loanTabs button,#loans .plain{min-height:44px}
+.hub24 .block .badge{width:34px;height:34px;border-radius:12px}
+#view[data-page=reports]>.panel+.panel,#view[data-page=budgets]>.panel+.panel{margin-top:14px}
+.privacy24,.empty24{text-align:center;max-width:480px;margin:auto}
+.privacy24>svg,.empty24>.badge{margin:0 auto 15px}
+#loans{min-width:0;container:loans24 / inline-size;background:transparent;border:0;box-shadow:none;padding:0}
+#loans>.between{flex-wrap:wrap;gap:4px}
+.summary24{border-radius:22px;padding:18px 20px;background:radial-gradient(ellipse at 0 0,#116e60,transparent 80%),linear-gradient(125deg,#006453,#053437);color:white;line-height:1.65;overflow-wrap:anywhere}
+.summary24 small{color:#dcfff6}
+.dueTotal24{font-size:clamp(1.45rem,8cqi,2rem);font-weight:800;display:block;margin:4px 0 10px}
+.split24{border-top:1px solid #ffffff47;padding-top:12px;color:#dcfff6;font-size:.88rem;gap:12px;flex-wrap:wrap}
+.split24 div{flex:1 1 8rem;min-width:0}
+.split24 b{display:block;color:white;font-size:1.07rem}
+.loanTotals24{padding:6px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:10px 0}
+.loanTotals24 .line{flex-wrap:wrap;gap:4px;padding-block:9px}
+.filters24{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-radius:15px;background:var(--surface-alt);border:1px solid var(--line);padding:4px;margin:6px 0 12px}
+.filters24 button{padding:4px 0;color:var(--muted);font-size:.87rem;white-space:normal}
+.filters24 button[aria-pressed=true]{background:#006856;color:white;font-weight:700}
+#loans .loanRow{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;padding:0 12px 10px}
+#loans .loanCardTop,#loans .loanCardFoot{flex-wrap:wrap;gap:6px}
+#loans .loanCardMain{width:100%;text-align:start;white-space:normal}
+#loans .loanCardFoot{padding-bottom:0}
+#loans .loanCardFoot button{min-height:44px}
+#loans .loanKpis{flex-wrap:wrap}
+#modal.record24{width:100%;max-width:none;height:100dvh;max-height:100dvh;inset:0;border-radius:0;margin:0;background:var(--bg);padding:0}
+#modal.record24>.dialogHead{padding:max(10px,env(safe-area-inset-top)) max(16px,calc((100vw - 720px)/2)) 10px;background:var(--surface);gap:10px}
+#modal.record24>.dialogBody{max-width:760px;margin:auto;padding:16px 16px calc(38px + env(safe-area-inset-bottom))}
+#modal.record24 .return24{min-height:44px;white-space:nowrap;flex-shrink:0}
+#modal.record24 .loanTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));overflow:visible}
+#modal.record24 .loanTabs button{white-space:normal;min-height:44px}
+#modal.record24 .leaseCard{background:var(--surface)}
+#modal.record24 .line{flex-wrap:wrap}
+:is(.hub24,#loans,.sectionPath,.record24) button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@container loans24 (max-width:19rem){
+ .filters24{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #loans .loanKpis{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:365px){
+ .tiles24{gap:8px}
+ .hub24 .tile24{padding:12px 10px;border-radius:16px}
+ .tile24 b{font-size:.95rem}
+ .summary24{padding:14px}
+}
+@media(prefers-reduced-motion:no-preference){.tile24:active{transform:scale(.985)}}
+
+.filters24 button{border-radius:11px}
+#loans .loanRow{padding-top:10px}
+#loans .loanKpis>div{min-width:0;overflow-wrap:anywhere}
+#loans .loanCardTop>.right{flex-wrap:wrap}
+#modal.record24 .loanHeroTop{flex-wrap:wrap}
+#modal.record24 .loanTabs button{padding-inline:6px}
+#modal.record24 .loanCardFoot,.sectionPath{line-height:1.55}

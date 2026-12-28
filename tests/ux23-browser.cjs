@@ -19,10 +19,17 @@ const server=http.createServer((q,r)=>{
   await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
   p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(3600);
   await p.goto(url);await p.waitForSelector('#bootNotice',{state:'detached'});
-  if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:mode==='big'?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now(),id:'A',name:'آزمون'}]})}:books});
+  const expanded=JSON.parse(books['studio.practice.2']);
+  if(mode==='many'){
+   const at=expanded.events[0].at;
+   expanded.events.unshift(...Array.from({length:13},(_,i)=>({id:'extra'+i,kind:'newAccount',amount:0,at,name:'حساب آزمایشی '+i})));
+   expanded.events.push({id:'done',kind:'loan',name:'وام بسته',at,account:'A',amount:100000,term:1,principal:100000,start:{y:1405,m:4,d:25}},
+    {id:'donePay',kind:'payment',at,account:'A',amount:100000,part:100000,loan:'done',paidBefore:0});
+  }
+  if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:mode==='many'?{...books,'studio.practice.2':JSON.stringify(expanded)}:mode==='big'?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now(),id:'A',name:'آزمون'}]})}:books});
   await p.evaluate(()=>document.fonts.ready)
  }
- const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:property','page:exchange'].includes(k)&&!await p.locator('.assetSections:visible').count())await act('page:finance');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
+ const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await act('page:hub');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
  const snap=async id=>{if(out){await p.waitForTimeout(120);await p.screenshot({path:path.join(out,engine+'-'+id+'.png'),animations:'disabled'})}};
  const check=async(i,fn,w,h,mode,theme)=>{
   try{await open(w,h,mode,theme);await fn();await snap(i);console.log('PASS',i)}
@@ -39,6 +46,70 @@ const server=http.createServer((q,r)=>{
  });
  try{
  const snapshot=()=>p.evaluate(()=>JSON.stringify([record.events,all.summary,all.state]));
+ await check('hub-15-accounts',async()=>{
+  await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
+  const before=await snapshot();
+  await click('#nav [data-do="page:hub"]');
+  assert.equal(await p.locator('.tile24').count(),6);
+  assert.match(await text('.tile24.finance'),/۱۵ حساب/);
+  const a=await p.locator('.tile24.finance').boundingBox(),l=await p.locator('.tile24.loans').boundingBox();
+  assert(l.y===a.y&&l.x<a.x&&l.y+l.height<(await p.locator('#nav').boundingBox()).y);
+  await click('.tile24.loans');
+  assert.match(await text('.dueTotal24'),/۴۸٬۰۰۰٬۰۰۰/);
+  assert.match(await text('.split24'),/۴۰٬۰۰۰٬۰۰۰/);
+  assert.match(await text('.split24'),/۸٬۰۰۰٬۰۰۰/);
+  for(const [key,n] of [['all',2],['active',1],['closed',1],['late',1]]){
+   await click('[data-filter24="'+key+'"]');assert.equal(await p.locator('.loanCard:visible').count(),n)
+  }
+  assert.equal(await snapshot(),before);
+ },390,844,'many');
+ await check('hub-search',async()=>{
+  const before=await snapshot();await act('page:hub');
+  await p.fill('#findArea','قسط');assert.match(await text('#matches24'),/جدول و سوابق اقساط/);
+  await click('#matches24 [data-do=pickLoan]');await click('dialog [data-do="form:payment:ln"]');
+  assert(await p.isVisible('#pay'));await act('close');
+  for(const keyword of ['گزارش ملک','گزارش املاک','گزارش ملک‌ها']){
+   await p.fill('#findArea',keyword);
+   assert(await p.isVisible('#matches24 [data-do=propReport]'));
+  }
+  await p.fill('#findArea','وام‌ها');assert(await p.isVisible('#matches24 [data-do="page:loans"]'));
+  await p.fill('#findArea','غيرموجود');assert.match(await text('#matches24'),/پیدا نشد/);
+  await p.fill('#findArea','قسط');assert.equal(await snapshot(),before);
+ });
+ await check('hub-privacy',async()=>{
+  const before=await snapshot();await act('page:more');await act('privacy');await act('curtain');
+  for(const key of ['hub','transactions','home']){
+   await act('page:'+key);assert(await p.isVisible('.privacy24'));
+   assert.doesNotMatch(await text('main'),/وام الف|آزمایش|۶۷٬۱۴۰|۸۹٬۷۴۰/);
+  }
+  await act('curtain');assert.match(await text('.dailyHero'),/آزمایش الف/);
+  await act('eye');await act('page:hub');assert.doesNotMatch(await text('.tiles24'),/معوق|حساب فعال/);
+  assert.equal(await snapshot(),before);
+ });
+ await check('loan-history',async()=>{
+  const before=await snapshot();await act('page:loans');await act('loanDetail:ln');
+  assert(await p.isVisible('#modal.record24'));
+  await p.focus('[data-loan-tab=unpaid]');await p.keyboard.press('ArrowLeft');
+  assert.equal(await p.getAttribute('[data-loan-tab=overdue]','aria-selected'),'true');
+  await snap('schedule24');await p.goBack();await p.waitForSelector('dialog[open]',{state:'detached'});
+  assert(await p.isVisible('#loans'));await p.goBack();await p.waitForSelector('.tiles24');
+  assert.equal(await snapshot(),before);
+ });
+ await check('loan-shortcut',async()=>{
+  const before=await snapshot();await act('page:more');await act('shortcutSettings');
+  await p.selectOption('[name=slot0]','loans');await p.selectOption('[name=slot1]','payment');
+  await click('#homeChoices button.primary');await act('page:home');
+  await click('.shortcut[data-do="page:loans"]');assert(await p.isVisible('#loans'));
+  await act('page:home');await act('pickLoan');assert.match(await text('dialog'),/وام الف/);
+  await act('close');assert.equal(await snapshot(),before);
+ });
+ await check('hub-dark-zoom',async()=>{
+  await p.evaluate(()=>document.documentElement.style.fontSize='200%');
+  for(const key of ['hub','loans','reports','budgets']){
+   await act('page:'+key);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),key);
+  }
+  await act('page:hub');
+ },320,680,'normal','dark');
  await check('home-status',async()=>{
   const before=await snapshot();
   await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
@@ -97,7 +168,7 @@ const server=http.createServer((q,r)=>{
    })),k);
   }
  },320,680);
- await check('UX01',async()=>{await finance();const s=await text('.loanRow');assert(!s.includes('<bdi'));assert(s.includes('۱۴۰۵/۵/۲۵'))});
+ await check('UX01',async()=>{await act('page:loans');const s=await text('.loanRow');assert(!s.includes('<bdi'));assert(s.includes('۱۴۰۵/۵/۲۵'))});
  await check('UX02',async()=>{assert(await p.locator('.figure bdi').first().evaluate(e=>{const r=e.getBoundingClientRect();return e.innerText==='۹۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹٫۹'&&r.height<parseFloat(getComputedStyle(e).fontSize)*2&&r.left>=0&&r.right<=innerWidth}))},320,680,'big');
  await check('UX03',async()=>{await act('form:transfer');assert(await p.isVisible('[name=fee]'));await p.fill('#entry [name=amount]','۱۱۵۰۰۰۰');await p.fill('[name=fee]','۹۲۰۰');await click('#entry button.primary');assert.match(await text('#review23'),/۱٬۱۵۹٬۲۰۰/);assert.equal(await net(),671408878);await click('#accept23');await p.waitForFunction(()=>all.rows.length===13);assert.equal(await net(),671316878)});
  await check('UX04',async()=>{assert(await contrast('.attention')>=4.5)},390,844,'normal','dark');
@@ -113,7 +184,7 @@ const server=http.createServer((q,r)=>{
  await check('UX13',async()=>{await finance();await act('form:newAccount');await click('dialog form button.primary');assert.match(await text('dialog [role=alert]:visible'),/نام/)});
  await check('UX14',async()=>{assert(await p.isVisible('#tools [data-do=backups]'));await act('backups');assert.match(await text('dialog[open]'),/صندوق پیامک/)});
  await check('UX15',async()=>{await act('page:more');await act('stmtImport');const send=async data=>p.setInputFiles('#stmtFile',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});let rows=Array.from({length:121},(_,i)=>({date:'1405/10/05',amount:i+1}));await send({rows});await p.waitForSelector('#problem:not(:empty)');assert.match(await text('#problem'),/اصلاح/);await send({rows,unit:'toman'});await p.waitForSelector('#stmtCommit');assert.match(await text('#stmtCommit'),/۱۲۱/);await p.uncheck('[data-stmt-i]:checked >> nth=0');assert.match(await text('#stmtCommit'),/۱۲۰/)});
- await check('UX16',async()=>{await finance();await act('form:loan');assert.match(await text('dialog[open]'),/۱[. ·].*قرارداد/);assert.match(await text('dialog[open]'),/۲[. ·].*اقساط/)});
+ await check('UX16',async()=>{await act('page:loans');await act('form:loan');assert.match(await text('dialog[open]'),/۱[. ·].*قرارداد/);assert.match(await text('dialog[open]'),/۲[. ·].*اقساط/)});
  await check('UX17',async()=>{await finance();assert(await p.isVisible('[data-do=stmtImport]'));assert(await p.isVisible('[data-do="csvExport:finance"]'))});
  await check('UX18',async()=>{await finance();await act('budget');await p.fill('#budget [name=category]','خانه');await p.fill('#budget [name=amount]','۰');await click('#budget button.primary');assert.match(await text('dialog[open]'),/تأیید حذف/);assert.equal(await p.evaluate(()=>all.rows.length),12)});
  await check('UX19',async()=>{await act('page:exchange');await act('orderDetail:ord');assert.match(await text('dialog[open]'),/پیش‌پرداخت/);assert.match(await text('dialog[open]'),/USD/)});
@@ -133,7 +204,7 @@ const server=http.createServer((q,r)=>{
   await p.waitForFunction(()=>all.rows.length===14);assert.equal(await net(),668908868);
  });
  await check('loan-preview',async()=>{
-  await finance();await act('form:loan');
+  await act('page:loans');await act('form:loan');
   await p.fill('[name=name]','وام آزمایشی');await p.fill('[name=term]','۳');await p.fill('[name=amount]','۲۰۰۰۰۰');
   assert.match(await text('#plan'),/۶۰۰٬۰۰۰/);assert.match(await text('#plan'),/ماندهٔ اصل/);
  });
@@ -154,7 +225,7 @@ const server=http.createServer((q,r)=>{
   await p.evaluate(()=>document.documentElement.style.fontSize='200%');
   assert(await p.locator('.figure bdi').first().evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.getBoundingClientRect().left>=0));
  });
- for(const width of [320,390,1440])await check('layout-'+width,async()=>{for(const k of ['home','transactions','finance','exchange','property','more']){await act('page:'+k);await snap(width+'-'+k);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}},width,width>500?1000:844);
+ for(const width of [320,390,1440])await check('layout-'+width,async()=>{for(const k of ['home','transactions','hub','loans','finance','exchange','property','budgets','reports','more']){await act('page:'+k);await snap(width+'-'+k);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}},width,width>500?1000:844);
  assert.deepEqual(errors,[]);
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e.message.slice(0,200));process.exitCode=1});

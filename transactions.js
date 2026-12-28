@@ -40,14 +40,14 @@ const Transactions=(()=>{
  }
  const assets=['finance','exchange','property'];
  function nav(current){
-  const tab=(id,ic,title)=>link('page:'+id,I(ic,23)+title,(current===id||id==='finance'&&assets.includes(current))?'on':'');
+  const tab=(id,ic,title)=>link('page:'+id,I(ic,23)+title,(current===id||id==='hub'&&[...assets,'loans','budgets','reports'].includes(current))?'on':'');
   return tab('home','home','خانه')+tab('transactions','list','تراکنش‌ها')+
    link('add','<span>'+I('add',23)+'</span>ثبت','txAdd','ثبت جدید')+
-   tab('finance','finance','دارایی‌ها')+tab('more','more','بیشتر');
+   tab('hub','more','بخش‌ها')+tab('more','settings','تنظیمات');
  }
  function sections(current){
-  if(!assets.includes(current))return '';
-  return '<div class="assetSections" role="group" aria-label="بخش‌های دارایی">'+assets.map(k=>'<button type="button" data-do="page:'+k+'" aria-pressed="'+(current===k)+'" class="'+(current===k?'isActive':'')+'">'+I(k,19)+(k==='finance'?'حساب‌ها':pages[k])+'</button>').join('')+'</div>';
+  if(![...assets,'loans','budgets','reports'].includes(current))return '';
+  return '<div class="sectionPath">'+link('page:hub',I('next',18)+'بخش‌ها','plain','بازگشت به بخش‌ها')+'<span>'+pages[current]+'</span></div>';
  }
  function recent(){
   const rows=[];

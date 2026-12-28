@@ -28,7 +28,10 @@ const server=http.createServer((req,res)=>{
    t.setDefaultTimeout(4000);await t.goto(url);await t.waitForSelector('#bootNotice',{state:'detached'});return t;
   }
   const action=async k=>{
-   if(['page:property','page:exchange'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count())await action('page:finance');
+   const hub=await p.locator('#nav [data-do="page:hub"]').count();
+   if(hub&&['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await action('page:hub');
+   if(hub&&k==='form:loan'&&!await p.locator('[data-do="form:loan"]:visible').count())await action('page:loans');
+   if(hub&&k==='sms'&&!await p.locator('[data-do=sms]:visible').count())await action('page:finance');
    await p.locator('[data-do="'+k+'"]:visible').first().click();
   };
   const card=k=>p.locator('[data-action="'+k+'"]').first().click();
@@ -50,7 +53,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -79,7 +82,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۳٫۲');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۰');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -96,7 +99,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 23.2 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 24.0 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -396,7 +399,7 @@ const server=http.createServer((req,res)=>{
    const stopped=requests.length;
    await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await action('sms');await inbox.nth(1).waitFor();
    assert.equal(requests.length,stopped);assert.equal(await snapshot(),snap);
-   await sub('close');await action('page:finance');await action('form:loan');
+   await sub('close');await action('page:loans');await action('form:loan');
    await fill({name:'وام آزمایش',amount:15000,term:3});await submit();await sub('close');
    await action('sms');await p.locator('dialog summary').first().click();await p.fill('#pasteText','پرداخت قسط ۱۵۰۰۰ تومان\n'+now);
    await p.click('#messageForm button.primary');await p.selectOption('[name=account]',src);
@@ -549,7 +552,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۳٫۲/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۰/);await sub('close');
   await action('switch');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -570,7 +573,7 @@ const server=http.createServer((req,res)=>{
   await p.fill('#query','خوراك');await p.waitForFunction(()=>document.querySelectorAll('#results .item').length===1);
   await p.click('#results .item');await p.click('#backResults');assert.equal(await p.inputValue('#query'),'خوراك');
   await p.click('#clearFilters');assert.equal(await p.inputValue('[name=pickKind]'),'');await sub('close');
-  await action('page:finance');await action('form:loan');
+  await action('page:loans');await action('form:loan');
   await fill({name:'وام آزمون',amount:200000,term:3});await submit();await sub('close');
   await p.locator('.loanRow [data-do^="form:payment:"]').click();await p.waitForSelector('#pay');await sub('close');
   await action('page:home');await p.locator('.dueRow').first().click();await p.waitForSelector('#pay');
@@ -641,7 +644,7 @@ const server=http.createServer((req,res)=>{
   console.log('Passed FX, rials, correction, rent guard, partner payment, lease closure');
   for(const w of [320,390,768,1024,1366]){
    await p.setViewportSize({width:w,height:844});
-   for(const k of ['home','finance','exchange','property','more']){
+   for(const k of ['home','hub','loans','finance','exchange','property','budgets','reports','more']){
     await action('page:'+k);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),w+' '+k);
    }
@@ -909,7 +912,7 @@ const server=http.createServer((req,res)=>{
    // Synthetic overpayment and universal backup/restore
    p=await fresh(320);await action('security');await secure();
    await action('form:newAccount');await fill({name:'بانک رفاه ۱',amount:'20000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
-   await action('page:finance');await action('form:loan');
+   await action('page:loans');await action('form:loan');
    await fill({name:'بانک رفاه ۱',amount:'1000000',term:'10'});await submit();await p.waitForSelector('.loanRingWrap');await sub('close');
    const now=await p.evaluate(()=>Object.values(Book.localDay()).join('/'));
    await action('sms');
@@ -939,7 +942,7 @@ const server=http.createServer((req,res)=>{
    await sub('close');
    // Test single-installment overpayment even > remaining total
    const leftNow=await p.evaluate(()=>Book.period(Object.values(all.state.loans)[0]).left);
-   await action('page:finance');await p.locator('.loanRow [data-do^="form:payment:"]').first().click();
+   await action('page:loans');await p.locator('.loanRow [data-do^="form:payment:"]').first().click();
    await p.waitForSelector('#pay');
    await fill({amount:String(leftNow+50000)});
    assert.ok(await p.isVisible('#excessBox'));
@@ -1095,7 +1098,7 @@ const server=http.createServer((req,res)=>{
    await action('form:newAccount');await fill({name:'بانک اصلی',amount:'200000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
    await action('form:newAccount');await fill({name:'بانک دوم',amount:'50000000'});await submit();await p.waitForSelector('.accHeroHead');await sub('close');
    const acc2=await p.evaluate(()=>Object.keys(accounts)[1]);
-   await action('page:finance');await action('form:loan');
+   await action('page:loans');await action('form:loan');
    assert.equal(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth),true);
    await fill({name:'وام ۳۶ ماهه',amount:'1000000',totalCount:'36',paidBeforeCount:'14'});
    assert.equal(await p.inputValue('#setup [name=term]'),'۲۲');
