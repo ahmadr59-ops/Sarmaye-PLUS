@@ -1,6 +1,6 @@
 'use strict';
 const PlusOffline=(()=>{
- const version='23.1';
+ const version='23.2';
  const independent=()=>navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches===true;
  const scope=new URL('./',location.href).href,worker=new URL('sw.js',scope).href;
  const publicApp=scope==='https://ahmadr59-ops.github.io/Sarmaye-PLUS/';
@@ -55,7 +55,7 @@ const PlusOffline=(()=>{
  }
  // RC1 shares the semantic version, but predates the statement safeguards.
  const rollback=info=>older(info.version)||(info.version===version&&info.revision==='52fb5b049157fc9b23d38466');
- const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۳٫۱ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
+ const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۳٫۲ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
  const watched=new WeakSet(),warned=new WeakSet();
  function watch(r){
    if(!r||r.scope!==scope||watched.has(r))return;
@@ -149,7 +149,7 @@ const PlusOffline=(()=>{
  function panel(){
    const installed=independent();
    const guide='<ol><li>در Safari روی اشتراک‌گذاری بزنید.</li><li>گزینهٔ <bdi>Add to Home Screen</bdi> را انتخاب کنید. اگر <bdi>Open as Web App</bdi> را دیدید، آن را روشن کنید و <bdi>Add</bdi> را بزنید.</li><li>از آیکون PLUS وارد شوید و همان‌جا «آماده‌سازی آفلاین» را بزنید.</li></ol>';
-   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۳٫۱ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
+   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۳٫۲ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
     (installed?'':'<details open><summary>افزودن به صفحهٔ اصلی آیفون</summary>'+guide+'</details>')+
     '<div class="leaseCard"><div id="offlineState" role="status" aria-live="polite"></div><small id="plusNetwork"></small>'+
     '<button type="button" class="primary full mt" id="prepareOffline">آماده‌سازی آفلاین</button></div>'+

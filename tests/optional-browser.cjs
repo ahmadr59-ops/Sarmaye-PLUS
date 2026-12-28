@@ -12,7 +12,7 @@ const srv=http.createServer((req,res)=>{
  res.setHeader('Content-type',files[file].mime);res.end(Buffer.from(files[file].body,'base64'));
 });
 (async()=>{
- const b=await require('playwright')[engine].launch(),errors=[];
+ const b=await require('playwright')[engine].launch(engine==='chromium'&&process.env.CHROME?{executablePath:process.env.CHROME}:{}),errors=[];
  try{
   await new Promise(resolve=>srv.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+srv.address().port+'/',pw=crypto.randomUUID(),backup=crypto.randomUUID();

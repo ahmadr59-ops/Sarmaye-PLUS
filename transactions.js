@@ -71,6 +71,7 @@ const Transactions=(()=>{
   return '<bdi dir="ltr">'+(n<0n?'−':sign&&n>0n?'+':'')+fa(abs/10n)+(abs%10n?'٫'+fa(abs%10n):'')+'</bdi>';
  }
  function rowView(e,account,map,compact=false){
+  if(hidden&&compact)return link('detail:'+e.id,'<span class="txMark">'+I(art(e.kind),20)+'</span><span class="txLabel"><b>'+types[e.kind]+'</b><small>'+fd(e.at)+'</small></span><span class="txAmount">••••••</span>','txRow');
   const transfer=internal(e),dest=transfer&&e.to===account;
   const n=dest?B.toRials(e.amount):B.toRials(e.diff.flow||0);
   const balance=map?.get(e.id);
@@ -99,7 +100,8 @@ const Transactions=(()=>{
   return '<div id="txPage"><section class="panel txPanel" aria-label="جست‌وجو و گردش">'+
    '<div class="txSearch">'+I('search',21)+'<input type="search" id="txQuery" aria-label="جست‌وجوی تراکنش‌ها" placeholder="شرح، حساب یا مبلغ به تومان" autocomplete="off"></div>'+
    '<div class="txTypes" role="group" aria-label="نوع گردش">'+Object.entries({all:'همه',in:'واریز',out:'برداشت',move:'انتقال'}).map(([v,n])=>'<button type="button" data-flow="'+v+'" aria-pressed="'+(v==='all')+'">'+n+'</button>').join('')+'</div>'+
-   '<div class="txDates"><button type="button" id="txPrev" aria-label="ماه قبل">'+I('next',20)+'</button><button type="button" id="txMonth"></button><button type="button" id="txNext" aria-label="ماه بعد">'+I('next',20)+'</button></div>'+
+   '<div class="txDates"><button type="button" id="txPrev" aria-label="رفتن به ماه پیشین">'+I('next',20)+'</button><button type="button" id="txMonth"></button><button type="button" id="txNext" aria-label="ماه بعد">'+I('next',20)+'</button></div>'+
+   '<div class="txPresets" role="group" aria-label="بازهٔ سریع">'+['امروز','۷ روز اخیر','این ماه','ماه قبل'].map((label,i)=>'<button type="button" data-span="'+i+'" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
    '<div id="txTotals"></div><small id="txExplain"></small>'+
    '<details id="txOptions"><summary>فیلترهای بیشتر</summary><div class="fieldPair">'+
    select('txBank','حساب',{'':'همهٔ حساب‌ها',...Object.fromEntries(Object.entries(accounts).map(([k,v])=>[esc(k),v]))})+select('txKind','نوع ثبت',{'':'همه',...Object.fromEntries([...typesInUse].map(k=>[k,types[k]]))})+'</div><div class="fieldPair">'+
@@ -157,6 +159,16 @@ const Transactions=(()=>{
   resetFields();
   const current=bucket(Date.now(),'month'),last=rows.length?Math.min(current,bucket(rows.at(-1).at,'month')):current;
   let month=null,dir='all',limit=50,timer;
+  const presets=[...root.querySelectorAll('[data-span]')];
+  const jalali=day=>{const d=civil(day);return [d.y,d.m,d.d].join('/')};
+  const dayNow=()=>B.dayNumber(Date.now());
+  for(const btn of presets)btn.onclick=()=>{
+   if(btn.getAttribute('aria-pressed')==='true')return setMonth(null);
+   const i=Number(btn.dataset.span);
+   if(i>=2)return setMonth(i===2?current:current-1);
+   const day=dayNow();
+   month=null;from.value=jalali(day-(i===1?6:0));to.value=jalali(day);refresh();
+  };
   const setDirection=value=>{
    dir=value;
    for(const el of root.querySelectorAll('[data-flow]'))el.setAttribute('aria-pressed',String(el.dataset.flow===value));
@@ -165,8 +177,11 @@ const Transactions=(()=>{
    if(studioLocked||!root.isConnected)return;
    clearTimeout(timer);
    const id=bank.value,query=normalize(q.value),custom=!!(from.value||to.value),mode=group.value;
+   const day=dayNow();
+   const selected=month===current?2:month===current-1?3:to.value===jalali(day)?(from.value===to.value?0:from.value===jalali(day-6)?1:-1):-1;
+   presets.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===selected)));
    const filterLabels=[bank,kind,cat,source,sort,group].filter(el=>el.value!==defaults.get(el)&&!(el===group&&['high','low'].includes(sort.value))).map(el=>el.selectedOptions[0].textContent);
-   find('#txMonth').textContent=custom?'بازهٔ دلخواه ×':month===null?'همهٔ تاریخ‌ها':monthName(month)+' ×';
+   find('#txMonth').textContent=custom?(presets[selected]?.textContent||'بازهٔ دلخواه')+' ×':month===null?'همهٔ تاریخ‌ها':monthName(month)+' ×';
    find('#txMonth').setAttribute('aria-label',find('#txMonth').textContent.replace(' ×','')+'، '+(month===null&&!custom?'انتخاب ماه جاری':'نمایش همهٔ تاریخ‌ها'));
    find('#txNext').disabled=month!==null&&month>=current;
    find('#txPrev').disabled=month!==null&&month<=12000;
