@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.4</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.5</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -64,26 +64,7 @@ function chosenShortcuts(){
  }catch{}
  return null;
 }
-function shortcutSettings(){
- const defaults=homeOptions.slice(0,4),selected=chosenShortcuts()||defaults;
- const options=Object.fromEntries(homeOptions.map(k=>[k,shortcutLabels[k]]));
- show('میان‌برهای خانه','<p class="rt">چهار میان‌بر را به ترتیب از راست انتخاب کنید. تنظیم برای این دستگاه است. بدون حساب دوم، «حساب جدید» جای ثبت انتقال را می‌گیرد.</p>'+
-  '<form id="homeChoices">'+selected.map((k,i)=>select('slot'+i,'جایگاه '+fa(i+1),options,k)).join('')+
-  '<p class="neg" role="alert"></p><div class="actions"><button type="submit" class="primary">ذخیرهٔ ترتیب</button><button type="button" class="secondary" id="defaultChoices">بازگشت به پیش‌فرض</button></div></form>');
- const f=$('#homeChoices');
- function saveChoices(keys){
-  try{if(keys)localStorage.setItem(shortcutKey,JSON.stringify(keys));else localStorage.removeItem(shortcutKey)}
-  catch{f.querySelector('[role=alert]').textContent='ذخیرهٔ تنظیم روی این دستگاه ممکن نیست.';return}
-  modal.close();render();$('#view [data-do=shortcutSettings]')?.focus();toast('میان‌برها به‌روز شدند.');
- }
- $('#defaultChoices').onclick=()=>saveChoices(null);
- f.onsubmit=e=>{
-  e.preventDefault();
-  const keys=[...f.querySelectorAll('select')].map(el=>el.value);
-  if(new Set(keys).size!==4){f.querySelector('[role=alert]').textContent='برای هر جایگاه یک گزینهٔ متفاوت انتخاب کنید.';return}
-  saveChoices(keys);
- };
-}
+// Keep existing device choices read-only when upgrading.
 function quickButtons(keys){
  const custom={loans:['page:loans','loan'],payment:['pickLoan','calendar'],finance:['page:finance','finance'],cheques:['chequesView','list'],report:['report','chart'],liquidity:['liquidity','rate'],deals:['openDeals','exchange']};
  const tones={loans:'amber',payment:'amber',expense:'rose',income:'teal',buy:'purple',sell:'purple',rent:'amber',repair:'amber',budget:'teal',sms:'neutral',add:'neutral'};
@@ -162,22 +143,7 @@ function summaryAmount(v,exact=displayPrefs().exact){
  if(Math.abs(v)<1)return v<0?'منفی، کمتر از ۱':'کمتر از ۱';
  return '≈ '+fa(Math.sign(v)*Math.round(Math.abs(v)));
 }
-function displayOptions(){
- const prefs=displayPrefs();
- const fields=[['quick','ماندهٔ دو حساب اول'],['dues','سایر سررسیدها'],['budget','خلاصهٔ بودجه'],['allocation','ترکیب دارایی‌ها'],['trend','تغییرات دوره']];
- const toggle=([id,text])=>'<label class="pref244"><input type="checkbox" name="'+id+'" '+(prefs[id]?'checked':'')+'>'+text+'</label>';
- show('چیدمان خانه و نمایش','<form id="display244"><h3>نمایش روی این دستگاه</h3>'+
-  toggle(['large','نوشته‌های درشت‌تر'])+toggle(['exact','نمایش دقیق اعشار در خلاصه‌ها'])+
-  '<p class="rt">علامت ≈ یعنی مبلغ خلاصه گرد شده است. در جزئیات، ثبت و خروجی، مبلغ دقیق حفظ می‌شود.</p>'+
-  '<h3 class="mt">صفحهٔ اصلی</h3>'+select('recent','تعداد آخرین تراکنش‌ها',{3:'۳',5:'۵',10:'۱۰'},String(prefs.recent))+
-  fields.map(toggle).join('')+'<button type="submit" class="primary full mt">ذخیرهٔ نمایش</button></form>');
- $('#display244').onsubmit=e=>{
-  e.preventDefault();const f=e.currentTarget.elements;
-  const next=Object.fromEntries(Object.keys(prefs).map(k=>[k,k==='recent'?Number(f[k].value):f[k].checked]));
-  try{localStorage.setItem(displayKey244,JSON.stringify(next))}catch{return toast('ذخیرهٔ تنظیمات ممکن نیست.')}
-  modal.close();render();$('#view [data-do=displayOptions]')?.focus();toast('تنظیمات نمایش ذخیره شد.');
- };
-}
+function displayOptions(){Settings245.display()}
 function overview(){
  if(blank&&!all.rows.length)return startScreen();
  const s=all.state;
@@ -222,7 +188,7 @@ function nameBook(){
  if(migrationSession||!blank||record.transfer?.sample)return;
  if(hidden)return toast('ابتدا نمایش اطلاعات را فعال کنید.');
  const slot=aliasKey();
- show('نام نمایشی دفتر','<form id="nameBook242"><label>نام روی این دستگاه<input name="alias" maxlength="24" autocomplete="off" placeholder="'+bookLabel()+'" value="'+esc(bookAlias())+'"></label>'+
+ show('نام نمایشی دفتر','<form id="nameBook242"><label>نام روی این دستگاه<input name="alias" maxlength="24" autocomplete="off" placeholder="'+(record.transfer?'دفتر دوم':'دفتر شخصی')+'" value="'+esc(bookAlias())+'"></label>'+
   '<p class="rt">این نام فقط در تنظیمات محلی مرورگر، خارج از دفتر رمزدار، می‌ماند. از اطلاعات حساس استفاده نکنید. برای بازگشت به نام پیش‌فرض، کادر را خالی بگذارید.</p>'+
   '<p role="alert" class="neg"></p><button class="primary full" type="submit">ذخیرهٔ نام</button></form>');
  $('#nameBook242').onsubmit=e=>{
@@ -234,37 +200,12 @@ function nameBook(){
   modal.close();render();$('#view [data-do=nameBook]')?.focus({preventScroll:true});toast('نام نمایشی دفتر به‌روز شد.');
  };
 }
-function morePage(){
- const trial=!!migrationSession,saved=!!record.transfer;
- const files=[['balAudit','check','تطبیق مانده با بانک'],['stmtImport','import','ورود گروهی صورت‌حساب (JSON)']];
- const tools=[['offline','device','نصب و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۴']];
- const previousName=saved&&!trial&&usePersonal()?savedAlias('studio.practice.2',null):'';
- const books=trial?[['leaveMigration','reset','بازگشت به دفتر قبلی']]:saved?[['leavePlus','reset','بازگشت به دفتر قبلی'+(previousName?' · '+esc(previousName):'')]]:
- [['switch','exchange',blank?'مشاهدهٔ دفتر نمونه':'بازگشت به دفتر شخصی'],...(!blank?[['reset','reset','بازنشانی دفتر نمونه']]:[])];
- if(!trial&&blank&&!record.transfer?.sample)books.unshift(['nameBook','settings','نام نمایشی دفتر']);
- const storage=[['security','lock','قفل و ورود سریع'],['privacy','hidden','حریم خصوصی']];
- if(!saved)files.push(['intake','import','بررسی فایل‌های قبلی']);
- if(!saved&&!trial)tools.push(['about','info','دربارهٔ سرمایه پلاس']);
- const curTheme=typeof getTheme==='function'?getTheme():'auto';
- const themeCard='<section class="panel"><h2>شخصی‌سازی و نمایش</h2><div class="themeRow" role="group" aria-label="انتخاب پوسته">'+
-  [['auto','خودکار'],['light','روشن'],['dark','تیره']].map(([m,t])=>'<button type="button" data-do="theme:'+m+'" aria-pressed="'+(curTheme===m)+'">'+t+'</button>').join('')+'</div>'+(!trial?menuLinks([['displayOptions','settings','چیدمان خانه و نمایش'],['shortcutSettings','home','میان‌برهای خانه'],['editAppName','info','نام نمایشی برنامه']]):'')+'</section>';
- const active=trial?'دفتر موقت':bookAlias()?esc(bookAlias()):bookLabel();
- const picker=!trial&&!saved?savedLinks():'';
- const backup=!trial?menuGroup('پشتیبان و بازیابی',[['backups','backup','تهیه، بررسی و بازیابی پشتیبان']]):'';
- return '<div class="menuGroups settings244">'+menuGroup('دفتر فعال · '+active,books)+picker+
-  (!trial?menuGroup('امنیت و ورود',storage):'')+backup+
-  ((trial||saved)?menuGroup('انتقال دفتر',[[trial?'migrationReport':'plusReport','import','گزارش انتقال']]):'')+
-  (!trial?menuGroup('مدیریت اطلاعات',files):'')+
-  menuGroup('پیامک و اعلان‌ها',[['sms','sms','صندوق پیامک'],['notifications','bell243','مرکز اعلان‌ها']])+
-  themeCard+(!trial?menuGroup('نصب و دربارهٔ برنامه',tools):'')+'</div>'+
- '<p class="rt menuNote">'+(trial?'با خروج یا رفتن به پس‌زمینه، پیش‌نمایش ذخیره‌نشده پاک می‌شود.':saved?'این دفتر با بازگشت حفظ می‌شود. برای ورود دوباره به «تنظیمات» بروید.':blank?'سرمایه پلاس ۲۴٫۴ · داده‌ها روی همین دستگاه‌اند. پشتیبان را جداگانه نگه دارید.':'دفتر نمونه ۲۴٫۴ · همهٔ ارقام این دفتر آزمایشی‌اند.')+'</p>';
-}
+function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۴',[
- ['home','خانه و نمایش','در تنظیمات، چیدمان خانه، اندازهٔ نوشته‌ها و دقت نمایش خلاصه‌ها را انتخاب کنید. ≈ نشانهٔ گرد شدن است.'],
- ['bell243','اعلان‌ها','زنگ خانه تعداد اعلان‌های خوانده‌نشده را نشان می‌دهد. خواندن اعلان، قسط یا کار باز را حذف نمی‌کند.'],
- ['chart','گزارش‌ها','ترکیب دارایی‌ها و تغییرات دوره از بخش‌ها و سپس گزارش‌ها در دسترس‌اند.'],
- ['finance','حساب‌ها','اقساط پرداختی جدا از هزینه نمایش داده می‌شوند. مبلغ دقیق و تاریخ پیامک در جزئیات حساب است.'],
- ['backup','پشتیبان','پشتیبان محلی و ابری در تنظیمات، پشتیبان و بازیابی قرار دارند.']
+ show('تازه‌های نسخهٔ ۲۴٫۵',[
+ ['settings','تنظیمات','دفترها، امنیت، پشتیبان، دریافت اطلاعات، نمایش و نصب در شش بخش در دسترس‌اند.'],
+ ['backup','پشتیبان و بازیابی','پیش از ساخت فایل، نام دفتر و دامنهٔ پشتیبان را بررسی کنید. ارسال ابری دستی است.'],
+ ['home','نمایش خانه','پیش‌نمایش، ذخیره و بازگشت به پیش‌فرض برای نمایش خانه اضافه شده است. ترتیب میان‌برهای قبلی حفظ می‌شود.'],
+ ['device','نصب و به‌روزرسانی','وضعیت آفلاین و راهنمای نصب هر دستگاه را در بخش نصب ببینید.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

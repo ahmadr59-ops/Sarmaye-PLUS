@@ -23,7 +23,9 @@ const srv=http.createServer((req,res)=>{
    t.on('pageerror',e=>errors.push(e.name));await t.goto(url);await t.waitForSelector('#bootNotice',{state:'detached'});return t;
   }
   let p=await fresh();
-  const action=k=>p.locator('[data-do="'+k+'"]:visible').first().click();
+  const action=async k=>{const target=p.locator('.settings245 details:not([open])').filter({has:p.locator('[data-do="'+k+'"]')});
+   if(await target.count())await target.locator('summary').first().click();
+   await p.locator('[data-do="'+k+'"]:visible').first().click()};
   const send=()=>p.click('#accessForm button[type=submit]');
   const close=()=>p.locator('dialog[open] [data-do=close]').first().click();
   const shown=()=>p.waitForSelector('#view:visible');
@@ -31,7 +33,8 @@ const srv=http.createServer((req,res)=>{
   const prep=async()=>{await p.fill('#passOne',pw);await p.fill('#passTwo',pw);await send();await p.waitForSelector('dialog[open]',{state:'detached'})};
   const unlock=async()=>{await p.reload();await login(pw)};
   const security=async()=>{await action('page:more');await action('security')};
-  const enable=async()=>{
+  const advanced=()=>p.click('.advanced245 summary');
+  const enable=async()=>{await advanced();
    await p.click('#enableDirect');await p.check('#directConsent');await p.fill('#currentPass',pw);await send();
    await p.waitForSelector('#disableDirect');await close();
   };
@@ -39,7 +42,7 @@ const srv=http.createServer((req,res)=>{
   await action('security');await prep();
   await p.evaluate(async()=>{await save([{id:'cashA',at:5,name:'آزمون خصوصی',amount:7711,kind:'newAccount'}]);render()});
   await unlock();a.deepEqual(await stats(),[1,7711,false]);await security();
-  a.ok(await p.isVisible('#enableDirect'),'Missing explicit opt-in control');
+  a.ok(!await p.isVisible('#enableDirect'));await advanced();a.ok(await p.isVisible('#enableDirect'),'Missing explicit opt-in control');
   await p.click('#enableDirect');await p.check('#directConsent');await p.fill('#currentPass',crypto.randomUUID());await send();
   await p.waitForFunction(()=>!document.querySelector('#accessForm button[type=submit]')?.disabled);
   a.equal(await p.evaluate(()=>vault.direct()),false);await close();
@@ -75,19 +78,19 @@ const srv=http.createServer((req,res)=>{
   await security();await p.click('#now');await p.waitForSelector('#loginPass');
   await unlock();a.equal(await p.evaluate(()=>vault.direct()),false);
   await security();await enable();await p.reload();await shown();await security();
-  await p.click('#disableDirect');await p.fill('#currentPass',pw);await send();await p.waitForSelector('#enableDirect');
+  await p.click('#disableDirect');await p.fill('#currentPass',pw);await send();await p.waitForSelector('.advanced245 summary');
   await unlock();a.equal(await p.evaluate(()=>vault.direct()),false);
   console.log('PASS manual lock persists across reload and authenticated opt-out');
   await security();await enable();await p.reload();await shown();await security();
   await p.click('#rekey');const next=crypto.randomUUID();await p.fill('#currentPass',pw);await p.fill('#passOne',next);await p.fill('#passTwo',next);await send();
-  await p.waitForSelector('#enableDirect');await p.reload();await login(next);a.deepEqual(await stats(),[1,7711,false]);
+  await p.waitForSelector('.advanced245 summary');await p.reload();await login(next);a.deepEqual(await stats(),[1,7711,false]);
   a.equal(await p.evaluate(()=>vault.direct()),false);a.deepEqual(errors,[]);
   console.log('PASS rotation revokes device opening, net unchanged');
   await security();
   await p.selectOption('#lockDelay','15');
   a.ok(await p.isVisible('#currentPass'),'Lock interval changes need confirmation');
-  await p.fill('#currentPass',next);await send();await p.waitForSelector('#enableDirect');a.equal(await p.inputValue('#lockDelay'),'15');
-  await p.click('#enableDirect');await p.check('#directConsent');await p.fill('#currentPass',next);await send();
+  await p.fill('#currentPass',next);await send();await p.waitForSelector('.advanced245 summary');a.equal(await p.inputValue('#lockDelay'),'15');
+  await advanced();await p.click('#enableDirect');await p.check('#directConsent');await p.fill('#currentPass',next);await send();
   await p.waitForSelector('#disableDirect');await close();
   const before=await p.evaluate(()=>device.getItem(vault.vaultKey));
   await p.evaluate(async()=>{
@@ -99,7 +102,7 @@ const srv=http.createServer((req,res)=>{
   await login(next);a.equal(await p.evaluate(()=>device.getItem(vault.vaultKey)),before);
   a.equal(await p.evaluate(()=>vault.direct()),false,'Missing key should not leave ghost consent');
   console.log('PASS absent key falls back to manual login with no data or setting loss');
-  await security();await p.click('#enableDirect');await p.check('#directConsent');await p.fill('#currentPass',next);
+  await security();await advanced();await p.click('#enableDirect');await p.check('#directConsent');await p.fill('#currentPass',next);
   await p.evaluate(()=>{
    const put=IDBObjectStore.prototype.put;
    IDBObjectStore.prototype.put=function(x,k){

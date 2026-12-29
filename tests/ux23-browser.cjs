@@ -52,7 +52,9 @@ const server=http.createServer((q,r)=>{
     if(k==='report')await p.click('.heroInfo');
     else await act('page:more');
    }
-   if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await click('.tools243 summary');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
+   if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await click('.tools243 summary');const target=p.locator('.settings245 details:not([open])').filter({has:p.locator('[data-do="'+k+'"]')});
+   if(await target.count())await target.locator('summary').first().click();
+   await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
  const snap=async id=>{if(out){await p.waitForTimeout(120);await p.screenshot({path:path.join(out,engine+'-'+id+'.png'),animations:'disabled'})}};
  const check=async(i,fn,w,h,mode,theme)=>{
   try{await open(w,h,mode,theme);await fn();await snap(i);console.log('PASS',i)}
@@ -404,9 +406,8 @@ const server=http.createServer((q,r)=>{
   assert.equal(await snapshot(),before);
  });
  await check('loan-shortcut',async()=>{
-  const before=await snapshot();await act('page:more');await act('shortcutSettings');
-  await p.selectOption('[name=slot0]','loans');await p.selectOption('[name=slot1]','payment');
-  await click('#homeChoices button.primary');await act('page:home');
+  const before=await snapshot();
+  await p.evaluate(()=>{localStorage.setItem(shortcutKey,JSON.stringify(['loans','payment','transfer','sms']));render()});
   await click('.shortcut[data-do="page:loans"]');assert(await p.isVisible('#loans'));
   await act('page:home');await act('pickLoan');assert.match(await text('dialog'),/وام الف/);
   await act('close');assert.equal(await snapshot(),before);
@@ -461,14 +462,11 @@ const server=http.createServer((q,r)=>{
   assert.equal(await snapshot(),before);
  });
  await check('shortcuts',async()=>{
-  const before=await snapshot();
-  await act('page:more');await act('shortcutSettings');
-  await p.selectOption('[name=slot0]','income');await click('#homeChoices button.primary');
-  assert.match(await text('#homeChoices [role=alert]'),/متفاوت/);
-  await p.selectOption('[name=slot0]','budget');await click('#homeChoices button.primary');
-  await act('page:home');assert.equal(await text('.shortcut'),'بودجه');
-  await act('page:more');await act('shortcutSettings');await click('#defaultChoices');await act('page:home');
-  assert.equal(await text('.shortcut'),'هزینه');assert.equal(await snapshot(),before);
+  const before=await snapshot();assert.equal(await text('.shortcut'),'هزینه');
+  await act('page:more');assert.equal(await p.locator('[data-do=shortcutSettings],#homeChoices').count(),0);
+  await act('page:hub');await p.fill('#findArea','میان‌برهای خانه');assert.equal(await p.locator('[data-do=shortcutSettings]').count(),0);
+  await p.evaluate(()=>localStorage.setItem(shortcutKey,JSON.stringify(['expense','expense','report','add'])));
+  await act('page:home');assert.equal(await text('.shortcut'),'هزینه');assert.equal(await snapshot(),before);
  });
  await check('zoom-320',async()=>{
   await p.evaluate(()=>document.documentElement.style.fontSize='200%');

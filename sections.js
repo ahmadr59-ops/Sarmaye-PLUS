@@ -46,7 +46,8 @@ const Sections=(()=>{
   ['stmtImport','import','ورود صورت‌حساب','بانک'],
   ['csvExport:unified','import','خروجی اکسل','csv'],
   ['page:more','settings','تنظیمات','پوسته مدیریت دفتر'],
-  ['shortcutSettings','home','میان‌برهای خانه','سفارشی سازی'],
+  ['privacy','hidden','حریم خصوصی','مخفی مبالغ'],
+  ['alertOptions','bell243','تنظیمات اعلان‌ها','مجوز اعلان مرورگر'],
   ['nameBook','settings','نام نمایشی دفتر','تغییر نام دفتر'],
   ['backups','backup','پشتیبان و بازیابی','فایل بکاپ بک آپ backup ابری github firebase'],
   ['offline','device','نصب و کار آفلاین','به روزرسانی'],
@@ -118,7 +119,7 @@ const Sections=(()=>{
    const matches=catalog.filter(entry=>{
     const a=entry[0];
     if(a==='nameBook'&&(migrationSession||!blank||record.transfer?.sample||hidden))return false;
-    return !(migrationSession&&['offline','security','backups','shortcutSettings','displayOptions'].includes(a))&&match(entry);
+    return !(migrationSession&&['offline','security','backups','displayOptions'].includes(a))&&match(entry);
    });
    let total=0,body='';
    for(const [title,entries] of [['امکانات',matches],...records]){
@@ -221,6 +222,7 @@ const Sections=(()=>{
  });
  window.addEventListener('popstate',e=>{
   if(studioLocked||writing||!e.state?.section)return;
+  if(modal.open&&Settings245.interceptBack())return;
   if(modal.open){modal.close();if(page===e.state.section)return}
   if(page!==e.state.section){navigate(e.state.section,true);restore(e.state)}
   if(e.state.y!=null)window.scrollTo(0,e.state.y);

@@ -289,16 +289,16 @@ function openCloudBackup(){
  const localId = vaultId();
  const rememberVersion = (projectId, uid, updateTime) =>
   writeJson(fbKey, {projectId, uid, localId:vaultId(), updateTime, lastAt:Date.now()});
- show('پشتیبان ابری رمزدار (GitHub / Firebase)',
+ show('پشتیبان ابری · ارسال دستی',
+  '<div class="preview scope245">'+Settings245.scope(vault.secured())+'</div><p class="rt">ارسال فقط با دکمهٔ بارگذاری انجام می‌شود. صندوق پیامک و تنظیم ورود منتقل نمی‌شوند.</p>'+
   '<p class="rt">تمام پشتیبان‌های ابری فقط با رمزگذاری AES-GCM روی دستگاه ساخته می‌شوند. توکن‌ها و رمزها روی دستگاه ذخیره نمی‌شوند.</p>' +
-  '<details open class="mt"><summary>پشتیبان ابری خصوصی در GitHub (بدون نیاز به فیلترشکن)</summary>' +
+  '<details open class="mt"><summary>ارسال دستی به مخزن خصوصی GitHub</summary>' +
    '<label>نام مخزن خصوصی<input id="cgRepo" dir="ltr" placeholder="owner/repo" value="' + esc(ghMeta.repo || '') + '"></label>' +
    '<label>نام فایل پشتیبان<input id="cgPath" dir="ltr" value="' + esc(ghMeta.path || 'sarmaye-plus-backup.json') + '"></label>' +
    '<label>توکن دسترسی شخصی GitHub (فقط در حافظه)<input id="cgToken" type="password" dir="ltr" autocomplete="off"></label>' +
    '<label>رمز پشتیبان یا برنامه (برای ذخیره حداقل ۱۲ نویسه شامل حرف)<input id="cgPass" type="password" dir="ltr" autocomplete="off"></label>' +
-   '<label class="checkLine"><input id="cgPause" type="checkbox" ' + (ghMeta.paused ? 'checked' : '') + '>توقف پشتیبان‌گیری خودکار</label>' +
    '<div class="actions"><button type="button" id="cgUpload" class="primary">آپلود رمزدار</button><button type="button" id="cgHistory" class="secondary">تاریخچه و بازیابی</button></div>' +
-   '<small class="rt">' + (ghMeta.lastAt ? 'آخرین آپلود: ' + fd(ghMeta.lastAt, {dateStyle: 'short', timeStyle: 'short'}) : 'هنوز آپلودی ثبت نشده است.') + '</small>' +
+   '<small class="rt" id="ghStatus245">' + (ghMeta.lastAt ? 'آخرین ارسال به این مقصد · ' + fd(ghMeta.lastAt, {dateStyle: 'short', timeStyle: 'short'}) : 'ارسالی ثبت نشده است.') + '</small>' +
    '<div id="cgOut" class="mt"></div>' +
   '</details>' +
   '<details class="mt"><summary>پشتیبان ابری جایگزین (Firebase)</summary>' +
@@ -311,7 +311,11 @@ function openCloudBackup(){
    '<div id="cfOut" class="mt"></div>' +
   '</details>');
 
- $('#cgPause').onchange = ev => {writeJson(ghKey, {...readJson(ghKey), paused: ev.target.checked})};
+ const updateTarget=()=>{
+  const meta=readJson(ghKey);
+  $('#ghStatus245').textContent=meta.lastAt&&meta.repo===$('#cgRepo').value.trim()&&meta.path===$('#cgPath').value.trim()?'آخرین ارسال به این مقصد · '+fd(meta.lastAt,{dateStyle:'short',timeStyle:'short'}):'ارسالی برای این مقصد ثبت نشده است.';
+ };
+ $('#cgRepo').oninput=$('#cgPath').oninput=updateTarget;
  $('#cgUpload').onclick = async () => {
   const repo = $('#cgRepo').value.trim(), path = $('#cgPath').value.trim(), token = $('#cgToken').value.trim(), pw = $('#cgPass').value;
   const out = $('#cgOut');
@@ -321,7 +325,8 @@ function openCloudBackup(){
    const encryptedText = vault.secured() ? await vault.exportAll(pw) : await Protection.exportFile(pw, record.events, blank, record.transfer);
    const meta = readJson(ghKey);
    const res = await githubCloud.uploadEncrypted({repo, path, token, encryptedText, expectedSha: meta.repo === repo && meta.path === path ? meta.sha : ''});
-   writeJson(ghKey, {repo, path, sha: res.sha, lastAt: res.at, paused: $('#cgPause').checked});
+   writeJson(ghKey, {...meta,repo,path,sha:res.sha,lastAt:res.at});
+   if(out.isConnected)updateTarget();
    out.innerHTML = '<p class="pos">آپلود رمزدار با موفقیت انجام شد.</p>';
    toast('پشتیبان GitHub ذخیره شد.');
   }catch(err){out.innerHTML = '<p class="neg">' + esc(err.message) + '</p>'}

@@ -37,6 +37,8 @@ const server=http.createServer((req,res)=>{
     else await action('page:more');
    }
    if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await p.click('.tools243 summary');
+   const target=p.locator('.settings245 details:not([open])').filter({has:p.locator('[data-do="'+k+'"]')});
+   if(await target.count())await target.locator('summary').first().click();
    await p.locator('[data-do="'+k+'"]:visible').first().click();
   };
   const card=k=>p.locator('[data-action="'+k+'"]').first().click();
@@ -58,7 +60,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -67,8 +69,14 @@ const server=http.createServer((req,res)=>{
     await action('sms');await p.fill('#pasteText',legacy);await p.click('#messageForm button.primary');
     await p.waitForSelector('#ignoreSms');await sub('close');
    }
+   const from244=(await p.title()).endsWith('۲۴٫۴');
    const previous=await snapshot();
-   await action('page:more');await action('offline');await p.click('#prepareOffline');
+   await action('page:more');
+   if(from244){
+    await action('shortcutSettings');await p.selectOption('[name=slot0]','loans');
+    await p.click('#homeChoices button.primary');await p.waitForSelector('#homeChoices',{state:'detached'});
+   }
+   await action('offline');await p.click('#prepareOffline');
    await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);
    release=root;
    // Localhost installs a waiting update, activated when the old page closes.
@@ -87,8 +95,15 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۴');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۵');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
+   if(from244){
+    await action('page:home');assert.equal(await p.locator('.shortcut').first().getAttribute('data-do'),'page:loans');
+    await action('page:more');assert.equal(await p.locator('[data-do=shortcutSettings],#homeChoices').count(),0);
+    assert.equal(await p.locator('.group245').count(),6);
+    await action('page:home');assert.equal(await snapshot(),previous);
+    console.log('PASS upgrading preserves the existing home shortcuts without exposing the old editor');
+   }
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
     if(!from191){
@@ -104,7 +119,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 24.4 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 24.5 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -557,7 +572,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۴/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۵/);await sub('close');
   await action('switch');await action('period244:30');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await sub('close');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);

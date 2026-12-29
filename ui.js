@@ -117,6 +117,7 @@ async function save(events,restore=false){
 }
 function show(title,html){
  if(studioLocked)return;
+ Settings245.begin();
  modal.classList.remove('record24');
  modal.innerHTML='<div class="between dialogHead"><h2 id="dialogTitle">'+title+'</h2>'+icon('close','close','بستن')+'</div><div class="dialogBody">'+html+'</div>';
  if(!modal.open)modal.showModal();
@@ -442,7 +443,7 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۴٫۴ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۴٫۵ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  document.documentElement.classList.toggle('large244',displayPrefs().large);
  const customName=getAppName(),alias=bookAlias();
  const homeName=migrationSession?'دفتر موقت':record.transfer?.sample?'نمونهٔ ذخیره‌شده':!blank?'دفتر نمونه':
@@ -451,7 +452,7 @@ function render(){
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
  else if(brandEl){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' سرمایه '});}
  $('#title').textContent=page==='home'?homeName:pages[page];
- $('#date').textContent=page==='home'?((alias&&(!blank||record.transfer?.sample)?'نمونه · ':'')+today()):((alias?((!blank||record.transfer?.sample?'نمونه · ':'')+alias):migrationSession?'دفتر موقت':bookLabel())+' · تومان');
+ $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۴٫۵':Settings245.label()+' · تومان';
  $('#nav').innerHTML=Transactions.nav(page);
  $('#nav .on').setAttribute('aria-current','page');
  if(Sections.covered){$('#nav [data-do=add]').disabled=true;return Sections.coverView()}
@@ -459,7 +460,7 @@ function render(){
  const homeTools=link('notifications',I('bell243')+'<span aria-hidden="true"></span>','icon bell244','مرکز اعلان‌ها')+icon('list:home','search','جست‌وجو در همهٔ سوابق');
  const secondary=[['report','chart','کارنامه مالی'],['list:home','search','جست‌وجو در سوابق']];
  if(!migrationSession)secondary.push(['backups','backup','پشتیبان و بازیابی']);
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۴٫۴','releaseTag','تازه‌های نسخهٔ ۲۴٫۴'):
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۴٫۵','releaseTag','تازه‌های نسخهٔ ۲۴٫۵'):
   icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+
   (page==='home'?homeTools:'<details class="tools243"><summary aria-label="ابزارهای بیشتر">'+I('more243')+'</summary><div>'+menuLinks(secondary)+'</div></details>')+
   link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
@@ -467,6 +468,7 @@ function render(){
  $('#view').dataset.page=page;
  $('#view').innerHTML=migrationBar()+(blocked||temp?'<p class="preview">'+(blocked?'خواندن دفتر ممکن نشد. ثبت غیرفعال است.':'ذخیره‌سازی در دسترس نیست. تغییرات موقت‌اند.')+'</p>':'')+
  Transactions.sections(page)+({home:overview,hub:Sections.hub,loans:loanStrip,budgets:budgetsPage,reports:reportPage,transactions:Transactions.view,finance:accountPage,exchange:currencies,property:estatePage,more:morePage})[page]();
+ Settings245.bind();
  if(page==='transactions')Transactions.mount();
  if(page==='hub')Sections.bindHub();
  if(hidden&&!emptyHome)$('#view').insertAdjacentHTML('afterbegin',Sections.privacyBar());
@@ -592,7 +594,7 @@ function reviewPosting(f,title,body,commit){
  const source=record.events,oldScroll=modal.scrollTop;
  const card=document.createElement('section');
  card.id='review23';
- card.innerHTML='<h3 tabindex="-1">'+esc(title)+'</h3><div class="reviewBook243">'+I('finance',18)+esc(bookAlias()||(migrationSession?'دفتر موقت':bookLabel()))+'</div>'+body+
+ card.innerHTML='<h3 tabindex="-1">'+esc(title)+'</h3><div class="reviewBook243">'+I('finance',18)+esc(Settings245.label())+'</div>'+body+
   '<p class="neg" role="alert"></p><div class="between mt"><button type="button" class="secondary full" id="edit23">اصلاح</button><button type="button" id="accept23" class="primary full">تأیید و ثبت</button></div>';
  f.after(card);f.hidden=true;modal.scrollTop=0;card.querySelector('h3').focus({preventScroll:true});
  const restore=()=>{
@@ -1047,7 +1049,7 @@ document.addEventListener('click',ev=>{
  if(studioLocked||writing)return;
  if(Sections.covered&&!['curtain','page','close'].includes(a))return;
  if(migrationSession&&['offline','switch','security','backups','intake','trial','reset','about','openPlus','leavePlus'].includes(a))return;
- if(record.transfer&&['switch','intake','trial','reset','about','openPlus'].includes(a))return;
+ if(record.transfer&&['switch','intake','trial','reset','openPlus'].includes(a))return;
  switch(a){
  case 'keepPlus':keepPlus();break;
  case 'openPlus':openPlus(b==='example');break;
@@ -1150,10 +1152,16 @@ document.addEventListener('click',ev=>{
  case 'openDeals':Sections.deals();break;
  case 'privacy':Sections.privacy();break;
  case 'curtain':Sections.toggle();break;
- case 'theme':if(['auto','light','dark'].includes(b)){try{localStorage.setItem(themeKey,b)}catch{}applyTheme(b);render();toast('پوسته به «'+({auto:'خودکار',light:'روشن',dark:'تیره'})[b]+'» تغییر کرد.');}break;
+ case 'theme':Settings245.applyThemeChoice(b);break;
+ case 'alertOptions':Settings245.permission();break;
+ case 'smsSetup245':
+  if(hidden)toast('برای تنظیم پیامک ابتدا نمایش اطلاعات را فعال کنید.');
+  else if(blank&&!vault.secured())securityPage();
+  else SmsBox.settings();
+  break;
  case 'editAppName':{
-   show('نام نمایشی برنامه','<form id="appNameForm"><label>نام دلخواه دفتر / برنامه<input name="name" maxlength="32" placeholder="مثلاً سرمایه پلاس" value="'+esc(getAppName())+'"></label><p class="rt">خالی بگذارید تا نام پیش‌فرض نمایش داده شود.</p><button type="submit" class="primary full mt">ذخیره</button></form>');
-   $('#appNameForm').onsubmit=ev=>{ev.preventDefault();const val=ev.target.elements.name.value.trim().slice(0,32);try{if(val)localStorage.setItem(appNameKey,val);else localStorage.removeItem(appNameKey)}catch{}modal.close();render();toast(val?'نام برنامه ذخیره شد.':'نام پیش‌فرض بازگردانی شد.');};
+   show('نام نمایشی برنامه','<form id="appNameForm"><label>نام برنامه روی این دستگاه<input name="name" maxlength="32" placeholder="مثلاً سرمایه پلاس" value="'+esc(getAppName())+'"></label><p class="rt">نام دفتر جداگانه تنظیم می‌شود. برای بازگرداندن نام برنامه، کادر را خالی بگذارید.</p><button type="submit" class="primary full mt">ذخیره</button></form>');
+   $('#appNameForm').onsubmit=ev=>{ev.preventDefault();const val=ev.target.elements.name.value.trim().slice(0,32);try{if(val)localStorage.setItem(appNameKey,val);else localStorage.removeItem(appNameKey)}catch{return toast('نام برنامه ذخیره نشد.')}modal.close();render();toast(val?'نام برنامه ذخیره شد.':'نام پیش‌فرض بازگردانی شد.');};
    break;
  }
  case 'visibility':
@@ -1164,10 +1172,9 @@ document.addEventListener('click',ev=>{
  case 'range':period=Number(b);
   if(modal.open&&$('#trend244')){$('#trend244').innerHTML=periodReview(homePerformance());$('#trend244 .periods .on')?.focus({preventScroll:true});break}
   render();$('#view .periods .on')?.focus({preventScroll:true});break;
- case 'close':modal.close();break;
+ case 'close':if(!Settings245.discard())modal.close();break;
  case 'add':choose();break;
  case 'ledgerStatus':ledgerStatus();break;
- case 'shortcutSettings':shortcutSettings();break;
  case 'reveal':hidden=false;render();form(b,c);break;
  case 'form':form(b,c);break;
  case 'edit':{
@@ -1221,7 +1228,7 @@ document.addEventListener('click',ev=>{
  }
  case 'reset':if(blank)break;ownerAction('تأیید بازنشانی دفتر',()=>confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'}));break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۴٫۴','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۴٫۵','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 

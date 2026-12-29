@@ -1,6 +1,6 @@
 'use strict';
 const PlusOffline=(()=>{
- const version='24.4';
+ const version='24.5';
  const independent=()=>navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches===true;
  const scope=new URL('./',location.href).href,worker=new URL('sw.js',scope).href;
  const publicApp=scope==='https://ahmadr59-ops.github.io/Sarmaye-PLUS/';
@@ -55,7 +55,7 @@ const PlusOffline=(()=>{
  }
  // RC1 shares the semantic version, but predates the statement safeguards.
  const rollback=info=>older(info.version)||(info.version===version&&info.revision==='52fb5b049157fc9b23d38466');
- const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۴٫۴ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
+ const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۴٫۵ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
  const watched=new WeakSet(),warned=new WeakSet();
  function watch(r){
    if(!r||r.scope!==scope||watched.has(r))return;
@@ -146,14 +146,24 @@ const PlusOffline=(()=>{
      if(r?.scope===scope)verify(true);
    }).catch(()=>{});
  }
+ let lastCheck='';
+ function summary(){
+  if(!navigator.serviceWorker||!window.isSecureContext)return 'آفلاین در دسترس نیست';
+  if(!navigator.serviceWorker.controller)return 'آفلاین آماده نیست';
+  return lastCheck==='ready'?'آفلاین آماده است':lastCheck==='newer'?'نسخهٔ جدید آماده است':'آفلاین بررسی نشده';
+ }
  function panel(){
    const installed=independent();
    const guide='<ol><li>در Safari روی اشتراک‌گذاری بزنید.</li><li>گزینهٔ <bdi>Add to Home Screen</bdi> را انتخاب کنید. اگر <bdi>Open as Web App</bdi> را دیدید، آن را روشن کنید و <bdi>Add</bdi> را بزنید.</li><li>از آیکون PLUS وارد شوید و همان‌جا «آماده‌سازی آفلاین» را بزنید.</li></ol>';
-   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۴٫۴ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
-    (installed?'':'<details open><summary>افزودن به صفحهٔ اصلی آیفون</summary>'+guide+'</details>')+
+   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+   const android=/Android/.test(navigator.userAgent);
+   const guides=[['آیفون',guide],['اندروید','<p class="rt">در منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را انتخاب کنید و از آیکون برنامه وارد شوید.</p>'],['رایانه','<p class="rt">در صورت وجود، از نماد نصب کنار نوار نشانی یا گزینهٔ نصب برنامه در منوی مرورگر استفاده کنید.</p>']];
+   const preferred=ios?0:android?1:2;
+   const how=[preferred,...[0,1,2].filter(i=>i!==preferred)].map(i=>'<details><summary>راهنمای نصب روی '+guides[i][0]+'</summary>'+guides[i][1]+'</details>').join('');
+   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۴٫۵ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
     '<div class="leaseCard"><div id="offlineState" role="status" aria-live="polite"></div><small id="plusNetwork"></small>'+
     '<button type="button" class="primary full mt" id="prepareOffline">آماده‌سازی آفلاین</button></div>'+
-    (vault.secured()?row('قفل محلی','فعال'):row('قفل محلی','غیرفعال')+link('security','تنظیم قفل برنامه','secondary full mt'))+
+    (installed?'':how)+(vault.secured()?row('قفل محلی','فعال'):row('قفل محلی','غیرفعال')+link('security','تنظیم قفل برنامه','secondary full mt'))+
     '<p class="rt mt">فقط فایل‌های اجرای برنامه برای استفادهٔ آفلاین ذخیره می‌شوند. پیش از جابه‌جایی بین مرورگر و آیکون، فایل پشتیبان رمزدار بگیرید.</p>'+
     '<details><summary>چطور بدون اینترنت امتحان کنم؟</summary><p class="rt">بعد از آماده‌سازی، یک هزینهٔ ساختگی در دفتر ذخیره‌شده ثبت کنید. اینترنت و وای‌فای را قطع کنید، برنامه را ببندید و از آیکون باز کنید. با رمز وارد شوید و ثبت و مانده را بررسی کنید. اگر باز نشد، دوباره آنلاین شوید و داده‌های مرورگر را پاک نکنید.</p></details></div>';
    if(studioLocked){
@@ -162,7 +172,7 @@ const PlusOffline=(()=>{
      modal.innerHTML='<div class="between dialogHead"><h2 id="dialogTitle">نصب و کار آفلاین</h2><button type="button" class="plain" id="dismissInstall">بستن</button></div><div class="dialogBody">'+content+'</div>';
      $('#dismissInstall').onclick=()=>modal.close();
      modal.showModal();
-   }else show('نصب و کار آفلاین',content);
+   }else show('نصب و به‌روزرسانی',content);
    const box=$('#offlineState'),button=$('#prepareOffline'),network=$('#plusNetwork');
    const labels={
     off:'هنوز برای استفادهٔ آفلاین آماده نشده است.',
@@ -190,7 +200,7 @@ const PlusOffline=(()=>{
     box.textContent=install?'در حال آماده‌سازی و بررسی فایل‌ها…':'در حال بررسی…';
     const result=await verify(install);
     if(!box.isConnected||!modal.open)return;
-    box.textContent=labels[result];box.className=result==='ready'?'ready':result==='off'?'':'warn';
+    lastCheck=result;box.textContent=labels[result];box.className=result==='ready'?'ready':result==='off'?'':'warn';
     const restart=result==='newer'||result==='reload';
     button.hidden=['other','unsupported','address'].includes(result);
     button.textContent=result==='reload'?'باز کردن دوباره':restart?'باز کردن نسخهٔ جدید':result==='ready'?'بررسی به‌روزرسانی':result==='off'?'آماده‌سازی آفلاین':'بررسی دوباره';
@@ -211,5 +221,5 @@ const PlusOffline=(()=>{
    if(state==='ready'||state==='off'&&!independent()&&!navigator.serviceWorker?.controller)return;
    throw Object.assign(Error('ارتقای دفتر متوقف شد. نسخهٔ آفلاین سازگار هنوز تأیید نشده است. داده‌ها را پاک نکنید. با اینترنت از «نصب و کار آفلاین» بررسی به‌روزرسانی را بزنید و پس از آماده شدن نسخهٔ سازگار، همهٔ پنجره‌های برنامه را ببندید و دوباره وارد شوید.'),{code:'OFFLINE_MIGRATION'});
  }
- return {panel,beforeMigration};
+ return {panel,beforeMigration,summary};
 })();

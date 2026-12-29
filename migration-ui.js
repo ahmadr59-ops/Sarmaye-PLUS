@@ -95,18 +95,6 @@ function keepButton(){
  if(!migrationSession)return '';
  return link('keepPlus',vault.current(vault.plusKey(migrationSession.sample))?'دفتر قبلاً ذخیره شده':'ذخیرهٔ رمزدار','primary');
 }
-function savedLinks(){
- if(!vault.secured())return '';
- const list=[false,true].filter(sample=>vault.current(vault.plusKey(sample))!==null);
- return list.length?panel('دفترهای دیگر',list.map(sample=>{
-  const slot=vault.plusKey(sample);
-  let name='';
-  if(!hidden&&!sample){
-   try{name=savedAlias(slot,JSON.parse(vault.current(slot)).transfer)}catch{}
-  }
-  return link('openPlus:'+(sample?'example':'import'),name?'<b>'+esc(name)+'</b><small class="captionLine">'+plusLabel(sample)+'</small>':plusLabel(sample),'block full saved243');
- }).join('')):'';
-}
 function plusReport(){
  const t=record.transfer;
  if(!t)return;

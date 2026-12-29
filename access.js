@@ -395,16 +395,16 @@ function securityPage(){
  const entry=direct?
   '<p class="rt hint">دفترها بدون رمز باز می‌شوند. قفل دستی ورود مستقیم را خاموش می‌کند.</p>'+
   actionBtn('disableDirect','خاموش کردن ورود مستقیم'):
-  delayField()+'<p class="rt">بعد از بستن کامل برنامه یا بارگذاری مجدد، تأیید هویت لازم است.</p>'+
-  actionBtn('enableDirect','تنظیم ورود مستقیم بدون رمز');
+  delayField()+'<p class="rt">بعد از بستن کامل برنامه یا بارگذاری مجدد، تأیید هویت لازم است.</p>';
  show('قفل و ورود سریع','<div class="preview">'+row('ورود به دفترها',direct?'مستقیم روی این دستگاه':'با تأیید هویت')+row('Face ID / اثر انگشت',modeLabel)+'</div>'+
- entry+actionBtn('now',direct?'قفل و خاموش کردن ورود مستقیم':'قفل کردن','primary')+
+ actionBtn('now',direct?'قفل و خاموش کردن ورود مستقیم':'قفل همین حالا','primary')+entry+
  (direct?'':paired?
   (isIOS()?'<p class="rt mt">در آیفون، باز کردن قفل با یک لمس سریع روی دکمهٔ Face ID انجام می‌شود.</p>':'<label class="checkLine mt"><input type="checkbox" id="autoLogin" '+(localStorage.getItem(autoKey)==='1'?'checked':'')+'>درخواست خودکار هنگام باز کردن</label>')+
   actionBtn('repairBio','بازسازی کلید Face ID','secondary')+
   actionBtn('removeKey','قطع ورود با Face ID','danger'):
-  actionBtn('register','فعال‌سازی ورود با Face ID یا اثر انگشت')+'<p class="rt mt">ورود سریع به پشتیبانی مرورگر و دستگاه از WebAuthn PRF نیاز دارد. ورود با پین یا رمز همیشه در دسترس است.</p>')+
- actionBtn('rekey','تغییر پین یا رمز برنامه'));
+  actionBtn('register','فعال‌سازی ورود با Face ID یا اثر انگشت')+'<details><summary>سازگاری ورود سریع</summary><p class="rt">ورود با چهره یا اثر انگشت به پشتیبانی دستگاه و مرورگر از WebAuthn PRF نیاز دارد. پین یا رمز برنامه را نگه دارید.</p></details>')+
+ actionBtn('rekey','تغییر پین یا رمز برنامه')+
+ (direct?'':'<details class="advanced245"><summary>پیشرفته · ورود بدون تأیید هویت</summary><p class="rt">ورود مستقیم، قفل زمان‌دار و درخواست تشخیص چهره را غیرفعال می‌کند.</p>'+actionBtn('enableDirect','تنظیم ورود مستقیم بدون رمز')+'</details>'));
  if(direct)$('#disableDirect').onclick=()=>directSettings(false);
  else{
  $('#enableDirect').onclick=()=>directSettings(true);
@@ -490,9 +490,9 @@ function restoreBundle(books,labels,onInstalled){
    }catch{return lockScreen(false)}
    launch();
    activateBestRestoredBook(books);
-   const name=record.transfer?'دفتر منتقل‌شده':'دفتر شخصی';
+   const name=Settings245.label(key,true)+(record.transfer&&!record.transfer.sample?' · دفتر منتقل‌شده':'');
    $('#view').insertAdjacentHTML('afterbegin','<section class="panel restoreSummary"><h2 role="status">همهٔ دفترها بازیابی شدند.</h2>'+
-    row('دفتر بازشده',name)+row('خالص با بدهی‌های مشخص',money(all.summary.net)+' تومان')+
+    row('دفتر بازشده',esc(name))+row('خالص با بدهی‌های مشخص',money(all.summary.net)+' تومان')+
     (record.transfer&&books['studio.practice.2']!=null?link('leavePlus','مشاهدهٔ دفتر شخصی','secondary full'):'')+'</section>');
    toast('بازیابی انجام شد · '+name);
   },'بازیابی انجام نشد. حافظهٔ دستگاه را بررسی کنید.');
@@ -502,7 +502,7 @@ async function recoverDevice(text,pw,active,onInstalled){
  if(!active())return;
  const choices=Object.keys(books).filter(k=>vault.isPlus(k)||['studio.practice.2','studio.sandbox.1'].includes(k));
  vault.checkBundle(books);
- const name=k=>vault.isPlus(k)?plusLabel(k===vault.plusKey(true)):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
+ const name=k=>k===vault.plusKey(false)?'دفتر دوم · دفتر منتقل‌شده':vault.isPlus(k)?plusLabel(true):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
  const labels='<div class="preview">'+choices.map(k=>row(name(k),fa(JSON.parse(books[k]).events.length)+' ثبت')).join('')+'</div>';
  show('بررسی نسخهٔ رمزدار',labels+'<p class="rt">تمام دفترها خوانده و کنترل شدند. هنوز تغییری انجام نشده است.</p>'+
   (!vault.secured()?actionBtn('restoreAll','بازیابی یکجا روی این دستگاه','primary'):actionBtn('replaceAllBtn','جایگزینی کامل همهٔ دفترها با این پشتیبان','danger'))+
@@ -536,14 +536,15 @@ function snapshotForm(marker){
 }
 function backupPage(){
  const snap=(id,r,label)=>r?actionBtn(id,label+' · '+fa(r.events.length)+' ثبت'):'';
- show('پشتیبان و بازیابی','<p class="rt">در فایل کامل، همهٔ دفترها رمزگذاری می‌شوند. تنظیم ورود و صندوق پیامک منتقل نمی‌شود. فایل ذخیره‌شده را بازخوانی کنید.</p><div class="preview">'+row(bookLabel(),fa(record.events.length)+' ثبت')+
- '</div>'+
- (vault.secured()?'<div id="localCopies" class="rt" role="status">بررسی نسخه‌های روی دستگاه…</div>'+
- actionBtn('makeAll','پشتیبان رمزدار همهٔ دفترها','primary'):'')+
- actionBtn('readFile','بررسی فایل و بازیابی',vault.secured()?'secondary':'primary')+
- actionBtn('makeFile','پشتیبان فقط از دفتر فعلی','secondary')+
- actionBtn('cloudBackup','پشتیبان ابری','secondary')+
- '<p class="rt mt">پاک کردن داده‌های مرورگر، نسخه‌های محلی را هم حذف می‌کند. فایل پشتیبان را جدا نگه دارید.</p>'+
+ show('پشتیبان و بازیابی','<div class="preview backup245"><b>'+esc(Settings245.label(key,true))+' · '+fa(record.events.length)+' ثبت</b>'+
+ (vault.secured()?'<div id="localCopies" class="rt" role="status">بررسی ذخیرهٔ دستگاه…</div>':'')+
+ '<small>وجود فایل خارج از مرورگر تأیید نشده است.</small></div>'+
+ '<h3 class="mt">تهیهٔ فایل رمزدار</h3><p class="rt">تنظیم ورود و صندوق پیامک منتقل نمی‌شود. فایل را جدا از مرورگر نگه دارید و بازخوانی کنید.</p>'+
+ (vault.secured()?actionBtn('makeAll','همهٔ دفترهای ذخیره‌شده','primary'):'')+
+ actionBtn('makeFile','فقط دفتر فعلی · '+esc(Settings245.label()),'secondary')+
+ '<h3 class="mt">بررسی و بازیابی</h3>'+actionBtn('readFile','بررسی فایل و بازیابی',vault.secured()?'secondary':'primary')+
+ '<h3 class="mt">فضای ابری</h3>'+actionBtn('cloudBackup','پشتیبان ابری · ارسال دستی','secondary')+
+ '<p class="rt mt">پاک کردن داده‌های مرورگر، نسخه‌های محلی را هم حذف می‌کند.</p>'+
  (vault.secured()?'<h3 class="mt">نسخه‌های خودکار روی دستگاه</h3><p class="rt">پیش از آخرین ذخیره و تا سه روز قبلیِ دارای تغییر. برای دیدن اختلاف‌ها یک نسخه را انتخاب کنید.</p>'+actionBtn('previousDevice','پیش از آخرین ذخیره')+'<div id="dailyCopies"></div>'+
  (typeof window.showDirectoryPicker==='function'?'<details><summary>پشتیبان خودکار در پوشه</summary><p class="rt">با اجازهٔ شما، یک فایل رمزدار از همهٔ دفترها اکنون و پس از هر ذخیره در این نشست ساخته می‌شود. بازیابی با رمز برنامه است. فایل‌های قبلی را خودتان مدیریت کنید.</p>'+actionBtn('folder',device.active()?'توقف پشتیبان پوشه':'انتخاب پوشه روی دستگاه')+'<p class="rt" id="folderState">'+esc(device.status())+'</p></details>':'<p class="rt">برای نسخهٔ خارج از مرورگر، فایل همهٔ دفترها را در Files ذخیره کنید.</p>'):'')+
  (record.previous||record.beforeRestore?'<h3 class="mt">بازگشت در همین مرورگر</h3><p class="rt">پیش از بازگشت، اختلاف‌ها را می‌بینید.</p>':'')+
@@ -578,7 +579,7 @@ function backupPage(){
    }).catch(()=>{label.textContent='فهرست نسخه‌های محلی خوانده نشد. یک فایل پشتیبان بسازید.'});
    $('#makeAll').onclick=()=>{
     accessForm('پشتیبان همهٔ دفترها',
-    '<p class="rt">رمز فعلی برنامه را برای تأیید وارد کنید. فایل شامل همهٔ دفترها و سوابق مالی است. کلید ورود، صندوق پیامک و توکن‌ها منتقل نمی‌شوند.</p>'+currentPass()+
+    '<p class="preview scope245">'+Settings245.scope(true)+'</p><p class="rt">رمز فعلی برنامه را برای تأیید وارد کنید. فایل شامل همهٔ دفترها و سوابق مالی است. کلید ورود، صندوق پیامک و توکن‌ها منتقل نمی‌شوند.</p>'+currentPass()+
     '<label class="checkLine"><input type="checkbox" id="separateBackup" '+(isPinMode()?'checked':'')+'>رمز جداگانه برای فایل</label>'+
     '<div id="backupSecret"></div><p class="rt hint">رمز فایل حداقل ۱۲ نویسه شامل حرف و ۴ نویسهٔ متفاوت باشد. آن را جدا نگه دارید. در صورت فراموشی، فایل قابل بازیابی نیست.</p>',
     'ساخت و بررسی فایل',async({old,pw,active})=>{
@@ -600,14 +601,14 @@ function backupPage(){
  if($('#cloudBackup'))$('#cloudBackup').onclick=()=>ownerAction('تأیید دسترسی به پشتیبان ابری',()=>Shared.openCloudBackup());
  if($('#prior'))$('#prior').onclick=()=>reviewRestore(record.previous.events,record.previous.at,'نسخهٔ قبلی');
  if($('#undoRestore'))$('#undoRestore').onclick=()=>reviewRestore(record.beforeRestore.events,record.beforeRestore.at,'قبل از بازیابی');
- $('#makeFile').onclick=()=>accessForm('ساخت پشتیبان رمزدار',(vault.secured()?currentPass():'')+'<p class="rt hint">'+bookLabel()+' · رمز فایل را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.</p>'+pwField('passOne','رمز متنی فایل، دست‌کم ۱۲ نویسه شامل حرف',true)+pwField('passTwo','تکرار رمز فایل',true),'ساخت فایل',async({pw,active})=>{
+ $('#makeFile').onclick=()=>accessForm('ساخت پشتیبان رمزدار',(vault.secured()?currentPass():'')+'<p class="preview scope245">'+Settings245.scope(false)+'</p><p class="rt hint">رمز فایل را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.</p>'+pwField('passOne','رمز متنی فایل، دست‌کم ۱۲ نویسه شامل حرف',true)+pwField('passTwo','تکرار رمز فایل',true),'ساخت فایل',async({pw,active})=>{
    if(!active())return;
    const text=await Protection.exportFile(pw,record.events,blank,record.transfer);
    if(text.length>64*1024*1024)throw Error('حجم فایل بیشتر از حد قابل بازیابی است.');
    if(!active())return;
    releaseFile();
    downloadUrl=URL.createObjectURL(new Blob([text],{type:'application/json'}));
-   show('فایل آماده است','<p class="rt">رمزگشایی آزمایشی فایل موفق بود. برای نگهداری، فایل را ذخیره کنید.</p><a class="primary full mt fileButton" href="'+downloadUrl+'" download="'+(record.transfer?'Sarmaye-PLUS-'+(record.transfer.sample?'example':'import'):'studio-'+(blank?'practice':'sample'))+'-'+Date.now()+'.json">ذخیرهٔ فایل '+bookLabel()+'</a>');
+   show('فایل آماده است','<p class="rt">رمزگشایی آزمایشی فایل موفق بود. برای نگهداری، فایل را ذخیره کنید.</p><a class="primary full mt fileButton" href="'+downloadUrl+'" download="'+(record.transfer?'Sarmaye-PLUS-'+(record.transfer.sample?'example':'import'):'studio-'+(blank?'practice':'sample'))+'-'+Date.now()+'.json">ذخیرهٔ فایل '+esc(Settings245.label())+'</a>');
  },'فایل ساخته نشد.');
  $('#readFile').onclick=()=>{
   accessForm('بررسی و بازیابی فایل پشتیبان',
@@ -711,7 +712,7 @@ function reviewRestore(events,at,label,targetKey=key){
  const existingRaw=targetKey===key?null:vault.current(targetKey);
  const existingEvents=targetKey===key?record.events:(existingRaw?vault.parse(existingRaw,targetKey).events:[]);
  const diff=compareEvents(existingEvents,events);
- const destName=vault.isPlus(targetKey)?plusLabel(targetKey===vault.plusKey(true)):targetKey==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
+ const destName=esc(Settings245.label(targetKey,true));
  const curNet=targetKey===key?all.summary.net:Book.read(existingEvents,destBlank,null,existingEvents).summary.net;
  const body='<p class="rt hint">'+destName+' · '+label+' · '+fd(at,{dateStyle:'short',timeStyle:'short'})+'</p><div class="preview">'+
  row('فقط در دفتر فعلی',fa(diff.onlyHere))+row('فقط در نسخهٔ انتخابی',fa(diff.onlyFile))+row('با محتوای متفاوت',fa(diff.changed))+

@@ -491,5 +491,5 @@ const SmsBox=(()=>{
   return ids.length?{token:'inbox:'+ids.join(','),action:'sms',title:fa(ids.length)+' پیامک در انتظار بررسی',sub:'صندوق پیامک'}:
    active.error?{token:'inbox-error',action:'sms',title:'مشکل دریافت پیامک',sub:'بررسی صندوق',urgent:true}:null;
  }
- return {pendingStatus,clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono,recordBalance,lastBalanceFor};
+ return {settings(){if(active&&live(active)&&active.store)setup(active);else Finance.openSmsRules()},pendingStatus,clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono,recordBalance,lastBalanceFor};
 })();
