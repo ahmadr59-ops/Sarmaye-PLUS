@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -95,7 +95,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۵');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۶');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(from244){
     await action('page:home');assert.equal(await p.locator('.shortcut').first().getAttribute('data-do'),'page:loans');
@@ -119,7 +119,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 24.5 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 24.6 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -572,10 +572,10 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۵/);await sub('close');
-  await action('switch');await action('period244:30');await action('range:7');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۶/);await sub('close');
+  await action('switch');await action('page:reports');await action('period244');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
-  await sub('close');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
+  await sub('close');await action('page:home');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
   await action('report');assert.equal(await p.locator('.meter').count(),0);await card('exit');await action('eye');
   await action('form:expense');assert.ok(await p.locator('#entry [name=amount]').evaluate(e=>e===document.activeElement));
   await fill({amount:'۲۵۰۰۰٫۵',category:'خوراک'});await submit();await closed();

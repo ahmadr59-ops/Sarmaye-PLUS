@@ -1482,8 +1482,6 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .attentionHead243{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .attentionHead243 h2{flex:1;margin:0;font-size:.98rem}
 .dailyHome .attentionHead243 button{justify-content:center;min-width:44px;padding-inline:4px}
-.attentionHead243 [aria-expanded] svg{transform:rotate(-90deg)}
-.attentionHead243 [aria-expanded=true] svg{transform:rotate(90deg)}
 .addRate243{margin-top:8px;color:var(--blue);min-height:44px;font-size:.93rem}
 @media(max-width:945px){
  .dailyHome:has(.dueFocus) .txRecent .txRow{padding-block:3px;min-height:53px}
@@ -1583,3 +1581,33 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 @media(max-width:365px){.large244 .save245{position:static}}
 @media(max-width:365px){.group245>summary,button.group245{padding:10px;gap:8px;min-height:72px}.settings245{gap:9px}.group245 .art24{width:37px;height:37px;border-radius:12px}}
 @media(min-width:940px){.settings245{gap:16px}.group245>summary,button.group245{min-height:95px}}
+
+/* Home 24.6 */
+.dailyHero .bank246{background:none;color:white;padding:0;display:flex;align-items:center;gap:6px;min-height:44px;margin-block:-7px;font:inherit}
+.dailyHero .bank246:focus-visible{outline:2px solid white;outline-offset:3px}
+.dailyHero .cashDebt .heroInfo{display:block;margin:0}
+.dailyHome .dues.dueFocus.week246{background:var(--surface);border-color:var(--line);padding-block:5px}
+.dailyHome .week246 h2{margin:0;font-size:1rem}
+.week246 .attentionHead243{flex-wrap:wrap}
+.dailyHome .week246 .attentionHead243 .plain{display:flex;align-items:center;gap:3px;color:var(--blue);font-size:.875rem;min-height:44px;padding:0}
+.balance246{border-radius:13px;margin:2px 0 7px;background:var(--soft);color:var(--green);padding:7px 12px;line-height:1.65}
+.dailyHome .week246 .balance246 .between{min-height:0;gap:4px;flex-wrap:wrap;font-size:.97rem}
+.balance246 small{display:block}
+.balance246.short246{color:#93271f;background:#ffefeb}
+:root[data-theme=dark] .balance246.short246{color:#ffd1cb;background:#522625}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .balance246.short246{color:#ffd1cb;background:#522625}}
+.dailyHome .week246 .dueRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);align-items:center;gap:6px;padding:9px 1px;line-height:1.65}
+.week246 .dueRow>:is(.badge,svg){display:none}
+.week246 .dueAmount{text-align:end}
+.dailyHome .week246 .dueAmount small{background:transparent;color:var(--blue);margin:2px 0 0;margin-inline:auto 0;padding:0}
+.dailyHome .week246 .projected246 .dueAmount small{color:var(--muted);font-weight:400}
+.dailyHome .week246 .dueName{font-weight:680}
+.dailyHome .week246 .dueName small{font-weight:400}
+.dailyHome .week246 .dueRow:not(.projected246) .dueAmount small:after{content:" ‹"}
+.dailyHome .projected246{cursor:default;background:transparent}
+.dailyHome .week246 summary{padding-block:11px;min-height:44px;color:var(--blue)}
+.week246 :is(.projected246,.dueRow,.balance246){overflow-wrap:anywhere}
+@container homeColumn (max-width:18rem){
+ .dailyHome .week246 .dueRow{grid-template-columns:minmax(0,1fr);justify-items:start;gap:3px}
+ .week246 .dueAmount{text-align:start}
+}

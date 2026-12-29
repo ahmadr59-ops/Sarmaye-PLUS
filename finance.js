@@ -533,6 +533,31 @@ function parseStatementJSON(text,existingRows=[],accountId=''){
  return out;
 }
 
+// Calendar days, independent of host timezone, including the last day of Esfand.
+function dayGap(now,date){
+ if(date.y<now.y)return -dayGap(date,now);
+ const ordinal=d=>(d.m<=6?(d.m-1)*31:186+(d.m-7)*30)+d.d;
+ let gap=ordinal(date)-ordinal(now);
+ for(let y=now.y;y<date.y;y++)gap+=336+B.days(y,12);
+ return gap;
+}
+// Projections only. A future occurrence never creates a journal entry or
+// changes which month can be posted by the recurring editor.
+function recurringWindow(s,now,limit){
+ const start=now.y*12+now.m-1,rows=[];
+ let offset=1-now.d;
+ for(let month=start;offset<=limit;month++){
+  const y=Math.floor(month/12),m=month%12+1,length=B.days(y,m);
+  for(const rule of Object.values(s.recurring||{})){
+   if(rule.active===false||s.recurringDone?.[rule.id]?.[month])continue;
+   const d=Math.min(rule.day,length),gap=offset+d-1;
+   if(gap<=limit)rows.push({rule,date:{y,m,d},gap,month,future:month!==start});
+  }
+  offset+=length;
+ }
+ return rows;
+}
+
 // ---- 8. 4-Horizon Liquidity Stress-Test Calculator ----
 function computeLiquidityPlan(book,prices={},now=B.localDay()){
  const s=book.state;
@@ -576,35 +601,24 @@ function computeLiquidityPlan(book,prices={},now=B.localDay()){
   buckets[1]=B.cashAdd(buckets[1],fxv);
   items.push({name:B.names[c],kind:'fx',value:fxv,horizon:1,note:'ارز نقدی'});
  }
- const dayOrd=d=>B.dayNumber(Date.UTC(d.y+621,2,21))+((d.m<7?(d.m-1)*31:186+(d.m-7)*30)+(d.d-1));
- const todayKey=now.y*10000+now.m*100+now.d;
- const daysUntil=d=>{
-  const dt=typeof Trial!=='undefined'?Trial.dateOf({y:d.y,m:d.m-1,d:d.d}):null;
-  if(dt!=null)return B.dayNumber(dt)-B.dayNumber(Trial.dateOf({y:now.y,m:now.m-1,d:now.d}));
-  return dayOrd(d)-dayOrd(now);
- };
  const dues=[];
  for(const l of Object.values(s.loans)){
   for(const item of l.schedule||[]){
    const left=item.amount-item.paid;
-   if(left>0)dues.push({label:'قسط '+l.name,date:item.date,left,gap:daysUntil(item.date)});
+   if(left>0)dues.push({label:'قسط '+l.name,date:item.date,left,gap:dayGap(now,item.date)});
   }
  }
- for(const r of Object.values(s.recurring||{})){
-  if(r.active===false||r.direction!=='expense')continue;
-  const curM=now.y*12+now.m-1;
-  if(s.recurringDone?.[r.id]?.[curM])continue;
-  const d={y:now.y,m:now.m,d:Math.min(r.day,B.days(now.y,now.m))};
-  dues.push({label:'تکراری '+r.name,date:d,left:r.amount,gap:daysUntil(d)});
+ for(const {rule,date,gap} of recurringWindow(s,now,30)){
+  if(rule.direction==='expense')dues.push({label:'تکراری '+rule.name,date,left:rule.amount,gap});
  }
  const deposits=B.totals(s).deposits;
  const living=s.wealthConfig?.monthlyLiving;
  const rows=horizonList.map((n,i)=>{
-  const dueSum=dues.filter(d=>d.gap<=n).reduce((a,d)=>a+d.left,0);
+  const dueSum=dues.filter(d=>d.gap<=n).reduce((a,d)=>B.cashAdd(a,d.left),0);
   const convertible=horizonList.filter(k=>k>0&&k<=n).reduce((a,k)=>B.cashAdd(a,buckets[k]),0);
   const livingCost=Number.isSafeInteger(living)&&living>=0?Math.ceil(living*n/30):null;
   const cashLessDues=B.cashAdd(cash,-dueSum);
-  const scenario=livingCost==null?null:B.cashAdd(B.cashAdd(cash,convertible),-(dueSum+livingCost));
+  const scenario=livingCost==null?null:B.cashAdd(B.cashAdd(cash,convertible),-B.cashAdd(dueSum,livingCost));
   const afterDeposits=scenario==null?null:B.cashAdd(scenario,-deposits);
   return {days:n,label:labels[i],cash,convertible,dueSum,livingCost,cashLessDues,scenario,afterDeposits};
  });
@@ -1111,14 +1125,24 @@ function openStatementImport(){
  fileIn.onchange=accSel.onchange=preview;
 }
 
+// An out-of-range projection must not prevent opening the original ledger.
+function previewLiquidity(book,prices,now){
+ try{return computeLiquidityPlan(book,prices,now)}
+ catch(e){
+  if(!/خارج از محدوده|از محدودهٔ دقیق|دقت یک ریال/.test(e.message))throw e;
+  return null;
+ }
+}
 function openLiquidity(){
- const prices=unitPriceMap(),plan=computeLiquidityPlan(all,prices);
+ if(hidden)return show('برنامهٔ نقدینگی','<p class="rt">برای بررسی مبالغ و تعهدات، نمایش مبالغ را با دکمهٔ چشم فعال کنید.</p>');
+ const prices=unitPriceMap(),plan=previewLiquidity(all,prices);
+ if(!plan)return show('برنامهٔ نقدینگی','<p class="rt">جمع مبالغ از محدودهٔ دقیق پیش‌بینی خارج است. سررسیدها را جداگانه بررسی کنید.</p>');
  show('برنامهٔ نقدینگی و آزمون فشار',
-  '<p class="rt">شبیه‌سازی بدون درآمد جدید تا ۳۰ روز آینده، همراه با بررسی توان بازپرداخت ودیعه‌ها.</p>'+
+  '<p class="rt">نقد و بانک شامل حساب‌های سرمایه‌گذاری نیست. اقساط باز و هزینه‌های تکراری تا ۳۰ روز آینده، بدون دریافت تازه، از نقد امروز کسر می‌شوند.</p>'+
   '<div class="preview">'+row('نقد و بانک امروز',money(plan.cash)+' تومان')+(plan.deposits?row('ودیعهٔ قابل استرداد',money(plan.deposits)+' تومان'):'')+(plan.unpricedCount?row('دارایی بدون نرخ روز',fa(plan.unpricedCount)+' مورد (قابل فروش فرض نشده)'):'')+'</div>'+
   '<form id="liqForm">'+number('living','هزینهٔ زندگی ۳۰ روز بدون اقساط (تومان)',plan.living!=null?fa(plan.living):'')+'<button class="secondary full">ذخیرهٔ سناریوی هزینه</button></form>'+
   '<div class="mt">'+plan.rows.map(r=>'<div class="preview"><h3>'+r.label+'</h3>'+
-   row('اقساط و قبوض تجمعی',money(r.dueSum)+' تومان')+
+   row('اقساط و هزینه‌های تکراری',money(r.dueSum)+' تومان')+
    row('نقد پس از تعهدات',signed(r.cashLessDues)+' تومان')+
    (r.convertible?row('سرمایه‌گذاری و ارز قابل نقد',money(r.convertible)+' تومان'):'')+
    (r.livingCost!=null?row('هزینهٔ زندگی سناریو',money(r.livingCost)+' تومان'):'')+
@@ -1676,6 +1700,6 @@ function attachAmountHelper(inputEl,formEl,onChange){
  refresh();
 }
 
-return {BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,categoryVisual,loanStats,calcLoanAmortization,categoryAvg3m,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,fmtIban,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanDelete,openLoanRelink,openTagsReport,openAiPanel,attachAmountHelper};
+return {dayGap,recurringWindow,previewLiquidity,BANKS,BANK_MAP,CARD_COLORS,ASSET_LABELS,MANUAL_ASSET_CODES,HORIZONS,DEFAULT_CATS,CAT_ICONS,bankInfo,bankBadge,categoryVisual,loanStats,calcLoanAmortization,categoryAvg3m,resolveCategory,mergedCategories,normInput,cleanNumText,evalExpr,hasExprOp,fmtCard,fmtExp,fmtIban,amtWords,extractTags,allTags,matchSmsRule,effectiveBudget,budgetPace,parseStatementJSON,computeLiquidityPlan,buildAiTables,AI_PROMPT,aiDrive,unitPriceMap,liveAccountValue,openAccountEdit,openAccountDelete,openBalanceAdjust,openAccountMerge,openCategories,openRecurring,openSmsRules,openBalanceAudit,openStatementImport,openLiquidity,collectNotifications,openNotifications,openLoanEdit,openLoanDelete,openLoanRelink,openTagsReport,openAiPanel,attachAmountHelper};
 })();
 if(typeof module!=='undefined')module.exports=Finance;
