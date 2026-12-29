@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.5</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.6</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -82,59 +82,80 @@ function attentionItems(){
  if(deals)items.push(['openDeals','exchange',fa(deals)+' معامله در انتظار تحویل یا تسویه']);
  return items;
 }
-function upcoming(){
- const now=Book.localDay(),curM=now.y*12+now.m-1,dateKey=d=>d.y*10000+d.m*100+d.d,lines=[];
- for(const rent of [false,true]){
-  const source=rent?all.state.leases:all.state.loans;
-  for(const [id,contract] of Object.entries(source)){
-   const p=Book.period(contract,now);
-   if(!p.next)continue;
-   const d=dateKey(p.next),over=d<dateKey(now);
-   const name=hidden?'••••':rent?places[id]:esc(contract.name);
-   lines.push({d,html:link('form:'+(rent?'rent:':'payment:')+id,
-    badge(rent?'rent':'loan',rent?'teal':'')+'<span class="dueName">'+(rent?'اجارهٔ ':'قسط ')+name+
-    '<small class="captionLine '+(over?'neg':'')+'">'+(over?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(p.next)+'</small></span>'+
-    '<span class="dueAmount">'+money(p.installment)+' تومان<small class="captionLine">'+(rent?'ثبت دریافت':'ثبت قسط')+'</small></span>'+I('next',16),'dueRow')});
-  }
+function upcoming(now,plan){
+ const until=Book.localDay(Date.now()+7*86400000);
+ const s=all.state,week=plan?.rows.find(r=>r.days===7),lines=[];
+ let expected=0,hasCheque=false;
+ function expectReceipt(amount){
+  if(expected===null)return;
+  try{expected=Book.cashAdd(expected,amount)}catch{expected=null}
  }
- for(const r of Object.values(all.state.recurring||{})){
-  if(r.active===false||all.state.recurringDone?.[r.id]?.[curM])continue;
-  const due={y:now.y,m:now.m,d:Math.min(r.day,Book.days(now.y,now.m))};
-  const d=dateKey(due),over=d<dateKey(now);
-  if(d>dateKey(now)+10)continue;
-  lines.push({d,html:link('recurring:'+r.id,
-   badge(r.direction==='income'?'income':'expense',r.direction==='income'?'teal':'rose')+'<span class="dueName">'+(hidden?'تراکنش تکراری':esc(r.name))+
-   '<small class="captionLine '+(over?'neg':'')+'">'+(over?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(due)+'</small></span>'+
-   '<span class="dueAmount">'+money(r.amount)+' تومان<small class="captionLine">تکراری</small></span>'+I('next',16),'dueRow')});
+ function add(date,action,icon,title,amount,cta,{bounced=false,incoming=false,future=false}={}){
+  const gap=Finance.dayGap(now,date);
+  const relative=bounced?'برگشتی':gap<0?fa(-gap)+' روز معوق':gap===0?'امروز':gap===1?'فردا':fa(gap)+' روز دیگر';
+  const content=badge(icon,bounced?'rose':incoming?'teal':'amber')+
+   '<span class="dueName">'+(hidden?(incoming?'دریافت':'پرداخت'):esc(title))+
+   '<small class="captionLine '+(gap<0||bounced?'neg':'')+'">'+relative+' · '+stamp(date)+'</small></span>'+
+   '<span class="dueAmount"><bdi>'+money(amount)+'</bdi> تومان<small class="captionLine">'+cta+'</small></span>';
+  // No posting shortcut for the following month while the editor is on this month.
+  lines.push({gap,bounced,html:future?'<div class="dueRow projected246">'+content+'</div>':link(action,content+I('next',16),'dueRow')});
  }
- for(const ch of Object.values(all.state.cheques||{})){
+ for(const [id,loan] of Object.entries(s.loans)){
+  const p=Book.period(loan,now);
+  if(!p.next)continue;
+  const count=loan.schedule.filter(t=>t.amount>t.paid&&Finance.dayGap(now,t.date)<=7).length;
+  add(p.next,'form:payment:'+id,'loan','قسط '+loan.name,p.installment,count>1?'اولین قسط از '+fa(count)+' · ثبت':'ثبت قسط');
+ }
+ for(const [id,lease] of Object.entries(s.leases)){
+  const p=Book.period(lease,now);
+  if(!p.next||!p.installment)continue;
+  const amount=Book.period(lease,until).arrears;
+  expectReceipt(amount);
+  add(p.next,'form:rent:'+id,'rent','اجارهٔ '+s.places[id],p.installment,amount>p.installment?'اولین اجاره · ثبت':'ثبت دریافت',{incoming:true});
+ }
+ for(const {rule:r,date,future} of Finance.recurringWindow(s,now,7)){
+  const incoming=r.direction==='income';
+  if(incoming)expectReceipt(r.amount);
+  add(date,'recurring:'+r.id,r.direction,r.name,r.amount,(incoming?'درآمد':'هزینه')+(future?' · ماه بعد':' · تکراری'),{incoming,future});
+ }
+ for(const ch of Object.values(s.cheques||{})){
   if(ch.purpose!=='rent'||!['pending','bounced'].includes(ch.status))continue;
-  const cd=Book.localDay(ch.due),d=dateKey(cd),over=ch.status==='bounced'||d<dateKey(now);
-  if(ch.status!=='bounced'&&Book.dayNumber(ch.due)>Book.dayNumber(Date.now())+7)continue;
-  lines.push({d,cheque:true,bounced:ch.status==='bounced',html:link('clearCheque:'+ch.id,
-   badge('rent',over?'rose':'amber')+'<span class="dueName">'+(ch.status==='bounced'?'چک برگشتی · ':'چک اجاره · ')+(hidden?'••••':places[ch.property]||'ملک')+
-   '<small class="captionLine '+(over?'neg':'')+'">'+(ch.status==='bounced'?'برگشتی · ':d<dateKey(now)?'معوق · ':d===dateKey(now)?'امروز · ':'')+stamp(cd)+'</small></span>'+
-   '<span class="dueAmount">'+money(ch.amount)+' تومان<small class="captionLine">ثبت وصول</small></span>'+I('next',16),'dueRow')});
+  const date=Book.localDay(ch.due),bounced=ch.status==='bounced';
+  if(!bounced&&Finance.dayGap(now,date)>7)continue;
+  hasCheque=true;
+  add(date,'clearCheque:'+ch.id,'rent','چک اجاره · '+(s.places[ch.property]||'ملک'),ch.amount,'ثبت وصول',{bounced,incoming:true});
  }
- lines.sort((a,b)=>a.d-b.d);
- const priority=lines.filter(x=>x.bounced||x.d<=dateKey(now)||x.cheque).slice(0,3);
- for(const x of priority)lines.splice(lines.indexOf(x),1);
- const extras=attentionItems().slice(0,3-priority.length);
- const more=priority.length>0&&extras.length>0;
- const first='<section class="panel dues dueFocus" aria-label="نیازمند توجه"'+(!priority.length&&!extras.length?' hidden':'')+'>'+
-  '<div class="attentionHead243"><h2>نیازمند توجه</h2>'+
-   (more?'<button type="button" class="plain" data-do="expandAttention" aria-controls="followUp243" aria-expanded="false">'+fa(extras.length)+' مورد دیگر '+I('next',16)+'</button>':'')+
-   '</div><div id="smsBanner"></div>'+
-  priority.map(x=>x.html).join('')+(more?'<div id="followUp243" hidden>'+menuLinks(extras)+'</div>':menuLinks(extras))+'</section>';
- const rest=!lines.length?'':'<section class="panel dues"><div class="between"><h2>'+(priority.length?'سایر سررسیدها':'سررسیدها')+'</h2></div>'+lines.slice(0,2).map(x=>x.html).join('')+
- (lines.length>2?'<details><summary>'+fa(lines.length-2)+' سررسید دیگر</summary>'+lines.slice(2).map(x=>x.html).join('')+'</details>':'')+'</section>';
+ lines.sort((a,b)=>Number(b.bounced)-Number(a.bounced)||a.gap-b.gap);
+ const near=lines.filter(x=>x.gap<=7||x.bounced),later=lines.filter(x=>x.gap>7&&!x.bounced);
+ const list=rows=>rows.slice(0,2).map(x=>x.html).join('')+(rows.length>2?
+  '<details><summary>مشاهدهٔ '+fa(rows.length-2)+' سررسید دیگر</summary>'+rows.slice(2).map(x=>x.html).join('')+'</details>':'');
+ const rest=later.length?'<section class="panel dues"><h2>بعد از این هفته</h2>'+list(later)+'</section>':'';
+ let summary='';
+ if(!hidden&&near.length&&(!week||expected===null)){
+  summary='<p class="rt">جمع مبالغ از محدودهٔ دقیق پیش‌بینی خارج است. سررسیدها را جداگانه بررسی کنید.</p>';
+ }else if(!hidden&&near.length){
+  const short=week.cashLessDues<0,items=[];
+  const last=plan.dues.filter(d=>d.gap<=7).at(-1);
+  const deadline=last?.gap>0?' تا '+fa(last.date.d)+' '+('فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ')[last.date.m-1]):'';
+  if(week.dueSum)items.push(money(week.dueSum)+' تومان پرداخت · بدون دریافت جدید');
+  if(expected)items.push('دریافت مورد انتظار '+money(expected)+' تومان · جدا از مانده');
+  if(week.dueSum||expected)summary='<div class="balance246 '+(short?'short246':'')+'"><div class="between"><strong>'+
+   (short?'کسری احتمالی'+deadline:week.dueSum?'مانده پس از پرداخت‌ها':'نقد و بانک')+'</strong><b>'+money(Math.abs(week.cashLessDues))+' تومان</b></div>'+
+   '<small>'+items.join('</small><small>')+'</small></div>';
+  if(hasCheque)summary+='<small class="rt">چک اجاره جداگانه پیگیری می‌شود و به جمع دریافت‌ها اضافه نشده است.</small>';
+ }
+ // Administrative reminders stay in the bell. The SMS inbox can reveal an empty panel.
+ const first='<section class="panel dues dueFocus week246" aria-label="پیگیری مالی"'+(!near.length?' hidden':'')+'>'+
+  (near.length?'<div class="attentionHead243"><h2>تا ۷ روز آینده</h2>'+link('liquidity','برنامهٔ نقدینگی '+I('next',16),'plain')+'</div>'+summary+list(near):'')+
+  '<div id="smsBanner"></div></section>';
  return {first,rest};
 }
+
 const displayKey244='plus.display.244';
 function displayPrefs(){
  let v={};
  try{v=JSON.parse(localStorage.getItem(displayKey244))||{}}catch{}
- return {quick:v.quick!==false,dues:v.dues!==false,budget:!!v.budget,allocation:!!v.allocation,trend:!!v.trend,
+ return {quick:v.quick===true,dues:v.dues!==false,budget:!!v.budget,allocation:!!v.allocation,trend:!!v.trend,
   recent:[3,5,10].includes(v.recent)?v.recent:3,exact:!!v.exact,large:!!v.large};
 }
 function summaryAmount(v,exact=displayPrefs().exact){
@@ -149,11 +170,12 @@ function overview(){
  const s=all.state;
  const bank=Object.keys(accounts).filter(a=>!s.archivedAccounts?.[a]&&!s.mergedAccounts?.[a]&&!s.investments?.[a]);
  const quick=Object.keys(accounts).length?(chosenShortcuts()||homeOptions.slice(0,4)).map(k=>k==='transfer'&&bank.length<2?'newAccount':k):['newAccount','newPlace','fxStart','add'];
- const due=upcoming(),prefs=displayPrefs(),performance=homePerformance(30);
+ const now=Book.localDay(),plan=Finance.previewLiquidity(all,{},now);
+ const due=upcoming(now,plan),prefs=displayPrefs();
  const extra=(prefs.dues?due.rest:'')+(prefs.budget?monthPulseCard():'')+
   (prefs.allocation?allocation():'')+(prefs.trend?periodReview(homePerformance()):'');
  return '<div class="dailyHome'+(!extra?' simple244':'')+'"><div class="column">'+
-  hero(prefs.quick?bank:[],performance)+quickButtons(quick)+due.first+Transactions.recent(prefs.recent)+
+  hero(prefs.quick?bank:[],plan?.cash)+quickButtons(quick)+due.first+Transactions.recent(prefs.recent)+
   link('page:reports','گزارش دارایی و عملکرد '+I('next',16),'plain full reportsLink244')+
   '</div>'+(extra?'<div class="column">'+extra+'</div>':'')+'</div>';
 }
@@ -202,10 +224,9 @@ function nameBook(){
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۵',[
- ['settings','تنظیمات','دفترها، امنیت، پشتیبان، دریافت اطلاعات، نمایش و نصب در شش بخش در دسترس‌اند.'],
- ['backup','پشتیبان و بازیابی','پیش از ساخت فایل، نام دفتر و دامنهٔ پشتیبان را بررسی کنید. ارسال ابری دستی است.'],
- ['home','نمایش خانه','پیش‌نمایش، ذخیره و بازگشت به پیش‌فرض برای نمایش خانه اضافه شده است. ترتیب میان‌برهای قبلی حفظ می‌شود.'],
- ['device','نصب و به‌روزرسانی','وضعیت آفلاین و راهنمای نصب هر دستگاه را در بخش نصب ببینید.']
+ show('تازه‌های نسخهٔ ۲۴٫۶',[
+ ['home','نقد و بانک','ماندهٔ نقدی، خالص دارایی و بدهی را در کارت خانه ببینید. دو حساب اول را می‌توانید از تنظیمات نمایش اضافه کنید.'],
+ ['calendar','تا ۷ روز آینده','تعهدات معوق و نزدیک، دریافت‌های مورد انتظار و کسری احتمالی پیش از تراکنش‌ها دیده می‌شوند.'],
+ ['report','برنامهٔ نقدینگی','هزینه‌های تکراری ابتدای ماه بعد هم در بازهٔ پیش‌بینی لحاظ می‌شوند. هیچ پرداختی خودکار ثبت نمی‌شود.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }
