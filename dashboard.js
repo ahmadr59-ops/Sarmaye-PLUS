@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.6</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.7</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -84,7 +84,7 @@ function attentionItems(){
 }
 function upcoming(now,plan){
  const until=Book.localDay(Date.now()+7*86400000);
- const s=all.state,week=plan?.rows.find(r=>r.days===7),lines=[];
+ const s=all.state,week=plan.week,lines=[];
  let expected=0,hasCheque=false;
  function expectReceipt(amount){
   if(expected===null)return;
@@ -110,12 +110,15 @@ function upcoming(now,plan){
   const p=Book.period(lease,now);
   if(!p.next||!p.installment)continue;
   const amount=Book.period(lease,until).arrears;
-  expectReceipt(amount);
-  add(p.next,'form:rent:'+id,'rent','اجارهٔ '+s.places[id],p.installment,amount>p.installment?'اولین اجاره · ثبت':'ثبت دریافت',{incoming:true});
+  const partner=s.owners[id]?.collector==='partner';
+  if(!partner)expectReceipt(amount);
+  const title='اجارهٔ '+s.places[id]+(partner?' · وصول توسط شریک':'');
+  add(p.next,'form:rent:'+id,'rent',title,p.installment,amount>p.installment?'اولین اجاره · ثبت':'ثبت دریافت',{incoming:true});
  }
- for(const {rule:r,date,future} of Finance.recurringWindow(s,now,7)){
+ // Keep the ten-day reminder window separate from this week's totals.
+ for(const {rule:r,date,gap,future} of Finance.recurringWindow(s,now,10)){
   const incoming=r.direction==='income';
-  if(incoming)expectReceipt(r.amount);
+  if(incoming&&gap<=7)expectReceipt(r.amount);
   add(date,'recurring:'+r.id,r.direction,r.name,r.amount,(incoming?'درآمد':'هزینه')+(future?' · ماه بعد':' · تکراری'),{incoming,future});
  }
  for(const ch of Object.values(s.cheques||{})){
@@ -135,7 +138,7 @@ function upcoming(now,plan){
   summary='<p class="rt">جمع مبالغ از محدودهٔ دقیق پیش‌بینی خارج است. سررسیدها را جداگانه بررسی کنید.</p>';
  }else if(!hidden&&near.length){
   const short=week.cashLessDues<0,items=[];
-  const last=plan.dues.filter(d=>d.gap<=7).at(-1);
+  const last=plan.dues.at(-1);
   const deadline=last?.gap>0?' تا '+fa(last.date.d)+' '+('فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ')[last.date.m-1]):'';
   if(week.dueSum)items.push(money(week.dueSum)+' تومان پرداخت · بدون دریافت جدید');
   if(expected)items.push('دریافت مورد انتظار '+money(expected)+' تومان · جدا از مانده');
@@ -170,12 +173,12 @@ function overview(){
  const s=all.state;
  const bank=Object.keys(accounts).filter(a=>!s.archivedAccounts?.[a]&&!s.mergedAccounts?.[a]&&!s.investments?.[a]);
  const quick=Object.keys(accounts).length?(chosenShortcuts()||homeOptions.slice(0,4)).map(k=>k==='transfer'&&bank.length<2?'newAccount':k):['newAccount','newPlace','fxStart','add'];
- const now=Book.localDay(),plan=Finance.previewLiquidity(all,{},now);
+ const now=Book.localDay(),plan=Finance.homeLiquidity(s,now);
  const due=upcoming(now,plan),prefs=displayPrefs();
  const extra=(prefs.dues?due.rest:'')+(prefs.budget?monthPulseCard():'')+
   (prefs.allocation?allocation():'')+(prefs.trend?periodReview(homePerformance()):'');
  return '<div class="dailyHome'+(!extra?' simple244':'')+'"><div class="column">'+
-  hero(prefs.quick?bank:[],plan?.cash)+quickButtons(quick)+due.first+Transactions.recent(prefs.recent)+
+  hero(prefs.quick?bank:[],plan.cash)+quickButtons(quick)+due.first+Transactions.recent(prefs.recent)+
   link('page:reports','گزارش دارایی و عملکرد '+I('next',16),'plain full reportsLink244')+
   '</div>'+(extra?'<div class="column">'+extra+'</div>':'')+'</div>';
 }
@@ -224,9 +227,9 @@ function nameBook(){
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۶',[
- ['home','نقد و بانک','ماندهٔ نقدی، خالص دارایی و بدهی را در کارت خانه ببینید. دو حساب اول را می‌توانید از تنظیمات نمایش اضافه کنید.'],
- ['calendar','تا ۷ روز آینده','تعهدات معوق و نزدیک، دریافت‌های مورد انتظار و کسری احتمالی پیش از تراکنش‌ها دیده می‌شوند.'],
- ['report','برنامهٔ نقدینگی','هزینه‌های تکراری ابتدای ماه بعد هم در بازهٔ پیش‌بینی لحاظ می‌شوند. هیچ پرداختی خودکار ثبت نمی‌شود.']
+ show('تازه‌های نسخهٔ ۲۴٫۷',[
+ ['home','نقد و بانک','اجاره‌ای که شریک وصول می‌کند تا زمان تسویه در دریافت‌های مورد انتظار شما محاسبه نمی‌شود.'],
+ ['calendar','تا ۷ روز آینده','یادآوری‌های روزهای هشتم تا دهم جدا از جمع هفتگی نمایش داده می‌شوند.'],
+ ['report','برنامهٔ نقدینگی','سررسیدها به ریال جمع می‌شوند. اگر جمع ماهانه از محدوده خارج شود، مانده، پیش‌بینی معتبر هفته و سایر جدول‌های تحلیل در دسترس می‌مانند.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

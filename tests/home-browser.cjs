@@ -78,5 +78,34 @@ const server=http.createServer((q,r)=>{
   }
   assert.deepEqual(errors,[]);
   console.log('PASS expected income, rent cheque deduplication, two-row limit, large dark layouts');
+  events.find(e=>e.id==='p').owner={share:60,total:5000000000,partner:'نمونه',collector:'partner'};
+  events.push({kind:'recurring',id:'later',ruleId:'later',direction:'income',name:'پاداش',amount:2000000,day:8,account:'A',at});
+  events.push({kind:'recurringSkip',id:'skip',ruleId:'later',month:1405*12+3,amount:0,at});
+  await p.evaluate(events=>{localStorage.removeItem(displayKey244);record={...record,events};render()},events);
+  assert.match(await week(),/دریافت مورد انتظار ۴٬۰۰۰٬۰۰۰/);
+  assert.match(await p.textContent('.week246'),/وصول توسط شریک/);
+  assert.doesNotMatch(await p.textContent('.week246'),/پاداش/);
+  assert.match(await p.innerText('.dues:not(.week246)'),/پاداش/);
+  console.log('PASS partner collection and day-nine income stay out of weekly receipts');
+  await fixed(3,16);
+  const large=[
+   {kind:'newAccount',id:'A',amount:12000000,name:'بانک',at},
+   {kind:'recurring',id:'r',ruleId:'fee',direction:'expense',name:'شهریه',amount:5_000_000_000_000_000,day:15,account:'A',at}
+  ];
+  await p.evaluate(events=>{record={...record,events};render()},large);
+  assert.match(await p.innerText('.figure'),/۱۲٬۰۰۰٬۰۰۰/);
+  assert.match(await week(),/کسری احتمالی/);
+  const original=await snapshot();
+  await p.evaluate(()=>Finance.openAiPanel());
+  await click('#aiCheck');
+  assert.match(await p.innerText('#aiOut'),/بدون پیش‌بینی نقدینگی/);
+  await click('#aiDownload');
+  const [download]=await Promise.all([p.waitForEvent('download'),click('#aiOut a[download]')]);
+  const json=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+  assert.equal(Object.fromEntries(json.Meta).liquidity_status,'out_of_range');
+  assert.equal(Object.fromEntries(json.Summary).cash,12000000);
+  assert.equal(await snapshot(),original);
+  assert.deepEqual(errors,[]);
+  console.log('PASS monthly overflow preserves cash, weekly shortfall, local analysis and JSON download');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,7 +1,8 @@
 {
+  "version": "24.7",
   "name": "Sarmaye PLUS",
   "short_name": "Sarmaye PLUS",
-  "description": "دفتر یکپارچهٔ مالی، صرافی و املاک",
+  "description": "دفتر یکپارچهٔ مالی، صرافی و املاک · ۲۴٫۷",
   "lang": "fa-IR",
   "dir": "rtl",
   "id": "./",
