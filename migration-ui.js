@@ -98,7 +98,7 @@ function keepButton(){
 function savedLinks(){
  if(!vault.secured())return '';
  const list=[false,true].filter(sample=>vault.current(vault.plusKey(sample))!==null);
- return list.length?panel('Sarmaye PLUS',list.map(sample=>{
+ return list.length?panel('دفترهای دیگر',list.map(sample=>{
   const slot=vault.plusKey(sample);
   let name='';
   if(!hidden&&!sample){

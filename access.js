@@ -542,7 +542,7 @@ function backupPage(){
  actionBtn('makeAll','پشتیبان رمزدار همهٔ دفترها','primary'):'')+
  actionBtn('readFile','بررسی فایل و بازیابی',vault.secured()?'secondary':'primary')+
  actionBtn('makeFile','پشتیبان فقط از دفتر فعلی','secondary')+
- actionBtn('cloudBackup','پشتیبان ابری (GitHub / Firebase)','secondary')+
+ actionBtn('cloudBackup','پشتیبان ابری','secondary')+
  '<p class="rt mt">پاک کردن داده‌های مرورگر، نسخه‌های محلی را هم حذف می‌کند. فایل پشتیبان را جدا نگه دارید.</p>'+
  (vault.secured()?'<h3 class="mt">نسخه‌های خودکار روی دستگاه</h3><p class="rt">پیش از آخرین ذخیره و تا سه روز قبلیِ دارای تغییر. برای دیدن اختلاف‌ها یک نسخه را انتخاب کنید.</p>'+actionBtn('previousDevice','پیش از آخرین ذخیره')+'<div id="dailyCopies"></div>'+
  (typeof window.showDirectoryPicker==='function'?'<details><summary>پشتیبان خودکار در پوشه</summary><p class="rt">با اجازهٔ شما، یک فایل رمزدار از همهٔ دفترها اکنون و پس از هر ذخیره در این نشست ساخته می‌شود. بازیابی با رمز برنامه است. فایل‌های قبلی را خودتان مدیریت کنید.</p>'+actionBtn('folder',device.active()?'توقف پشتیبان پوشه':'انتخاب پوشه روی دستگاه')+'<p class="rt" id="folderState">'+esc(device.status())+'</p></details>':'<p class="rt">برای نسخهٔ خارج از مرورگر، فایل همهٔ دفترها را در Files ذخیره کنید.</p>'):'')+

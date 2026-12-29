@@ -32,16 +32,27 @@ const server=http.createServer((q,r)=>{
     localStorage.setItem('plus.market.1.prices',JSON.stringify({USD:{amount:99000,at:Date.now()-60000,source:'TGJU'}}))});
    await p.reload();await p.waitForSelector('#bootNotice',{state:'detached'});
   }
+  if(mode==='edgeMonth'||mode==='edgeYear'){
+   expanded.events=expanded.events.slice(0,4);
+   expanded.events[3].start=mode==='edgeYear'?{y:1406,m:1,d:2}:{y:1405,m:5,d:2};
+   delete expanded.previous;delete expanded.beforeRestore;
+   const at=await p.evaluate(m=>Trial.dateOf({y:1405,m,d:m===3?30:28}),mode==='edgeYear'?11:3);
+   await p.clock.setFixedTime(new Date(at));
+  }
   if(mode==='many'){
    const at=expanded.events[0].at;
    expanded.events.unshift(...Array.from({length:13},(_,i)=>({id:'extra'+i,kind:'newAccount',amount:0,at,name:'حساب آزمایشی '+i})));
    expanded.events.push({id:'done',kind:'loan',name:'وام بسته',at,account:'A',amount:100000,term:1,principal:100000,start:{y:1405,m:4,d:25}},
     {id:'donePay',kind:'payment',at,account:'A',amount:100000,part:100000,loan:'done',paidBefore:0});
   }
-  if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:['many','rates','manyRates'].includes(mode)?{...books,'studio.practice.2':JSON.stringify(expanded)}:mode==='big'?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now(),id:'A',name:'آزمون'}]})}:books});
+  if(mode!=='new')await p.evaluate(async({data,pw})=>{await vault.install(pw,data);localStorage.setItem(preference,'blank');launch()},{pw,data:['edgeMonth','edgeYear','many','rates','manyRates'].includes(mode)?{...books,'studio.practice.2':JSON.stringify(expanded)}:['big','olderBig'].includes(mode)?{...books,'studio.practice.2':JSON.stringify({events:[{kind:'newAccount',amount:99999999999999.9,at:Date.now()-(mode==='olderBig'?86400000:0),id:'A',name:'آزمون'}]})}:books});
   await p.evaluate(()=>document.fonts.ready)
  }
- const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await act('page:hub');if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await click('.tools243 summary');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
+ const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await act('page:hub');if(await p.isVisible('.dailyHero')&&['report','backups'].includes(k)){
+    if(k==='report')await p.click('.heroInfo');
+    else await act('page:more');
+   }
+   if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await click('.tools243 summary');await click('[data-do="'+k+'"]:visible')},text=s=>p.locator(s).first().innerText();
  const snap=async id=>{if(out){await p.waitForTimeout(120);await p.screenshot({path:path.join(out,engine+'-'+id+'.png'),animations:'disabled'})}};
  const check=async(i,fn,w,h,mode,theme)=>{
   try{await open(w,h,mode,theme);await fn();await snap(i);console.log('PASS',i)}
@@ -58,6 +69,53 @@ const server=http.createServer((q,r)=>{
  });
  try{
  const snapshot=()=>p.evaluate(()=>JSON.stringify([record.events,all.summary,all.state]));
+ for(const mode of ['edgeMonth','edgeYear'])await check(mode+'-244',async()=>{
+  const before=await snapshot();
+  await p.waitForSelector('.bell244 span:not(:empty)');await act('notifications');
+  await p.waitForSelector('.alert244[data-do="form:payment:ln"]');
+  assert.doesNotMatch(await text('#alerts244'),/<bdi/);await snap(mode+'-alerts');
+  await click('#readAll244');await click('[data-alert-filter=new]');
+  assert.equal(await p.locator('.alert244').count(),0);
+  await click('[data-alert-filter=read]');assert(await p.isVisible('.alert244'));
+  await act('close');await act('page:hub');await act('page:home');await act('notifications');
+  await p.waitForSelector('#readAll244:disabled');await act('close');
+  assert.equal(await text('.bell244 span'),'');assert(await p.isVisible('[data-do="form:payment:ln"]'));
+  assert.equal(await snapshot(),before);
+ },390,844,mode);
+ await check('preferences-244',async()=>{
+  const before=await snapshot();
+  assert.match(await text('.figure'),/≈/);assert(!await p.isVisible('.allocation'));
+  await act('page:reports');assert.equal(await p.locator('.reportTile244').count(),6);
+  await snap('reports244');await act('period244');await act('range:7');
+  assert.equal(await text('#trend244 .on'),'۷ روز');await act('close');
+  await act('page:more');await act('displayOptions');
+  for(const name of ['exact','trend','allocation','large'])await p.check('#display244 [name='+name+']');
+  await p.selectOption('#display244 select','5');await click('#display244 button[type=submit]');
+  await act('page:home');assert.doesNotMatch(await text('.figure'),/≈/);
+  assert(await p.isVisible('.allocation'));assert(await p.isVisible('.periodReview'));assert(await p.isVisible('html.large244'));await act('page:more');await act('displayOptions');assert.equal(await p.inputValue('#display244 select'),'5');await act('close');await act('page:home');
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await snapshot(),before);
+ },320,760,'olderBig');
+ await check('payment-breakdown-244',async()=>{
+  const before=await snapshot();
+  await p.clock.setFixedTime(new Date(Date.UTC(2026,6,20,8)));
+  await finance();assert.equal(await p.locator('.cards .kpiSub').count(),0);
+  await click('.paid244 summary');assert.match(await text('.paid244'),/اصل ۷٬۰۰۰٬۰۰۰ · سود ۱٬۰۰۰٬۰۰۰/);
+  assert.equal(await snapshot(),before);
+ });
+ await check('sms-244',async()=>{
+  const before=await snapshot();await finance();await act('sms');
+  await p.fill('#pasteText','برداشت ۱۲۰٬۰۰۰ ریال\nحساب **۱۲۳۴\n۱۴۰۵/۵/۳');
+  await click('#messageForm button.primary');await p.waitForSelector('#ignoreSms');await act('close');
+  await p.evaluate(async()=>{for(const [a,d] of [['A',0.1],['B',0]])await SmsBox.recordBalance(a,{tomans:Book.cashAdd(all.state.cash[a],d)},Book.localDay());render()});
+  assert.equal(await p.locator('.accReconPill.diff').count(),1);assert.equal(await p.locator('.accReconPill.ok').count(),0);
+  assert.match(await text('.accReconPill.diff'),/۰٫۱/);await snap('diff244');
+  await act('account:A');assert(await p.isVisible('.smsWarn'));await act('close');
+  await act('account:B');assert(await p.isVisible('.accReconPill.ok'));await act('close');
+  await act('page:hub');assert(!await p.isVisible('#view [data-do=sms]'));await act('page:home');
+  assert(await p.isVisible('.dueFocus .inbox244'));await act('notifications');await p.waitForSelector('.alert244[data-do=sms]');
+  await click('#readAll244');await act('close');assert(await p.isVisible('.inbox244'));await snap('homeSms244');
+  await act('eye');assert(!await p.isVisible('.inbox244'));assert.equal(await text('.bell244 span'),'');assert.equal(await snapshot(),before);
+ });
  await check('transaction-return-243',async()=>{
   const before=await snapshot();
   await act('page:transactions');
@@ -110,7 +168,7 @@ const server=http.createServer((q,r)=>{
   assert(await p.isVisible('.dueFocus'));assert(!await p.isVisible('#followUp243'));
   await act('expandAttention');assert.match(await text('#followUp243'),/بدون نرخ/);
   assert(await p.locator('.dueFocus .block,.dueFocus .dueRow').count()<=3);await snap('attention243');
-  await click('.dueFocus [data-do="notifications"]');assert.match(await text('dialog'),/بدون نرخ/);await act('close');
+  await click('#tools .bell244');await p.waitForSelector('.alert244');assert.match(await text('dialog'),/بدون نرخ/);await act('close');
   await act('page:exchange');assert.match(await text('.cards'),/ارزش دفتری ارزها/);
   assert.match(await text('.cards'),/ثبت نرخ برای محاسبه/);await snap('cost243');
   await click('.addRate243');await p.waitForSelector('#entry');await act('close');
@@ -148,11 +206,11 @@ const server=http.createServer((q,r)=>{
  await check('saved-book-242',async()=>{
   await act('page:more');await act('openPlus:import');
   const before=await snapshot();
-  assert.equal(await text('#title'),'دفتر منتقل‌شده');
+  assert.equal(await text('#title'),'دفتر دوم');assert.doesNotMatch(await p.textContent('.asideFoot'),/منتقل/);
   for(const name of ['home','transactions','finance','loans','exchange','property','budgets','reports','more','hub']){
    await act('page:'+name);assert.equal(await p.locator('.migrationBar').count(),0);
    if(name!=='home')await click('.tools243 summary');
-   assert(await p.isVisible('#tools [data-do=backups]'));
+   assert(await p.isVisible(name==='home'?'#tools .bell244':'#tools [data-do=backups]'));
    if(name!=='home')await p.keyboard.press('Escape');
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
@@ -167,11 +225,11 @@ const server=http.createServer((q,r)=>{
   await act('page:more');await act('leavePlus');await act('page:home');assert.doesNotMatch(await text('#title'),/دفتر خانواده/);
   await act('page:more');await act('openPlus:import');assert.equal(await text('#title'),'دفتر خانواده');assert.equal(await snapshot(),before);
   await act('page:more');await act('nameBook');await p.fill('#nameBook242 input','');await click('#nameBook242 button');
-  await act('page:home');assert.equal(await text('#title'),'دفتر منتقل‌شده');
+  await act('page:home');assert.equal(await text('#title'),'دفتر دوم');
  });
  await check('temporary-242',async()=>{
   await act('page:more');await act('intake');await click('#auditAdvanced');await click('#openIndependent');
-  await p.waitForSelector('.migrationBar');assert.match(await text('.migrationBar'),/تغییرات ذخیره نمی‌شوند/);
+  await p.waitForSelector('.migrationBar');assert.match(await p.textContent('.asideFoot'),/موقت/);assert.match(await text('.migrationBar'),/تغییرات ذخیره نمی‌شوند/);
   for(const action of ['keepPlus','leaveMigration','migrationReport'])assert(await p.isVisible('.migrationBar [data-do="'+action+'"]'));
  },390,844,'new');
  await check('clean-home-242',async()=>{
@@ -227,7 +285,7 @@ const server=http.createServer((q,r)=>{
   }
   assert.equal(await snapshot(),before);
  });
- await check('wide-241',async()=>{
+ await check('wide-241',async()=>{await p.evaluate(()=>{localStorage.setItem(displayKey244,JSON.stringify({exact:true}));render()});
   await finance();
   for(const size of ['100%','200%']){
    await p.evaluate(s=>document.documentElement.style.fontSize=s,size);
@@ -422,9 +480,9 @@ const server=http.createServer((q,r)=>{
   }
  },320,680);
  await check('UX01',async()=>{await act('page:loans');const s=await text('.loanRow');assert(!s.includes('<bdi'));assert(s.includes('۱۴۰۵/۵/۲۵'))});
- await check('UX02',async()=>{assert(await p.locator('.figure bdi').first().evaluate(e=>{const r=e.getBoundingClientRect();return e.innerText==='۹۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹٫۹'&&r.height<parseFloat(getComputedStyle(e).fontSize)*2&&r.left>=0&&r.right<=innerWidth}))},320,680,'big');
+ await check('UX02',async()=>{await p.evaluate(()=>{localStorage.setItem(displayKey244,JSON.stringify({exact:true}));render()});assert(await p.locator('.figure bdi').first().evaluate(e=>{const r=e.getBoundingClientRect();return e.innerText==='۹۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹٫۹'&&r.height<parseFloat(getComputedStyle(e).fontSize)*2&&r.left>=0&&r.right<=innerWidth}))},320,680,'big');
  await check('UX03',async()=>{await act('form:transfer');assert(await p.isVisible('[name=fee]'));await p.fill('#entry [name=amount]','۱۱۵۰۰۰۰');await p.fill('[name=fee]','۹۲۰۰');await click('#entry button.primary');assert.match(await text('#review23'),/۱٬۱۵۹٬۲۰۰/);assert.equal(await net(),671408878);await click('#accept23');await p.waitForFunction(()=>all.rows.length===13);assert.equal(await net(),671316878)});
- await check('UX04',async()=>{assert(await contrast('.attention')>=4.5)},390,844,'normal','dark');
+ await check('UX04',async()=>{await act('page:reports');await act('allocation244');assert(await contrast('.attention')>=4.5)},390,844,'normal','dark');
  await check('UX05',async()=>{await act('detail:fee');await act('reverse:fee');const s=await text('dialog[open]');assert(s.includes('آزمایش الف')&&s.includes('۱۲٫۳')&&s.includes('۱۴۰۵'));await act('close');assert.equal(await net(),671408878)});
  await check('UX06',async()=>{await act('backups');await p.click('#readFile');const file=(await require('../protection.js').create(pw,books)).text;
  await p.setInputFiles('#fileInput',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(typeof file==='string'?file:JSON.stringify(file))});await p.fill('#currentPass',pw);await click('#accessForm button[type=submit]');await click('#restoreAll');await click('[data-secret-kind=text]');for(const e of await p.locator('dialog input[type=password]').all())await e.fill(pw);await click('#accessForm button[type=submit]');await p.waitForSelector('[data-do=leavePlus]:visible');assert.match(await text('#view'),/دفتر منتقل‌شده/);await snap('restore');await act('leavePlus');assert.equal(await net(),671408878)},390,844,'new');
@@ -435,7 +493,7 @@ const server=http.createServer((q,r)=>{
  await check('UX11',async()=>{for(const [page,k] of [['home','expense'],['exchange','buy'],['property','rent']]){await act('page:'+page);await act('form:'+k);assert.equal(await p.locator('#entry button.primary').last().evaluate(e=>getComputedStyle(e).position==='sticky'),false);await act('close')}});
  await check('UX12',async()=>{await act('report');await click('[data-action="tab:performance"]');assert(await contrast('.deep .pair span')>=4.5)});
  await check('UX13',async()=>{await finance();await act('form:newAccount');await click('dialog form button.primary');assert.match(await text('dialog [role=alert]:visible'),/نام/)});
- await check('UX14',async()=>{assert(await p.isVisible('#tools [data-do=backups]'));await act('backups');assert.match(await text('dialog[open]'),/صندوق پیامک/)});
+ await check('UX14',async()=>{assert(!await p.isVisible('#tools [data-do=backups]'));await act('backups');assert.match(await text('dialog[open]'),/صندوق پیامک/)});
  await check('UX15',async()=>{await act('page:more');await act('stmtImport');const send=async data=>p.setInputFiles('#stmtFile',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});let rows=Array.from({length:121},(_,i)=>({date:'1405/10/05',amount:i+1}));await send({rows});await p.waitForSelector('#problem:not(:empty)');assert.match(await text('#problem'),/اصلاح/);await send({rows,unit:'toman'});await p.waitForSelector('#stmtCommit');assert.match(await text('#stmtCommit'),/۱۲۱/);await p.uncheck('[data-stmt-i]:checked >> nth=0');assert.match(await text('#stmtCommit'),/۱۲۰/)});
  await check('UX16',async()=>{await act('page:loans');await act('form:loan');assert.match(await text('dialog[open]'),/۱[. ·].*قرارداد/);assert.match(await text('dialog[open]'),/۲[. ·].*اقساط/)});
  await check('UX17',async()=>{await finance();assert(await p.isVisible('[data-do=stmtImport]'));assert(await p.isVisible('[data-do="csvExport:finance"]'))});

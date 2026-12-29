@@ -32,9 +32,19 @@ const SmsBox=(()=>{
  function notify(s){
   if(!live(s))return;
   const items=remaining(s),count=items.length;
-  const banner=$('#smsBanner');
-  if(banner)banner.innerHTML=(!hidden&&(count||s.error)&&['home','finance'].includes(page))?
-   link('sms',count?fa(count)+' پیامک در انتظار بررسی':'بررسی مشکل دریافت پیامک','secondary full'):'';
+  if(!Sections.covered){
+   const banner=$('#smsBanner');
+   if(page==='home'){
+    const panel=$('.dueFocus'),pending=!hidden&&(count||s.error);
+    if(banner)banner.innerHTML=pending?link('sms',I('sms',19)+(count?fa(count)+' پیامک در انتظار بررسی':'بررسی مشکل دریافت پیامک')+I('next',16),'inbox244'):'';
+    if(panel){
+     panel.hidden=!pending&&!panel.querySelector('.dueRow,.block');
+     panel.classList.toggle('hasSms244',!!pending);
+    }
+    AlertCenter.refresh();
+   }else if(banner)banner.innerHTML=!hidden&&(count||s.error)&&page==='finance'?
+    link('sms',count?fa(count)+' پیامک در انتظار بررسی':'بررسی مشکل دریافت پیامک','secondary full'):'';
+  }
   if(!$('#smsList'))return;
   $('#smsState').textContent=s.busy?'در حال بررسی…':s.error||s.info||s.data.last||'';
   $('#smsCount').textContent=count?fa(count)+' پیامک در انتظار بررسی':'صندوق خالی است';
@@ -475,5 +485,11 @@ const SmsBox=(()=>{
   const s=active;
   return s&&live(s)&&account?(s.data?.balances?.[account]||null):null;
  }
- return {clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono,recordBalance,lastBalanceFor};
+ function pendingStatus(){
+  if(!active||!live(active))return null;
+  const ids=remaining(active).map(e=>e.receipt);
+  return ids.length?{token:'inbox:'+ids.join(','),action:'sms',title:fa(ids.length)+' پیامک در انتظار بررسی',sub:'صندوق پیامک'}:
+   active.error?{token:'inbox-error',action:'sms',title:'مشکل دریافت پیامک',sub:'بررسی صندوق',urgent:true}:null;
+ }
+ return {pendingStatus,clear,forgetUndo,next,renderBox,start,learned,pull,settled,preview,rawText,olderPendingFor,compareChrono,recordBalance,lastBalanceFor};
 })();

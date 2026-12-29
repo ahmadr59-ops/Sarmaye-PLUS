@@ -32,6 +32,10 @@ const server=http.createServer((req,res)=>{
    if(hub&&['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await action('page:hub');
    if(hub&&k==='form:loan'&&!await p.locator('[data-do="form:loan"]:visible').count())await action('page:loans');
    if(hub&&k==='sms'&&!await p.locator('[data-do=sms]:visible').count())await action('page:finance');
+   if(await p.isVisible('.dailyHero')&&['report','backups'].includes(k)){
+    if(k==='report')await p.click('.heroInfo');
+    else await action('page:more');
+   }
    if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await p.click('.tools243 summary');
    await p.locator('[data-do="'+k+'"]:visible').first().click();
   };
@@ -54,7 +58,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -83,7 +87,7 @@ const server=http.createServer((req,res)=>{
    p=await ctx.newPage();
    await p.goto(url+'?v=19.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۳');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۴');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(checkLegacy){
     await action('sms');await p.click('#smsList button');
@@ -100,7 +104,7 @@ const server=http.createServer((req,res)=>{
    }
    await action('page:more');await action('offline');
    await p.waitForSelector('#offlineState.ready',{timeout:12000});
-   await ctx.close();console.log('PASS previous to 24.3 service worker and encrypted journal upgrade');
+   await ctx.close();console.log('PASS previous to 24.4 service worker and encrypted journal upgrade');
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -541,7 +545,7 @@ const server=http.createServer((req,res)=>{
    await p.waitForFunction(()=>document.querySelector('#marketResult').textContent.includes('دستی امروز'));
    assert.ok(await p.isDisabled('#marketResult input[value=USD]'));
    await p.uncheck('#autoBoard');await sub('close');
-   const total=hits;await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await action('page:exchange');
+   const total=hits;await p.reload();await p.fill('#loginPass',pw);await p.click('#login button.primary');await p.waitForSelector('#nav [data-do="page:hub"]');await action('page:exchange');
    await shown();assert.equal(await p.locator('.marketTile').count(),5);assert.equal(hits,total);
    assert.equal((await metrics())[0],105000);
    for(const width of [320,390,1200]){
@@ -553,10 +557,10 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۳/);await sub('close');
-  await action('switch');await action('range:7');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۴/);await sub('close');
+  await action('switch');await action('period244:30');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
-  await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
+  await sub('close');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
   await action('report');assert.equal(await p.locator('.meter').count(),0);await card('exit');await action('eye');
   await action('form:expense');assert.ok(await p.locator('#entry [name=amount]').evaluate(e=>e===document.activeElement));
   await fill({amount:'۲۵۰۰۰٫۵',category:'خوراک'});await submit();await closed();

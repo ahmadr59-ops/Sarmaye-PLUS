@@ -33,6 +33,9 @@ const Sections=(()=>{
   ['market','rate','تابلوی بازار','قیمت نرخ دلار یورو طلا ارز صرافی'],
   ['rateHistory','rate','تاریخچهٔ نرخ ارز','بازار قیمت مبنا دلار صرافی'],
   ['liquidity','rate','برنامهٔ نقدینگی','گزارش'],
+  ['allocation244','finance','ترکیب دارایی‌ها','گزارش سهم املاک حساب'],
+  ['period244','rate','تغییرات دوره','گزارش نمودار'],
+  ['displayOptions','settings','چیدمان خانه و نمایش','تنظیمات دقت اعشار اندازه نوشته فونت'],
   ['report','chart','کارنامه مالی','گزارش عملکرد'],
   ['propReport','property','گزارش املاک','ملک اجاره بازده ودیعه'],
   ['fxReport','exchange','گزارش صرافی','تحلیل ارز'],
@@ -45,7 +48,7 @@ const Sections=(()=>{
   ['page:more','settings','تنظیمات','پوسته مدیریت دفتر'],
   ['shortcutSettings','home','میان‌برهای خانه','سفارشی سازی'],
   ['nameBook','settings','نام نمایشی دفتر','تغییر نام دفتر'],
-  ['backups','backup','پشتیبان و بازیابی','فایل بکاپ بک آپ backup'],
+  ['backups','backup','پشتیبان و بازیابی','فایل بکاپ بک آپ backup ابری github firebase'],
   ['offline','device','نصب و کار آفلاین','به روزرسانی'],
   ['security','lock','قفل و ورود سریع','رمز']
  ];
@@ -68,7 +71,7 @@ const Sections=(()=>{
    '<div id="matches24" hidden></div><div class="tiles24">'+groups.map(([id,ic,hint])=>{
     const alert=id==='loans'&&info.late||id==='property'&&info.rents;
     return link('page:'+id,'<span class="art24">'+I(ic,28)+'</span><b>'+pages[id]+'</b><small class="'+(alert?'neg':'')+'">'+(info[id]||hint)+'</small>','tile24 '+id);
-   }).join('')+'</div><div class="panel hubActions"><h2>دسترسی سریع</h2>'+menuLinks([['pickLoan','calendar','ثبت پرداخت قسط'],['notifications','bell243','مرکز اعلان‌ها'],['sms','sms','صندوق پیامک']])+'</div></section>';
+   }).join('')+'</div><div class="panel hubActions"><h2>دسترسی سریع</h2>'+menuLinks([['pickLoan','calendar','ثبت پرداخت قسط'],['notifications','bell243','مرکز اعلان‌ها']])+'</div></section>';
  }
  const norm=s=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\s\u200c\u064b-\u065f]/g,'');
  // Keep search text out of URLs, history state and persistent storage.
@@ -115,7 +118,7 @@ const Sections=(()=>{
    const matches=catalog.filter(entry=>{
     const a=entry[0];
     if(a==='nameBook'&&(migrationSession||!blank||record.transfer?.sample||hidden))return false;
-    return !(migrationSession&&['offline','security','backups','shortcutSettings'].includes(a))&&match(entry);
+    return !(migrationSession&&['offline','security','backups','shortcutSettings','displayOptions'].includes(a))&&match(entry);
    });
    let total=0,body='';
    for(const [title,entries] of [['امکانات',matches],...records]){

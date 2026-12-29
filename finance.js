@@ -1141,23 +1141,25 @@ function openLiquidity(){
 
 function collectNotifications(){
  const s=all.state,now=Book.localDay(),curM=now.y*12+now.m-1,keyIdx=d=>d.y*10000+d.m*100+d.d;
- const todayK=keyIdx(now),items=[];
+ // Compare valid Jalali dates, including when the next week crosses a month or year.
+ const todayK=keyIdx(now),weekEnd=keyIdx(B.localDay(Date.now()+7*86400000)),items=[];
+ const plainDate=d=>[d.y,d.m,d.d].map(n=>n.toLocaleString('fa-IR',{useGrouping:false})).join('/');
  for(const [id,l] of Object.entries(s.loans)){
   const p=B.period(l,now);
-  if(p.next&&keyIdx(p.next)<=todayK+7)items.push({title:'قسط '+l.name,sub:(keyIdx(p.next)<todayK?'معوق · ':'')+stamp(p.next)+' · '+money(p.installment)+' تومان',action:'form:payment:'+id,urgent:keyIdx(p.next)<todayK});
+  if(p.next&&keyIdx(p.next)<=weekEnd)items.push({token:'loan:'+id+':'+keyIdx(p.next),title:'قسط '+l.name,sub:(keyIdx(p.next)<todayK?'معوق · ':'')+plainDate(p.next)+' · '+money(p.installment)+' تومان',action:'form:payment:'+id,urgent:keyIdx(p.next)<todayK});
  }
  for(const [id,l] of Object.entries(s.leases)){
   const p=B.period(l,now);
-  if(p.next&&keyIdx(p.next)<=todayK+7)items.push({title:'اجارهٔ '+(s.places[id]||''),sub:(keyIdx(p.next)<todayK?'معوق · ':'')+stamp(p.next)+' · '+money(p.installment)+' تومان',action:'form:rent:'+id,urgent:keyIdx(p.next)<todayK});
+  if(p.next&&keyIdx(p.next)<=weekEnd)items.push({token:'rent:'+id+':'+keyIdx(p.next),title:'اجارهٔ '+(s.places[id]||''),sub:(keyIdx(p.next)<todayK?'معوق · ':'')+plainDate(p.next)+' · '+money(p.installment)+' تومان',action:'form:rent:'+id,urgent:keyIdx(p.next)<todayK});
  }
  for(const ch of Object.values(s.cheques||{})){
   if(ch.purpose!=='rent'||!['pending','bounced'].includes(ch.status))continue;
   const cd=B.localDay(ch.due),ck=keyIdx(cd);
-  if(ch.status==='bounced'||ck<=todayK+7)items.push({title:(ch.status==='bounced'?'چک برگشتی · ':'چک اجاره · ')+(s.places[ch.property]||'ملک'),sub:stamp(cd)+' · '+money(ch.amount)+' تومان',action:'clearCheque:'+ch.id,urgent:ch.status==='bounced'||ck<todayK});
+  if(ch.status==='bounced'||ck<=weekEnd)items.push({token:'cheque:'+ch.id+':'+ck+':'+ch.status,title:(ch.status==='bounced'?'چک برگشتی · ':'چک اجاره · ')+(s.places[ch.property]||'ملک'),sub:plainDate(cd)+' · '+money(ch.amount)+' تومان',action:'clearCheque:'+ch.id,urgent:ch.status==='bounced'||ck<todayK});
  }
  for(const r of Object.values(s.recurring||{})){
   if(r.active===false||s.recurringDone?.[r.id]?.[curM])continue;
-  if(now.d>=r.day-3)items.push({title:'تکراری: '+r.name,sub:'روز '+fa(r.day)+' · '+money(r.amount)+' تومان',action:'recurring',urgent:now.d>r.day});
+  if(now.d>=r.day-3)items.push({token:'recurring:'+r.id+':'+curM,title:'تکراری: '+r.name,sub:'روز '+fa(r.day)+' · '+money(r.amount)+' تومان',action:'recurring',urgent:now.d>r.day});
  }
  const spentMap=new Map();
  for(const r of all.rows){
@@ -1172,22 +1174,12 @@ function collectNotifications(){
  for(const c of allCats){
   const cap=effectiveBudget(s,curM,c);if(!(cap>0))continue;
   const spent=spentMap.get(c)||0,pace=budgetPace(spent,cap,curM,now);
-  if(pace.status==='over'||pace.status==='warn')items.push({title:'بودجهٔ '+c,sub:fa(Math.round(pace.pct))+'٪ مصرف‌شده ('+money(spent)+' از '+money(cap)+')',action:'budget',urgent:pace.status==='over'});
+  if(pace.status==='over'||pace.status==='warn')items.push({token:'budget:'+curM+':'+c+':'+pace.status,title:'بودجهٔ '+c,sub:fa(Math.round(pace.pct))+'٪ مصرف‌شده ('+money(spent)+' از '+money(cap)+')',action:'budget',urgent:pace.status==='over'});
  }
  return items;
 }
 
-function openNotifications(){
- const items=collectNotifications();
- const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
- show('مرکز اعلان‌ها و یادآوری‌ها',
-  (items.length?items.map(it=>'<button type="button" class="choice full mt" data-do="'+it.action+'"><div><b class="'+(it.urgent?'neg':'')+'">'+esc(it.title)+'</b><small class="captionLine">'+esc(it.sub)+'</small></div>'+I('next',16)+'</button>').join(''):'<p class="empty">اعلان فوری یا سررسید نزدیکی وجود ندارد.</p>')+
-  '<div class="preview mt">'+row('مجوز اعلان مرورگر',perm==='granted'?'فعال':perm==='denied'?'مسدود':perm==='default'?'تنظیم نشده':'پشتیبانی نمی‌شود')+
-  (perm==='default'?'<button type="button" id="reqNotifBtn" class="secondary full mt">فعال‌سازی اعلان مرورگر</button>':'')+
-  (perm==='granted'?'<button type="button" id="testNotifBtn" class="secondary full mt">ارسال اعلان آزمایشی</button>':'')+'</div>');
- if($('#reqNotifBtn'))$('#reqNotifBtn').onclick=async()=>{try{await Notification.requestPermission();openNotifications()}catch{toast('امکان فعال‌سازی نبود.')}};
- if($('#testNotifBtn'))$('#testNotifBtn').onclick=()=>{try{new Notification('سرمایه پلاس',{body:items.length?fa(items.length)+' یادآوری فعال دارید.':'همه چیز به‌روز است.'});toast('اعلان ارسال شد.')}catch{toast('ارسال اعلان ناموفق بود.')}};
-}
+function openNotifications(){AlertCenter.open()}
 
 function openLoanEdit(id){
  const s=all.state,l=s.loans[id];if(!l)return;

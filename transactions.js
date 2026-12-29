@@ -49,9 +49,9 @@ const Transactions=(()=>{
   if(![...assets,'loans','budgets','reports'].includes(current))return '';
   return '<div class="sectionPath">'+link('page:hub',I('next',18)+'بخش‌ها','plain','بازگشت به بخش‌ها')+'<span>'+pages[current]+'</span></div>';
  }
- function recent(){
+ function recent(limit=3){
   const rows=[];
-  for(let i=all.rows.length-1;i>=0&&rows.length<3;i--){
+  for(let i=all.rows.length-1;i>=0&&rows.length<limit;i--){
    const e=all.rows[i];if(include(e))rows.push(e);
   }
   return '<section class="panel activities txRecent"><div class="between"><h2>آخرین تراکنش‌ها</h2>'+link('page:transactions','مشاهدهٔ همه '+I('next',16),'plain')+'</div>'+
@@ -77,7 +77,7 @@ const Transactions=(()=>{
   const balance=map?.get(e.id);
   const balanceText=balance!=null&&!hidden?'<small class="txBalance">ماندهٔ پس از ثبت '+amount(balance,false)+' تومان</small>':'';
   if(!n&&!transfer){
-   const info=compact?'':'<small class="txMeta">بدون گردش بانکی · '+origin(e)+'</small>';
+   const info=compact?'':'<small class="txMeta">بدون گردش بانکی</small>';
    return item(e,account,null,info+balanceText);
   }
   const tone=transfer?'move':n>0n?'credit':'debit';
@@ -85,7 +85,7 @@ const Transactions=(()=>{
   const bank=accounts[dest?e.to:e.account]||'';
   const label=transfer?'انتقال داخلی':adjustment(e)?'اصلاح مانده':n>0n?'واریز':'برداشت';
   const note=transfer&&e.fee?'کارمزد '+money(e.fee)+' تومان':'';
-  const meta=[compact?fd(e.at):label,bank,compact||origin(e)==='دفتر'?'':origin(e)].filter(Boolean).join(' · ');
+  const meta=[compact?fd(e.at):label,bank].filter(Boolean).join(' · ');
   const actual=transfer&&!account?B.toRials(e.amount):n;
   const displayAmount=amount(actual,!transfer||!!account);
   return link('detail:'+e.id,'<span class="txMark '+tone+'">'+I(transfer?'transfer':n>0n?'income':'expense',20)+'</span>'+
