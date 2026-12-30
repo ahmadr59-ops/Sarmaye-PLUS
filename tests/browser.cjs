@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۶|۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۷|۲۴٫۶|۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -93,9 +93,9 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=24.6');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=24.7');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۷');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۴٫۸');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(from244){
     await action('page:home');assert.equal(await p.locator('.shortcut').first().getAttribute('data-do'),'page:loans');
@@ -126,9 +126,9 @@ const server=http.createServer((req,res)=>{
     setTimeout(()=>resolve(null),8000);
    }));
    assert.ok(info?.ok);
-   assert.equal(info.version,'24.7');
+   assert.equal(info.version,'24.8');
    assert.equal(info.revision,fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/REVISION='([a-f0-9]+)'/)[1]);
-   await ctx.close();console.log('PASS previous to 24.7 service worker and encrypted journal upgrade',info.version,info.revision);
+   await ctx.close();console.log('PASS previous to 24.8 service worker and encrypted journal upgrade',info.version,info.revision);
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -581,7 +581,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۷/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۴٫۸/);await sub('close');
   await action('switch');await action('page:reports');await action('period244');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await sub('close');await action('page:home');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);

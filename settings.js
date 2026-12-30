@@ -67,8 +67,8 @@ const Settings245=(()=>{
    ...(!trial?[['displayOptions','home','چیدمان خانه و نمایش'],['editAppName','info','نام برنامه روی این دستگاه']]:[]),
    ['alertOptions','bell243','تنظیمات اعلان مرورگر']
   ]));
-  if(!trial)group('install','device','نصب و به‌روزرسانی','نسخهٔ ۲۴٫۷ · <span id="offline245">'+PlusOffline.summary()+'</span>',menuLinks([
-   ['offline','device','بررسی نسخه و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۷'],['about','info','دربارهٔ سرمایه پلاس']
+  if(!trial)group('install','device','نصب و به‌روزرسانی','نسخهٔ ۲۴٫۸ · <span id="offline245">'+PlusOffline.summary()+'</span>',menuLinks([
+   ['offline','device','بررسی نسخه و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۴٫۸'],['about','info','دربارهٔ سرمایه پلاس']
   ]));
   return '<div class="settings245 menuGroups">'+items.join('')+'</div><p class="rt menuNote">'+(trial?'این پیش‌نمایش موقت است. تغییرات آن ذخیره نمی‌شود.':!blank||record.transfer?.sample?'اطلاعات دفتر نمونه آزمایشی است.':'داده‌ها روی همین دستگاه‌اند. فایل پشتیبان را جداگانه نگه دارید.')+'</p>';
  }

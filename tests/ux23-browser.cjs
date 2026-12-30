@@ -522,6 +522,8 @@ const server=http.createServer((q,r)=>{
  });
  await check('transaction-ledger',async()=>{
   const last=p.locator('.txRecent [data-do]').last();
+  assert((await p.locator('#month248').boundingBox()).y<(await p.locator('.txRecent').boundingBox()).y);
+  await last.evaluate(e=>e.scrollIntoView({block:'center'}));
   const pos=await last.boundingBox();assert(pos.y+pos.height<(await p.locator('#nav').boundingBox()).y);
   await act('page:transactions');assert.match(await text('#txTotals'),/۶۱٬۷۰۸٬۷۰۷٫۸/);
   await p.fill('#txQuery','١٬١٥٠٬٠٠٠');await p.getByText('۱ تراکنش',{exact:true}).waitFor();

@@ -45,10 +45,15 @@ const server=http.createServer((q,r)=>{
   const last=await p.locator('.projected246').boundingBox();
   assert(last.y+last.height<(await p.locator('#nav').boundingBox()).y);
   await shot('shortfall');
+  assert.match(await p.innerText('.curve248'),/شروع کسری · ۲ مرداد/);
+  await click('.curve248 summary');
+  assert.match(await p.innerText('.steps248'),/۴٬۰۰۰٬۰۰۰ تومان/);
+  assert.match(await p.innerText('.steps248'),/کسری ۱٬۰۰۰٬۰۰۰ تومان/);
+  await click('.curve248 summary');
   await act('liquidity');await p.waitForSelector('#liqForm');
   assert.match(await p.innerText('dialog[open]'),/۱۳٬۰۰۰٬۰۰۰/);
   await act('close');
-  await act('eye');assert.doesNotMatch(await week(),/شهریه|قسط خرید|کسری|۰۰۰/);
+  await act('eye');assert.equal(await p.locator('.curve248,#month248').count(),0);assert.doesNotMatch(await week(),/شهریه|قسط خرید|کسری|۰۰۰/);
   await act('liquidity');assert.doesNotMatch(await p.innerText('dialog[open]'),/شهریه|خرید|۰۰۰/);
   await act('close');await act('eye');
   await p.evaluate(()=>{localStorage.setItem(displayKey244,JSON.stringify({dues:false}));render()});

@@ -1611,3 +1611,63 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  .dailyHome .week246 .dueRow{grid-template-columns:minmax(0,1fr);justify-items:start;gap:3px}
  .week246 .dueAmount{text-align:start}
 }
+
+/* Monthly dashboard and seven-day balance */
+.row248{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.dailyHero .curve248{border-top:1px solid #ffffff47;padding:10px 0 6px;margin:6px 0;color:#e3fff6;text-align:start}
+.curve248 summary{display:block;color:inherit;padding:0;cursor:pointer;font-size:.92rem}
+.curve248 summary::-webkit-details-marker{display:none}
+.curve248 summary>svg{display:block;max-height:105px;margin:auto}
+.curve248 summary .row248:last-child{font-size:.84rem;color:#d0f9ee}
+.curve248 .row248 svg{display:inline;vertical-align:middle}
+.curve248[open] .row248 svg{transform:rotate(-90deg)}
+.tag248{background:#b8f1db;color:#064538;border-radius:20px;padding:3px 10px;font-size:.86rem;font-weight:700}
+.low248{background:#ffe0d2;color:#892817}
+.steps248{padding-top:10px;font-size:.88rem;line-height:2}
+.dailyHome .shortcut .badge{border-radius:15px;box-shadow:inset 0 1px 2px #ffffff42,0 3px 6px #1937460a}
+.dailyHome .week246 .dueName{border-inline-start:3px solid var(--blue);padding-inline-start:9px}
+.dailyHome .week246 .dueName:has(.neg){border-color:var(--red)}
+.month248{container:monthly / inline-size;overflow-wrap:anywhere}
+.month248 h2{margin:0;font-size:1.04rem}
+.month248 button{min-height:44px;background:transparent;color:var(--ink);padding:4px;border:0}
+.month248 button:focus-visible,.curve248 summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.curve248 summary:focus-visible{outline-color:white}
+.months248,.tabs248{display:flex;gap:4px;align-items:center;border-radius:14px;background:var(--bg);margin:12px 0;padding:4px;flex-wrap:wrap}
+.months248 b{flex:1;text-align:center;min-width:5rem}
+.months248 button{display:grid;place-items:center;min-width:44px;font-size:1.5rem;color:var(--blue);background:var(--surface);border-radius:10px;line-height:1.25}
+.months248 button:last-child{font-size:.84rem;padding-inline:8px}
+.months248 button:disabled{color:var(--muted);background:none;cursor:default}
+.pair248{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.month248 .metric248{text-align:start;padding:10px;border-radius:15px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:.9rem}
+.metric248.income{--accent:#129979}
+.metric248.expense{--accent:#df694e}
+.metric248 bdi{display:block;direction:ltr;text-align:right;font-size:1.04rem;font-weight:800;margin:3px 0 9px}
+.month248 svg{display:inline;vertical-align:middle;color:var(--muted)}
+.track248{display:block;overflow:hidden;height:8px;border-radius:9px;background:color-mix(in srgb,var(--muted) 17%,transparent)}
+.track248 i{display:block;height:100%;border-radius:9px;background:var(--accent)}
+.net248{padding:9px 12px;border-radius:13px;margin:10px 0 5px;background:var(--soft);color:var(--green)}
+.net248 strong{font-size:1.15rem}
+.negative248{color:#93271f;background:#ffefeb}
+.compare248{color:var(--muted);font-size:.86rem;padding-top:8px;line-height:1.9}
+.compare248 .row248{color:var(--ink)}
+.tabs248 button{flex:1;border-radius:11px}
+.tabs248 button[aria-pressed=true]{color:var(--blue);font-weight:750;background:var(--surface);box-shadow:0 2px 6px #00261b10}
+.month248 .group248{display:block;text-align:start;width:100%;padding:10px 0;font-size:.96rem}
+.group248 .track248{margin:6px 0 3px}
+.tone0{--accent:#258f86}.tone1{--accent:#8382d8}.tone2{--accent:#cb892d}
+.month248 summary{cursor:pointer;min-height:44px;padding-block:10px;color:var(--blue)}
+@container monthly (max-width:18rem){.pair248{grid-template-columns:1fr}.months248 button:last-child{flex-basis:100%}}
+.dailyHero:has(.curve248) .mesh{height:45%;top:-9%;opacity:.25}
+
+.month248 .metric248{display:block;width:100%;min-width:0}
+.month248 .track248{width:100%;display:block}
+.month248 .metric248>span:first-child{display:flex;align-items:center;justify-content:space-between}
+.month248 .group248 .row248{display:flex}
+.month248 .group248 b{overflow-wrap:anywhere;min-width:0}
+.dailyHome .month248{min-width:0}
+@media(min-width:940px){
+ .dailyHome:has(#month248) .column:first-child{display:contents}
+ .dailyHome:has(#month248) .column:first-child>*{grid-column:1;align-self:start}
+ .dailyHome:has(#month248) .column:first-child .month248{grid-area:1/2/6/3}
+ .dailyHome:has(#month248) .column:nth-child(2){grid-column:2}
+}

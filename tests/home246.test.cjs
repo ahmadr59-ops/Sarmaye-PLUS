@@ -58,7 +58,7 @@ function home(state,dues=true){
   Book:B,Finance:F,icons:{},hidden:false,blank:false,accounts:state.accounts,all:{state,rows:[]},
   localStorage:{getItem:key=>key==='plus.display.244'?JSON.stringify({dues}):null},
   fa:String,money:String,esc:String,stamp:day=>day.d,link:(action,text)=>text,
-  I:()=>'',badge:()=>'',art:()=>'',hero:(_,cash)=>'cash='+cash+' ',
+  I:()=>'',badge:()=>'',art:()=>'',HomeInsights:{card:()=>''},hero:(_,{cash})=>'cash='+cash+' ',
   Transactions:{recent:()=>''}
  };
  return vm.runInNewContext(fs.readFileSync(require.resolve('../dashboard.js'),'utf8')+'\noverview()', {...context,Date});
