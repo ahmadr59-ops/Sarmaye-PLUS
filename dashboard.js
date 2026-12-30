@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.0</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.1</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -138,7 +138,6 @@ function upcoming(now,plan){
   summary='<p class="rt">جمع مبالغ از محدودهٔ دقیق پیش‌بینی خارج است. سررسیدها را جداگانه بررسی کنید.</p>';
  }else if(!hidden&&near.length){
   const items=[];
-  if(week.dueSum)items.push(summaryAmount(week.dueSum)+' تومان پرداخت');
   if(expected)items.push('دریافت مورد انتظار '+summaryAmount(expected)+' تومان · جدا از مانده');
   if(items.length)summary='<small class="note249">'+items.join(' · ')+'</small>';
   if(hasCheque)summary+='<small class="rt">چک اجاره جداگانه پیگیری می‌شود و به جمع دریافت‌ها اضافه نشده است.</small>';
@@ -166,9 +165,9 @@ function upcoming(now,plan){
   (Object.keys(s.accounts).filter(a=>!s.archivedAccounts?.[a]&&!s.mergedAccounts?.[a]&&!s.investments?.[a]).length>1?link('form:transfer','ثبت انتقال بین حساب‌ها '+I('next',16),'account249'):'')+'</div>':'';
  const urgent=!hidden&&near.some(x=>x.gap<0||x.bounced);
  const first='<section class="panel dues dueFocus week246" aria-label="پیگیری مالی"'+(!near.length?' hidden':'')+'>'+
-  (near.length?'<div class="attentionHead243"><h2 class="'+(urgent?'neg':'')+'">'+(urgent?'معوق یا برگشتی':'تا ۷ روز آینده')+'</h2>'+link('liquidity','برنامهٔ نقدینگی '+I('next',16),'plain')+'</div>'+summary+list(near):'')+
+  (near.length?'<div class="attentionHead243"><h2 class="'+(urgent?'neg':'')+'">'+(urgent?'معوق و برگشتی':'تا ۷ روز آینده')+'</h2>'+link('liquidity','همهٔ پرداخت‌ها و دریافت‌ها '+I('next',16),'plain')+'</div>'+summary+list(near):'')+
   '<div id="smsBanner"></div></section>';
- const overdue=urgent?link('due250','معوق یا برگشتی · بررسی سررسیدها '+I('next',16),'overdue250'):'';
+ const overdue=urgent?link('due250','بررسی موارد معوق و برگشتی '+I('next',16),'overdue250'):'';
  return {first,rest,alerts:overdue+alert,priority:!!(urgent||warnings.length||(!hidden&&week?.cashLessDues<0))};
 }
 
@@ -183,7 +182,7 @@ function summaryAmount(v,exact=displayPrefs().exact){
  if(hidden||exact||Number.isInteger(v))return money(v);
  // Round for the summary only. Keep even a sub-toman difference visible.
  if(Math.abs(v)<1)return v<0?'منفی، کمتر از ۱':'کمتر از ۱';
- return '≈ '+fa(Math.sign(v)*Math.round(Math.abs(v)));
+ return fa(Math.sign(v)*Math.round(Math.abs(v)));
 }
 function displayOptions(){Settings245.display()}
 function overview(){
@@ -249,9 +248,9 @@ function nameBook(){
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۵٫۰',[
- ['home','عملکرد ماه','نام ماه را برای انتخاب سال و ماه لمس کنید. جزئیات ماه، درآمد و هزینهٔ دقیق و تغییرات دوره را نشان می‌دهد.'],
- ['calendar','نقد و بانک امروز','سررسید و کسری نقدینگی مستقل از ماه انتخابی هستند. نمودار از «پیش‌بینی ۷ روزه» باز می‌شود.'],
- ['report','دارایی و بدهی','خالص دارایی و بدهی امروز را زیر آخرین تراکنش‌ها باز کنید.']
+ show('تازه‌های نسخهٔ ۲۵٫۱',[
+ ['home','مقایسهٔ ماهانه','مبلغ مازاد یا کسری را با بازهٔ مشابه ماه قبل مقایسه کنید. جزئیات هر ماه مبالغ دقیق را نشان می‌دهد.'],
+ ['calendar','پرداخت‌های هفته','مبلغ اقساط و هزینه‌های تکراری از موجودی امروز کسر می‌شود. دریافت‌های احتمالی در این مانده حساب نمی‌شوند.'],
+ ['lock','ورود ساده‌تر','زمان قفل را در تنظیمات امنیت تغییر دهید. راهنمای نصب در صفحهٔ ورود در دسترس است.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

@@ -19,14 +19,14 @@ const HomeInsights=(()=>{
    value-=Book.toRials(d.left);
    const gap=Math.max(0,d.gap),last=points.at(-1);
    if(last.gap===gap)last.value=value;
-   else points.push({value,gap,slot:gap+1,label:gap?date(d.date):'تا امروز'});
+   else points.push({value,gap,slot:gap+1,label:gap?date(d.date):'سررسید امروز و قبل'});
   }
   const first=points.find(p=>p.value<0n);
   const max=Math.max(Number(points[0].value),0),min=Math.min(Number(value),0);
   const y=v=>7+44*(max-Number(v))/(max-min||1),x=p=>306-36.5*p.slot;
   const line=points.map((p,i)=>(i?'H':'M')+x(p)+(i?'V':' ')+y(p.value)).join(' ')+'H8';
   const zero=y(0);
-  const status=first?'شروع کسری · '+(first===points[0]?'امروز':first.label):value===0n?'ماندهٔ نهایی صفر است':'ماندهٔ ۷ روز آینده';
+  const status=first?'اولین کمبود · '+(first===points[0]||!first.gap?'امروز':first.label):'مانده پس از پرداخت‌ها';
   const path='<path d="'+line+'V'+zero+'H306Z" fill="currentColor" opacity=".16"/><path d="'+line+'" stroke="currentColor" stroke-width="3" fill="none"/>';
   const key=first?.gap>0?first:points.at(-1);
   const extra=points.find(p=>p.gap>0&&Math.abs(p.slot-key.slot)>=4);
@@ -38,11 +38,11 @@ const HomeInsights=(()=>{
   const desc=p=>p.label+' · '+(p.value<0n?'کسری ':'')+exact(p.value)+' تومان';
   const dots=points.map((p,i)=>'<button type="button" class="dot249'+(p.value<0n?' below249':'')+(p===first?' first249':'')+'" data-do="point249:'+i+'" aria-label="'+desc(p)+'" style="left:'+x(p)/3.2+'%;top:'+y(p.value)/.58+'%"></button>').join('');
   const rows=points.map(p=>'<div class="row248"><span>'+p.label+'</span><b>'+(p.value<0n?'کسری ':'')+exact(p.value)+' تومان</b></div>').join('');
-  return '<div class="curve248"><div class="row248 forecast249 '+(first?'low250':'')+'"><span>'+status+'</span><strong class="'+(first?'loss249':'')+'">'+
-   (value<0n?'کسری نهایی ':'')+summaryAmount(Math.abs(plan.week.cashLessDues))+'</strong></div>'+
-   '<details><summary><span>بدون دریافت جدید</span><b>پیش‌بینی ۷ روزه '+I('next',14)+'</b></summary><div class="graph250"><div class="plot249" role="group" aria-label="ماندهٔ ۷ روز آینده، بدون دریافت جدید">'+chart+dots+'</div><div class="axis249" aria-hidden="true">'+axis+'</div>'+
-   '<div class="row248"><span>امروز</span><span>روز هفتم</span></div>'+
-   '<div class="steps248">بدون دریافت جدید · اقساط و هزینه‌های تکراری'+rows+'</div></div></details></div>';
+  return '<div class="curve248"><div class="row248 planned251"><span>پرداخت‌های ۷ روز آینده</span><b>'+summaryAmount(plan.week.dueSum)+'</b></div><div class="row248 forecast249 '+(first?'low250':'')+'"><span>'+status+'</span><strong class="'+(first?'loss249':'')+'">'+
+   (value<0n?'کسری هفته ':'')+summaryAmount(Math.abs(plan.week.cashLessDues))+'</strong></div>'+
+   '<details><summary><span>بدون دریافتی‌های آینده</span><b>جزئیات پرداخت‌ها '+I('next',14)+'</b></summary><div class="graph250">'+(points.length>2?'<div class="plot249" role="group" aria-label="ماندهٔ ۷ روز آینده، بدون دریافت جدید">'+chart+dots+'</div><div class="axis249" aria-hidden="true">'+axis+'</div>'+
+   '<div class="row248"><span>امروز</span><span>روز هفتم</span></div>':'')+
+   '<div class="steps248">مانده پس از کسر اقساط و هزینه‌های تکراری'+rows+'</div></div></details></div>';
  }
  function point(i){
   const box=document.querySelector('.curve248 details');
@@ -92,13 +92,13 @@ const HomeInsights=(()=>{
   if(hidden)return '<section class="hero dailyHero mask250"><h2>عملکرد ماه</h2>•••••</section>';
   return '<section class="hero dailyHero month250" id="month248" aria-label="عملکرد ماه">'+body(now)+'</section>';
  }
- function selector(){
+ function selector(now){
   const today=month===latest;
   return '<div class="row248 select250"><div class="nav250">'+
    '<button data-do="month248:prev" aria-label="ماه قبل" '+(month<=1301*12?'disabled':'')+'>‹</button>'+
    '<button data-do="month248:pick" aria-expanded="false" aria-controls="period250"><b aria-live="polite">'+title(month)+'</b> ⌄</button>'+
    '<button data-do="month248:next" aria-label="ماه بعد" '+(today?'disabled':'')+'>›</button></div>'+
-   (today?'<span>تا امروز · تومان</span>':'<button data-do="month248:today">ماه جاری</button>')+'</div>'+
+   (today?'<span>'+(now.d===1?'۱':'۱ تا '+fa(now.d))+' '+JALALI_MONTHS[now.m-1]+' · تومان</span>':'<button data-do="month248:today">ماه جاری</button><span>تومان</span>')+'</div>'+
    '<div id="period250" hidden></div>';
  }
  function picker(){
@@ -121,7 +121,7 @@ const HomeInsights=(()=>{
  }
  function body(now){
   const today=month===latest,days=today?now.d:31;
-  const head=homeMesh()+selector();
+  const head=homeMesh()+selector(now);
   let prev;
   try{current=readMonth(month,days)}catch{current=null;return head+'<p>نمایش دقیق جمع این ماه ممکن نیست.</p>'}
   const a=current;
@@ -142,19 +142,29 @@ const HomeInsights=(()=>{
    return share(Math.abs(Number(d)),Math.abs(Number(Book.toRials(prev[k]))))+(d>0?' بیشتر':' کمتر');
   }
   const diff=prev?.entries?Book.toRials(delta)-Book.toRials(prev.delta):null;
-  const comparison=diff==null?'':diff===0n?'بدون تغییر':exact(diff)+(diff>0n?' بهبود':' افت');
-  const cards=metrics.map(k=>link('month248:'+k,'<span>'+labels[k]+I('next',14)+'</span>'+figure(a[k]),'metric250 '+k)).join('');
-  const net='<div class="row248 net250 '+(loss?'deficit250':'')+'"><div><h2>'+metricName(delta)+' ماه'+(today?'':' · تومان')+'</h2><strong>'+figure(Math.abs(delta))+'</strong></div>'+
-   (comparison?'<span class="change250">'+comparison+'</span>':'')+'</div>';
-  const breakdown=max>0?'<div class="split250 '+(loss?'deficit250':'')+'">'+bar(Math.min(a.income,a.expense),max)+
-   '<div class="row248"><span>'+(loss?'پوشش درآمد ':'هزینه ')+share(Math.min(a.income,a.expense),max)+'</span><span>'+
-   (loss?'کسری ':'مازاد ')+share(Math.abs(delta),max)+'</span></div></div>':'';
-  const foot=prev?.entries?metricName(prev.delta)+' '+base+' · '+figure(Math.abs(prev.delta)):'مقایسهٔ دورهٔ قبل در دسترس نیست';
-  return head+net+'<div class="pair250">'+cards+'</div>'+breakdown+
-   '<details class="info250"><summary><span>'+foot+'</span><b>جزئیات ماه '+I('next',14)+'</b></summary>'+
+  function compare(){
+   if(diff==null)return '';
+   if(!diff)return 'بدون تغییر نسبت به '+base;
+   if(!delta||!prev.delta||Math.sign(delta)!==Math.sign(prev.delta))
+    return 'در '+base+(prev.delta?' '+figure(Math.abs(prev.delta))+' تومان '+metricName(prev.delta)+' داشتید':' درآمد و هزینه برابر بود');
+   const less=loss?diff>0n:diff<0n;
+   const abs=diff<0n?-diff:diff;
+   const amount=(displayPrefs().exact?exact(abs):abs<10n?'کمتر از یک':fa(Number((abs+5n)/10n)))+' تومان';
+   return metricName(delta)+' '+amount+(less?' کمتر':' بیشتر')+' از '+base;
+  }
+  const comparison=compare();
+  const cards=metrics.map(k=>link('month248:'+k,'<span>'+labels[k]+I('next',14)+'</span>'+figure(a[k])+bar(a[k],max),'metric250 '+k)).join('');
+  const net='<div class="net250 '+(loss?'deficit250':'')+'"><h2>'+(loss?'هزینه بیشتر از درآمد':delta?'مازاد درآمد بر هزینه':'درآمد و هزینه برابر است')+'</h2>'+
+   '<strong>'+figure(Math.abs(delta))+'</strong></div>';
+  const breakdown=delta>0&&a.income?'سهم مازاد از درآمد '+share(delta,a.income):'';
+  return head+net+'<div class="pair250">'+cards+'</div>'+
+   (comparison?'<div class="compare251">'+comparison+'</div>':'')+
+   '<details class="info250"><summary><span>'+breakdown+'</span><b>جزئیات ماه '+I('next',14)+'</b></summary>'+
+   (prev?.entries?'<p>تغییر نسبت به '+base+'</p>':'')+
    metrics.map(k=>'<div class="row248"><span>'+labels[k]+'</span><b>'+money(a[k])+' تومان</b>'+(prev?.entries?'<span>'+change(k)+'</span>':'')+'</div>').join('')+
    '<div class="row248"><span>'+metricName(delta)+' ماه</span><b>'+money(Math.abs(delta))+' تومان</b></div></details>';
  }
+
  function groups(){
   return hidden?'':'<section class="panel month248" id="categories250" aria-label="دسته‌بندی ماه" '+(!current?.entries?'hidden':'')+'>'+groupBody()+'</section>';
  }
@@ -167,7 +177,7 @@ const HomeInsights=(()=>{
    return link('month248:group:'+i,'<span class="row248"><b>'+I(icon,18)+esc(name)+' · '+share(amount,a[mode])+'</b><span>'+figure(amount)+' '+I('next',14)+'</span></span>'+
     bar(amount,a[mode]),'group248 tone'+tone);
   });
-  return '<div class="row248"><h2>'+title(month)+' · تومان</h2><div class="tabs248" role="group" aria-label="دسته‌بندی ماه">'+tabs+'</div></div>'+
+  return '<div class="row248"><h2>'+(mode==='income'?'منابع درآمد':'بیشترین هزینه‌ها')+'<small>'+title(month)+' · تومان</small></h2><div class="tabs248" role="group" aria-label="دسته‌بندی ماه">'+tabs+'</div></div>'+
    (rows.slice(0,2).join('')||'<p class="rt">برای این گروه موردی ثبت نشده است.</p>')+
    (rows.length>2?'<details><summary>مشاهدهٔ '+fa(rows.length-2)+' دستهٔ دیگر</summary>'+rows.slice(2).join('')+'</details>':'');
  }

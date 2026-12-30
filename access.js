@@ -115,35 +115,25 @@ function lockScreen(auto=false){
  cover();returnAuto=auto;
  const hasBio=vault.paired(),pinMode=isPinMode();
  const appTitle=(typeof getAppName==='function'&&getAppName())||'سرمایه پلاس';
- const delayDetails='<details id="loginDelayBox" class="loginOptions"><summary>زمان قفل خودکار · '+delays[String(lockMinutes())]+'</summary>'+delayField()+'</details>';
+ const hint=!hasBio&&vault.needsBioUpgrade()?'برای فعال‌سازی دوبارهٔ ورود سریع، با رمز وارد شوید و در تنظیمات امنیت، ورود سریع را دوباره راه‌اندازی کنید.':
+   auto?'برای حفظ حریم خصوصی، برنامه قفل شد.':'برای ادامه وارد شوید';
+ const label=pinMode?'پین یا رمز برنامه':'رمز برنامه';
+ const pass=pwField('loginPass',label,false,pinMode);
  gate.innerHTML='<form class="panel" id="login">'+
-  (hasBio?'<button type="button" class="lockSymbol bioSymbol" id="lockIconBtn" aria-label="ورود با Face ID">'+I('faceid',30)+'</button>':'<div class="lockSymbol">'+I('hidden',30)+'</div>')+
-  '<h1>'+esc(appTitle)+'</h1>'+
-  '<p class="rt">ورود می‌تواند قالب دفتر را ارتقا دهد. به ۲۱٫۸ یا ۲۱٫۹ برنگردید. داده‌ها را پاک نکنید. برای بازیابی، نسخهٔ سازگار را در همین مرورگر و نشانی باز کنید.</p>'+
-  '<p class="rt loginSub">'+(hasBio?'با Face ID یا پین وارد شوید':vault.needsBioUpgrade()?'ورود سریع قدیمی متوقف شد. با پین یا رمز وارد شوید و کلید PRF را دوباره ثبت کنید.':'پین یا رمز برنامه را وارد کنید')+'</p>'+
+  '<img class="brand251" src="./plus-180.png" alt="" width="62" height="62">'+
+  '<h1>'+esc(appTitle)+'</h1><p class="rt loginSub">'+hint+'</p>'+
   (hasBio?
    '<button type="button" class="full mt primary faceIdBtn" id="deviceLogin">'+I('faceid',22)+'ورود با Face ID / اثر انگشت</button>'+
-   issueBox+
-   '<details id="passFallback" class="loginMore"><summary>'+(pinMode?'ورود با پین عددی':'ورود با رمز برنامه')+'</summary>'+
-    pwField('loginPass',pinMode?'پین یا رمز برنامه':'رمز برنامه',false,pinMode)+
-    '<button type="submit" class="full secondary">ورود</button>'+
-    delayDetails+
-   '</details>':
-   pwField('loginPass',pinMode?'پین یا رمز برنامه':'رمز برنامه',false,pinMode)+
-   issueBox+
-   '<button type="submit" class="full primary">ورود</button>'+
-   delayDetails)+
-  actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</form>';
- delayHint();
- $('#lockDelay').onchange=()=>{
-  delayHint();
-  const sum=$('#loginDelayBox summary');
-  if(sum)sum.textContent='زمان قفل خودکار · '+delays[$('#lockDelay').value];
- };
+   issueBox+'<details id="passFallback" class="loginMore"><summary>ورود با '+label+'</summary>'+
+    pass+'<button type="submit" class="full secondary">ورود</button></details>':
+   pass+issueBox+'<button type="submit" class="full primary">ورود</button>')+
+  '<details class="loginMore" id="help251"><summary>راهنمای ورود و نصب</summary>'+
+  '<p>رمزی را وارد کنید که برای همین برنامه انتخاب کرده‌اید. برای تغییر زمان قفل، پس از ورود به «تنظیمات» و سپس «امنیت و حریم خصوصی» بروید.</p>'+
+  actionBtn('lockInstall','نصب و کار آفلاین','plain')+'</details></form>';
+
  $('#lockInstall').onclick=()=>PlusOffline.panel();
  $('#login').onsubmit=e=>{e.preventDefault();const pw=$('#loginPass').value;$('#loginPass').value='';enterApp(pw,false)};
  if($('#deviceLogin'))$('#deviceLogin').onclick=()=>enterApp(null,false);
- if($('#lockIconBtn'))$('#lockIconBtn').onclick=()=>$('#deviceLogin')?.click();
  if(!document.hidden)attemptAuto();
 }
 async function openDirect(){
@@ -196,8 +186,6 @@ async function enterApp(pw,fromAuto=false){
   const f=readFails(),wait=Math.ceil((f.until-Date.now())/1000);
   if(wait>0){$('#accessIssue').textContent='تلاش‌های ناموفق زیاد بوده است. '+fa(wait)+' ثانیه صبر کنید.';return}
  }
- const choice=$('#lockDelay').value;
- $('#lockDelay').disabled=true;
  pending?.abort();const ctrl=pending=new AbortController();
  returnAuto=false;
  if($('#deviceLogin'))$('#deviceLogin').disabled=true;
@@ -209,16 +197,15 @@ async function enterApp(pw,fromAuto=false){
    writeFails({count:0,until:0});
    if(pw!==null)rememberPinMode(pw);
    if(document.hidden)return lockScreen(false);
-   const saved=Number(choice)===lockMinutes()||rememberDelay(choice);
    launch(checked);
-   if(!saved)toast('ذخیرهٔ زمان قفل ممکن نشد. تنظیم قبلی باقی ماند.');
+
 
  }catch(err){
    if(pending!==ctrl)return;
    pending=null;
-   $('#lockDelay').disabled=false;
    if(['UNSUPPORTED_JOURNAL','OFFLINE_MIGRATION','UPGRADE_STORAGE'].includes(err?.code)){
       $('#accessIssue').textContent=err.message;
+      if(err.code==='OFFLINE_MIGRATION')$('#help251').open=true;
    }else if(pw===null){
       if($('#passFallback'))$('#passFallback').open=true;
       if(fromAuto&&err?.name==='NotAllowedError'){

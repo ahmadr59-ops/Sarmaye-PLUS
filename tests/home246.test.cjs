@@ -108,7 +108,7 @@ test('days 8–10 remain optional reminders and never inflate weekly receipts or
  const html=home(s);
  assert.match(html,/بعد از این هفته.*later bill.*later income/);
  assert.match(html,/دریافت مورد انتظار 100 تومان/);
- assert.doesNotMatch(html,/تومان پرداخت/);
+ assert.doesNotMatch(html,/پرداخت‌های ۷ روز آینده/);
  assert.doesNotMatch(home(s,false),/later bill|later income/);
 });
 function largeBook(){
@@ -122,8 +122,8 @@ test('a second occurrence on day 30 cannot hide cash or the valid weekly shortfa
  t.mock.method(Date,'now',()=>fixed);
  const s=largeBook().state,html=home(s);
  assert.match(html,/cash=12000000 /);
- assert.match(html,/کسری نهایی 4999999988000000/);
- assert.match(html,/5000000000000000 تومان پرداخت/);
+ assert.match(html,/کسری هفته 4999999988000000/);
+ assert.match(html,/پرداخت‌های ۷ روز آینده.*5000000000000000/);
  s.recurring.extra={...s.recurring.fee,id:'extra'};
  const overflow=home(s);
  assert.match(overflow,/cash=12000000 /);

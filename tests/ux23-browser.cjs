@@ -86,14 +86,14 @@ const server=http.createServer((q,r)=>{
  },390,844,mode);
  await check('preferences-244',async()=>{
   const before=await snapshot();
-  assert.match(await text('.figure'),/≈/);assert(!await p.isVisible('.allocation'));
+  assert.doesNotMatch(await text('.figure'),/≈|٫/);assert(!await p.isVisible('.allocation'));
   await act('page:reports');assert.equal(await p.locator('.reportTile244').count(),6);
   await snap('reports244');await act('period244');await act('range:7');
   assert.equal(await text('#trend244 .on'),'۷ روز');await act('close');
   await act('page:more');await act('displayOptions');
   for(const name of ['exact','trend','allocation','large'])await p.check('#display244 [name='+name+']');
   await p.selectOption('#display244 select','5');await click('#display244 button[type=submit]');
-  await act('page:home');assert.doesNotMatch(await text('.figure'),/≈/);
+  await act('page:home');assert.match(await text('.figure'),/٫/);
   assert(await p.isVisible('.allocation'));assert(await p.isVisible('.periodReview'));assert(await p.isVisible('html.large244'));await act('page:more');await act('displayOptions');assert.equal(await p.inputValue('#display244 select'),'5');await act('close');await act('page:home');
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await snapshot(),before);
  },320,760,'olderBig');
@@ -208,6 +208,7 @@ const server=http.createServer((q,r)=>{
   await act('page:more');await act('openPlus:import');
   const before=await snapshot();
   assert.equal(await text('#title'),'دفتر دوم');assert.doesNotMatch(await p.textContent('.asideFoot'),/منتقل/);
+  await act('books251');await p.waitForSelector('[data-group=books][open]');await act('page:home');
   for(const name of ['home','transactions','finance','loans','exchange','property','budgets','reports','more','hub']){
    await act('page:'+name);assert.equal(await p.locator('.migrationBar').count(),0);
    if(name!=='home')await click('.tools243 summary');

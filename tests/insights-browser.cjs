@@ -34,6 +34,9 @@ const server=http.createServer((q,r)=>{
   await p.evaluate(()=>document.fonts.ready);
   const before=await snapshot(),panel=()=>p.innerText('#month248');
   assert((await p.locator('#month248').boundingBox()).y<(await p.locator('.cash250').boundingBox()).y);
+  assert.match(await panel(),/مازاد ۱۰٬۰۰۰٬۰۰۰ تومان کمتر از ۱ تا ۳۰ خرداد/);
+  assert.doesNotMatch(await panel(),/افت|بهبود|تا امروز|≈/);
+  assert.deepEqual(await p.locator('.metric250 .track248 i').evaluateAll(nodes=>nodes.map(n=>n.style.width)),['100%','62.5%']);
   const cash=await p.innerText('.cash250');
   await act('month248:pick');
   await p.selectOption('#period250 select:last-of-type','2');await act('month248:apply');

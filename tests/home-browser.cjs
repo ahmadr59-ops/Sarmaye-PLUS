@@ -35,9 +35,9 @@ const server=http.createServer((q,r)=>{
   await p.evaluate(()=>document.fonts.ready);
   const before=await snapshot(),week=async()=>await p.innerText('.cash250')+' '+await p.innerText('.week246');
   assert.match(await p.innerText('.figure'),/۱۲٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/شروع کسری · ۲ مرداد/);
+  assert.match(await week(),/اولین کمبود · ۲ مرداد/);
   assert.match(await week(),/۱٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/۱۳٬۰۰۰٬۰۰۰ تومان/);
+  assert.match(await week(),/پرداخت‌های ۷ روز آینده\s*۱۳٬۰۰۰٬۰۰۰/);
   assert.match(await week(),/فردا/);
   assert.match(await p.innerText('.projected246'),/شهریه/);
   assert.equal(await p.locator('.projected246[data-do],.projected246 button').count(),0);
@@ -45,7 +45,7 @@ const server=http.createServer((q,r)=>{
   const last=await p.locator('.week246 .dueRow').first().boundingBox();
   assert(last.y+last.height<(await p.locator('#nav').boundingBox()).y);
   await shot('shortfall');
-  assert.match(await p.innerText('.curve248'),/شروع کسری · ۲ مرداد/);
+  assert.match(await p.innerText('.curve248'),/اولین کمبود · ۲ مرداد/);
   await click('.curve248 summary');
   assert.match(await p.innerText('.steps248'),/۴٬۰۰۰٬۰۰۰ تومان/);
   assert.match(await p.innerText('.steps248'),/کسری ۱٬۰۰۰٬۰۰۰ تومان/);
@@ -60,7 +60,7 @@ const server=http.createServer((q,r)=>{
   assert.match(await week(),/شهریه/);
   await fixed(3,31);await p.evaluate(()=>render());assert.match(await week(),/امروز/);
   await fixed(4,1);await p.evaluate(()=>render());assert.match(await week(),/معوق/);
-  assert.match(await week(),/۱۳٬۰۰۰٬۰۰۰ تومان/);
+  assert.match(await week(),/پرداخت‌های ۷ روز آینده\s*۱۳٬۰۰۰٬۰۰۰/);
   assert(await p.isVisible('.week246 [data-do="recurring:fee"]'));
   assert.equal(await snapshot(),before);
   console.log('PASS 24.6 month rollover, overdue, privacy, no early posting or journal writes');
@@ -72,7 +72,7 @@ const server=http.createServer((q,r)=>{
   // Only replace the in-memory rendering fixture. Leave the encrypted test vault intact.
   await p.evaluate(events=>{record={...record,events};render()},events);
   assert.match(await week(),/دریافت مورد انتظار ۷٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/کسری نهایی/);
+  assert.match(await week(),/کسری هفته/);
   assert.equal(await p.locator('.week246 .dueRow:visible').count(),2);
   await click('.week246 summary');assert.equal(await p.locator('.week246 .dueRow:visible').count(),5);
   for(const width of [320,390,1440]){
@@ -99,7 +99,8 @@ const server=http.createServer((q,r)=>{
   ];
   await p.evaluate(events=>{record={...record,events};render()},large);
   assert.match(await p.innerText('.figure'),/۱۲٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/کسری نهایی/);
+  assert.match(await week(),/کسری هفته/);
+  assert.equal(await p.locator('.plot249').count(),0);
   const original=await snapshot();
   await p.evaluate(()=>Finance.openAiPanel());
   await click('#aiCheck');

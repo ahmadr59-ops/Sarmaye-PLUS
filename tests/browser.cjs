@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۴٫۹|۲۴٫۸|۲۴٫۷|۲۴٫۶|۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۵٫۰|۲۴٫۹|۲۴٫۸|۲۴٫۷|۲۴٫۶|۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -93,9 +93,9 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=24.9');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=25.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۵٫۰');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۵٫۱');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(from244){
     await action('page:home');assert.equal(await p.locator('.shortcut').first().getAttribute('data-do'),'page:loans');
@@ -126,9 +126,9 @@ const server=http.createServer((req,res)=>{
     setTimeout(()=>resolve(null),8000);
    }));
    assert.ok(info?.ok);
-   assert.equal(info.version,'25.0');
+   assert.equal(info.version,'25.1');
    assert.equal(info.revision,fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/REVISION='([a-f0-9]+)'/)[1]);
-   await ctx.close();console.log('PASS previous to 25.0 service worker and encrypted journal upgrade',info.version,info.revision);
+   await ctx.close();console.log('PASS previous to 25.1 service worker and encrypted journal upgrade',info.version,info.revision);
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -300,12 +300,17 @@ const server=http.createServer((req,res)=>{
    await visibility(true);await visibility(false,2000);assert.equal(await snapshot(),before);
    await p.evaluate(()=>rememberDelay('0'));
    await visibility(true);await visibility(false);
-   assert.equal(await p.inputValue('#lockDelay'),'0');
-   await p.click('#loginDelayBox summary');
-   await p.selectOption('#lockDelay','5');await p.fill('#loginPass',pw+'-wrong');await p.click('#login button.primary');
+   assert.equal(await p.evaluate(()=>lockMinutes()),0);
+   assert.equal(await p.locator('#login #lockDelay').count(),0);
+   assert.doesNotMatch(await p.innerText('#login'),/۲۱٫۸|۲۱٫۹/);
+   assert.match(await p.innerText('#login'),/برنامه قفل شد/);
+   await p.click('#help251 summary');assert(await p.isVisible('#lockInstall'));await p.click('#help251 summary');
+   await p.fill('#loginPass',pw+'-wrong');await p.click('#login button.primary');
    await p.waitForFunction(()=>document.querySelector('#accessIssue')?.textContent.includes('نادرست'));
    assert.equal(await p.evaluate(()=>lockMinutes()),0);
    await login();
+   await action('page:more');await action('security');await p.selectOption('#lockDelay','5');
+   await p.fill('#currentPass',pw);await submit();await p.waitForFunction(()=>lockMinutes()===5);await sub('close');
    await action('page:finance');await action('form:expense');await fill({amount:3100,category:'رفت و آمد'});
    const draft=await p.inputValue('#entry [name=amount]');
    await visibility(true);
@@ -317,16 +322,16 @@ const server=http.createServer((req,res)=>{
    await visibility(true);await visibility(true,240000);await visibility(false,300001);
    await p.waitForSelector('#loginPass');
    assert.equal(await p.evaluate(()=>studioLocked&&record===null&&all===null&&!modal.open),true);
-   assert.equal(await p.inputValue('#lockDelay'),'5');await login();
+   assert.equal(await p.evaluate(()=>String(lockMinutes())),'5');await login();
    assert.equal(await snapshot(),before);
    await action('page:more');await action('security');await p.selectOption('#lockDelay','1');await p.fill('#currentPass',pw);await submit();
    await p.click('#now');await p.waitForSelector('#loginPass');
-   assert.equal(await p.inputValue('#lockDelay'),'1');await login();
+   assert.equal(await p.evaluate(()=>String(lockMinutes())),'1');await login();
    await visibility(true);await visibility(false,-5000);await p.waitForSelector('#loginPass');await login();
    await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
    await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
    await p.waitForSelector('#loginPass');await login();await p.reload();await p.waitForSelector('#loginPass');
-   assert.equal(await p.inputValue('#lockDelay'),'1');await login();assert.equal(await snapshot(),before);
+   assert.equal(await p.evaluate(()=>String(lockMinutes())),'1');await login();assert.equal(await snapshot(),before);
    // Verify 1-scan Face ID using PRF.
    await action('page:more');await action('security');
    await p.evaluate(()=>{
@@ -583,7 +588,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۵٫۰/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۵٫۱/);await sub('close');
   await action('switch');await action('page:reports');await action('period244');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await sub('close');await action('page:home');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);

@@ -67,8 +67,8 @@ const Settings245=(()=>{
    ...(!trial?[['displayOptions','home','چیدمان خانه و نمایش'],['editAppName','info','نام برنامه روی این دستگاه']]:[]),
    ['alertOptions','bell243','تنظیمات اعلان مرورگر']
   ]));
-  if(!trial)group('install','device','نصب و به‌روزرسانی','نسخهٔ ۲۵٫۰ · <span id="offline245">'+PlusOffline.summary()+'</span>',menuLinks([
-   ['offline','device','بررسی نسخه و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۵٫۰'],['about','info','دربارهٔ سرمایه پلاس']
+  if(!trial)group('install','device','نصب و به‌روزرسانی','نسخهٔ ۲۵٫۱ · <span id="offline245">'+PlusOffline.summary()+'</span>',menuLinks([
+   ['offline','device','بررسی نسخه و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۵٫۱'],['about','info','دربارهٔ سرمایه پلاس']
   ]));
   return '<div class="settings245 menuGroups">'+items.join('')+'</div><p class="rt menuNote">'+(trial?'این پیش‌نمایش موقت است. تغییرات آن ذخیره نمی‌شود.':!blank||record.transfer?.sample?'اطلاعات دفتر نمونه آزمایشی است.':'داده‌ها روی همین دستگاه‌اند. فایل پشتیبان را جداگانه نگه دارید.')+'</p>';
  }
@@ -112,7 +112,7 @@ const Settings245=(()=>{
   const fields={quick:'ماندهٔ دو حساب اول',dues:'سررسیدهای بعد از هفتهٔ پیش رو',budget:'خلاصهٔ بودجه',allocation:'ترکیب دارایی‌ها',trend:'تغییرات دوره'};
   show('چیدمان خانه و نمایش','<form id="display244"><p class="rt">این انتخاب‌ها برای همهٔ دفترهای این مرورگر است.</p>'+
    '<div id="preview245" aria-live="polite"></div>'+toggle('large','نوشته‌های درشت‌تر')+toggle('exact','نمایش دقیق اعشار در خلاصه‌ها')+
-   '<p class="rt">≈ یعنی مبلغ نمایشی گرد شده است. جزئیات و خروجی دقیق می‌مانند.</p>'+
+   '<p class="rt">اگر نمایش اعشار خاموش باشد، خلاصه‌ها به نزدیک‌ترین تومان گرد می‌شوند. جزئیات و خروجی دقیق می‌مانند.</p>'+
    select('recent','تعداد آخرین تراکنش‌ها',{3:'۳',5:'۵',10:'۱۰'},String(prefs.recent))+
    Object.entries(fields).map(([k,t])=>toggle(k,t)).join('')+
    '<div class="save245"><button type="submit" class="primary">ذخیرهٔ نمایش</button><button type="button" class="secondary" id="defaults245">پیش‌فرض</button></div></form>');
@@ -121,7 +121,7 @@ const Settings245=(()=>{
   function update(){
    const v=value();
    form.dataset.dirty=String(JSON.stringify(v)!==JSON.stringify(prefs));
-   $('#preview245').innerHTML='<small>پیش‌نمایش با مبلغ نمونه</small><b style="font-size:'+(v.large?'1.35':'1.12')+'rem">'+(hidden?'••••':v.exact?'۱۲۳٬۴۵۶٫۸':'≈ ۱۲۳٬۴۵۷')+' تومان</b><span>'+[fa(v.recent)+' تراکنش',...Object.keys(fields).filter(k=>v[k]).map(k=>fields[k])].join(' · ')+'</span>';
+   $('#preview245').innerHTML='<small>پیش‌نمایش با مبلغ نمونه</small><b style="font-size:'+(v.large?'1.35':'1.12')+'rem">'+(hidden?'••••':v.exact?'۱۲۳٬۴۵۶٫۸':'۱۲۳٬۴۵۷')+' تومان</b><span>'+[fa(v.recent)+' تراکنش',...Object.keys(fields).filter(k=>v[k]).map(k=>fields[k])].join(' · ')+'</span>';
   }
   update();form.onchange=update;
   $('#defaults245').onclick=()=>{for(const k of Object.keys(prefs))if(k==='recent')f[k].value='3';else f[k].checked=k==='dues';update();toast('برای اعمال پیش‌فرض، ذخیرهٔ نمایش را بزنید.')};
