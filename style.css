@@ -1617,12 +1617,6 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .dailyHero .curve248{border-top:1px solid #ffffff47;padding:10px 0 6px;margin:6px 0;color:#e3fff6;text-align:start}
 .curve248 summary{display:block;color:inherit;padding:0;cursor:pointer;font-size:.92rem}
 .curve248 summary::-webkit-details-marker{display:none}
-.curve248 summary>svg{display:block;max-height:105px;margin:auto}
-.curve248 summary .row248:last-child{font-size:.84rem;color:#d0f9ee}
-.curve248 .row248 svg{display:inline;vertical-align:middle}
-.curve248[open] .row248 svg{transform:rotate(-90deg)}
-.tag248{background:#b8f1db;color:#064538;border-radius:20px;padding:3px 10px;font-size:.86rem;font-weight:700}
-.low248{background:#ffe0d2;color:#892817}
 .steps248{padding-top:10px;font-size:.88rem;line-height:2}
 .dailyHome .shortcut .badge{border-radius:15px;box-shadow:inset 0 1px 2px #ffffff42,0 3px 6px #1937460a}
 .dailyHome .week246 .dueName{border-inline-start:3px solid var(--blue);padding-inline-start:9px}
@@ -1635,7 +1629,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .months248,.tabs248{display:flex;gap:4px;align-items:center;border-radius:14px;background:var(--bg);margin:12px 0;padding:4px;flex-wrap:wrap}
 .months248 b{flex:1;text-align:center;min-width:5rem}
 .months248 button{display:grid;place-items:center;min-width:44px;font-size:1.5rem;color:var(--blue);background:var(--surface);border-radius:10px;line-height:1.25}
-.months248 button:last-child{font-size:.84rem;padding-inline:8px}
+.months248 button[data-do="month248:today"]{font-size:.84rem;padding-inline:8px}
 .months248 button:disabled{color:var(--muted);background:none;cursor:default}
 .pair248{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .month248 .metric248{text-align:start;padding:10px;border-radius:15px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:.9rem}
@@ -1654,9 +1648,9 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .tabs248 button[aria-pressed=true]{color:var(--blue);font-weight:750;background:var(--surface);box-shadow:0 2px 6px #00261b10}
 .month248 .group248{display:block;text-align:start;width:100%;padding:10px 0;font-size:.96rem}
 .group248 .track248{margin:6px 0 3px}
-.tone0{--accent:#258f86}.tone1{--accent:#8382d8}.tone2{--accent:#cb892d}
+
 .month248 summary{cursor:pointer;min-height:44px;padding-block:10px;color:var(--blue)}
-@container monthly (max-width:18rem){.pair248{grid-template-columns:1fr}.months248 button:last-child{flex-basis:100%}}
+@container monthly (max-width:18rem){.pair248{grid-template-columns:1fr}.months248 button[data-do="month248:today"]{flex-basis:100%}}
 .dailyHero:has(.curve248) .mesh{height:45%;top:-9%;opacity:.25}
 
 .month248 .metric248{display:block;width:100%;min-width:0}
@@ -1665,9 +1659,76 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .month248 .group248 .row248{display:flex}
 .month248 .group248 b{overflow-wrap:anywhere;min-width:0}
 .dailyHome .month248{min-width:0}
+/* 24.9 — separate liquidity from actionable reminders */
+.dailyHome.home249 .dailyHero{padding-block:11px}
+.dailyHero .figure{margin-block:0;line-height:1.28}
+.dailyHero .cashDebt{padding-top:5px}
+.dailyHero .curve248{padding:5px 0 0;margin:6px 0 4px;line-height:1.5}
+.forecast249{font-size:.875rem}
+.forecast249 strong{color:#a7fadd;font-size:1.08rem}
+.forecast249 .loss249{color:#ffcfbf}
+.plot249{height:52px;position:relative;margin:8px 0 0 12px}
+.plot249>svg{width:100%;height:100%;display:block}
+.plot249 .dot249{position:absolute;transform:translate(-50%,-50%);min-height:0;min-width:0;width:11%;max-width:48px;height:32px;padding:0;background:transparent;border:none;display:grid;place-items:center}
+.dot249:after{content:'';display:block;width:8px;height:8px;background:white;box-shadow:0 0 0 2px #07473e;border-radius:50%}
+.dot249.below249:after{background:#ffb397;border-radius:1px;transform:rotate(45deg)}
+.dot249.first249:after{box-shadow:0 0 0 2px #07473e,0 0 0 4px #ffcfbf}
+.dot249:focus-visible,.steps248 .picked249{outline:2px solid white;outline-offset:1px}
+.steps248 .picked249{background:#ffffff19;border-radius:6px}
+.curve248 summary{display:flex;justify-content:space-between;align-items:center;font-size:.84rem;min-height:32px;gap:4px;flex-wrap:wrap}
+.curve248 summary svg{display:inline;vertical-align:middle}
+.curve248 details[open] summary svg{transform:rotate(-90deg)}
+.quiet249{font-size:.86rem;color:#dbf8ed;margin:6px 0}
+.mask249{display:grid;min-height:108px;place-items:center;background:linear-gradient(120deg,#ffffff06,#ffffff18);border-radius:16px;letter-spacing:.3em}
+.home249 .shortcut{position:relative}
+.home249 .shortcut .badge{box-shadow:none}
+.home249 .shortcut .badge svg{width:24px;height:24px}
+.sms249{position:absolute;top:0;right:calc(50% - 30px);background:#a32641;color:white;border-radius:30px;font-size:.84rem;min-width:21px;padding-inline:4px}
+.note249{display:block;color:var(--muted);font-size:.86rem;padding-bottom:5px}
+.warn249{background:#fff1d7;color:#733600;font-size:.89rem;border-radius:12px;padding:9px 12px 0;margin-bottom:7px}
+.warn249 .account249{width:100%;border:0;background:none;color:inherit;min-height:44px;font-size:inherit;display:flex;align-items:center;justify-content:space-between;text-align:start;padding:4px 0}
+.warn249 svg{flex:none}
+[data-theme=dark] .warn249{background:#432d16;color:#ffdb9d}
+[data-theme=dark] .negative248{background:#482429;color:#ffcec4}
+.home249 .months248{margin:6px 0}
+.months248 button[data-do="month248:next"]{font-size:1.5rem;flex-basis:44px;padding:4px}
+.net248{margin:6px 0 8px;line-height:1.65}
+.net248 strong{font-size:1.32rem}
+.net248 .track248{background:#139074;margin:6px 0;height:7px}
+.net248 .track248 i{background:#e87959;border-radius:0}
+.negative248 .track248{background:#e87959}
+.negative248 .track248 i{background:#139074}
+.net248 small,.metric248 small{font-size:.84rem}
+.metric248 bdi{margin:2px 0;font-size:1rem}
+.home249 .metric248{padding:7px 10px}
+.home249 .compare248{padding-top:4px}
+.home249 .tabs248{margin:7px 0 0}
+.home249 .group248{padding:7px 0}
+.group248 b svg{color:var(--accent);margin-inline-end:6px}
+.group248 .track248{height:6px}
+.tone0{--accent:#158679}.tone1{--accent:#ce752b}.tone2{--accent:#4885ca}.tone3{--accent:#c74b74}.tone4{--accent:#9a68cc}.tone5{--accent:#7376db}.tone6{--accent:#509363}
 @media(min-width:940px){
- .dailyHome:has(#month248) .column:first-child{display:contents}
- .dailyHome:has(#month248) .column:first-child>*{grid-column:1;align-self:start}
- .dailyHome:has(#month248) .column:first-child .month248{grid-area:1/2/6/3}
- .dailyHome:has(#month248) .column:nth-child(2){grid-column:2}
+ .home249 .extra249{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .plot249{height:82px}
+}
+
+
+.tone7{--accent:#758895}
+.date249,.zero249{position:absolute;font-size:.84rem;line-height:1;color:#d4ede8}
+.zero249{left:-10px;transform:translateY(-50%)}
+.axis249{position:relative;margin-left:12px;min-height:6px}
+.axis249:has(.date249){height:18px}
+.date249{transform:translateX(-50%);white-space:nowrap;top:3px}
+.home249 .net248 small,.home249 .metric248 small,.home249 .group248 small{font-size:max(13px,.84rem)}
+.home249 .month248 .metric248 bdi{margin-block:2px}
+.home249 .warn249 .account249{line-height:1.55}
+@container monthly (min-width:290px){.home249 .pair248{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@container heroCard (max-width:18rem){.axis249 .date249:nth-child(2){display:none}}
+@container bottomTabs (min-width:288px) and (max-width:17rem){
+ #nav{grid-template-columns:1fr 1.4fr .8fr 1.1fr 1.1fr;gap:0}
+ #nav button,#nav button:nth-child(2),#nav button:nth-child(n+4){grid-column:auto;font-size:max(13px,.7rem)}
+ #nav button svg,#nav .txAdd span{display:block;margin:auto}
+ #nav .txAdd span{display:grid}
+ #nav .txAdd{border:0}
 }

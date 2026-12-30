@@ -114,7 +114,7 @@ const server=http.createServer((q,r)=>{
   await act('account:A');assert(await p.isVisible('.smsWarn'));await act('close');
   await act('account:B');assert(await p.isVisible('.accReconPill.ok'));await act('close');
   await act('page:hub');assert(!await p.isVisible('#view [data-do=sms]'));await act('page:home');
-  assert(await p.isVisible('.dueFocus .inbox244'));await act('notifications');await p.waitForSelector('.alert244[data-do=sms]');
+  assert(await p.isVisible('.dueFocus .inbox244'));assert.match(await text('.sms249'),/۱/);await act('notifications');await p.waitForSelector('.alert244[data-do=sms]');
   await click('#readAll244');await act('close');assert(await p.isVisible('.inbox244'));await snap('homeSms244');
   await act('eye');assert(!await p.isVisible('.inbox244'));assert.equal(await text('.bell244 span'),'');assert.equal(await snapshot(),before);
  });

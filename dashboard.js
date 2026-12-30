@@ -47,14 +47,14 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.8</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.9</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
  '<div class="welcomeLinks">'+entry('backups','restore','بازیابی پشتیبان')+entry('intake','import','ورود از برنامه‌های قبلی')+(secure?entry('switch','eye','مشاهدهٔ دفتر نمونه'):'')+'</div></div></section>';
 }
 // Device preferences contain only allow-listed action IDs, never book data.
-const shortcutLabels={loans:'وام و اقساط',payment:'ثبت قسط',finance:'حساب‌ها',cheques:'چک‌های اجاره',report:'کارنامه مالی',liquidity:'نقدینگی',deals:'معاملات باز',expense:'هزینه',income:'درآمد',transfer:'ثبت انتقال',sms:'پیامک',budget:'بودجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'اجاره',repair:'هزینهٔ ملک',add:'سایر',newAccount:'حساب جدید',newPlace:'ملک جدید',fxStart:'موجودی ارز'};
+const shortcutLabels={loans:'وام و اقساط',payment:'ثبت قسط',finance:'حساب‌ها',cheques:'چک‌های اجاره',report:'کارنامه مالی',liquidity:'نقدینگی',deals:'معاملات باز',expense:'هزینه',income:'درآمد',transfer:'انتقال',sms:'پیامک',budget:'بودجه',buy:'خرید ارز',sell:'فروش ارز',rate:'نرخ ارز',rent:'اجاره',repair:'هزینهٔ ملک',add:'سایر',newAccount:'حساب جدید',newPlace:'ملک جدید',fxStart:'موجودی ارز'};
 const homeOptions=['expense','income','transfer','sms','budget','buy','sell','rent','repair','add','loans','payment','finance','cheques','report','liquidity','deals'];
 const shortcutKey='plus.home.shortcuts.1';
 function chosenShortcuts(){
@@ -68,7 +68,7 @@ function chosenShortcuts(){
 function quickButtons(keys){
  const custom={loans:['page:loans','loan'],payment:['pickLoan','calendar'],finance:['page:finance','finance'],cheques:['chequesView','list'],report:['report','chart'],liquidity:['liquidity','rate'],deals:['openDeals','exchange']};
  const tones={loans:'amber',payment:'amber',expense:'rose',income:'teal',buy:'purple',sell:'purple',rent:'amber',repair:'amber',budget:'teal',sms:'neutral',add:'neutral'};
- return '<div class="shortcuts" style="--shorts:'+keys.length+'">'+keys.map(k=>link(custom[k]?.[0]||(['budget','sms','add'].includes(k)?k:'form:'+k),badge(custom[k]?.[1]||art(k),tones[k]||'')+'<span>'+(shortcutLabels[k]||types[k])+'</span>','shortcut')).join('')+'</div>';
+ return '<div class="shortcuts" style="--shorts:'+keys.length+'">'+keys.map(k=>link(custom[k]?.[0]||(['budget','sms','add'].includes(k)?k:'form:'+k),badge(custom[k]?.[1]||art(k),tones[k]||'')+'<span>'+(k==='sms'?'<b hidden class="sms249"></b>':'')+(shortcutLabels[k]||types[k])+'</span>','shortcut')).join('')+'</div>';
 }
 function attentionItems(){
  if(hidden)return [];
@@ -137,19 +137,36 @@ function upcoming(now,plan){
  if(!hidden&&near.length&&(!week||expected===null)){
   summary='<p class="rt">جمع مبالغ از محدودهٔ دقیق پیش‌بینی خارج است. سررسیدها را جداگانه بررسی کنید.</p>';
  }else if(!hidden&&near.length){
-  const short=week.cashLessDues<0,items=[];
-  const last=plan.dues.at(-1);
-  const deadline=last?.gap>0?' تا '+fa(last.date.d)+' '+('فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ')[last.date.m-1]):'';
+  const items=[];
   if(week.dueSum)items.push(money(week.dueSum)+' تومان پرداخت · بدون دریافت جدید');
   if(expected)items.push('دریافت مورد انتظار '+money(expected)+' تومان · جدا از مانده');
-  if(week.dueSum||expected)summary='<div class="balance246 '+(short?'short246':'')+'"><div class="between"><strong>'+
-   (short?'کسری احتمالی'+deadline:week.dueSum?'مانده پس از پرداخت‌ها':'نقد و بانک')+'</strong><b>'+money(Math.abs(week.cashLessDues))+' تومان</b></div>'+
-   '<small>'+items.join('</small><small>')+'</small></div>';
+  if(items.length)summary='<small class="note249">'+items.join(' · ')+'</small>';
   if(hasCheque)summary+='<small class="rt">چک اجاره جداگانه پیگیری می‌شود و به جمع دریافت‌ها اضافه نشده است.</small>';
  }
  // Administrative reminders stay in the bell. The SMS inbox can reveal an empty panel.
+ // Only compare explicitly assigned installments against current book balances.
+ const assigned=new Map();
+ if(!hidden)for(const [id,loan] of Object.entries(s.loans)){
+  const a=s.loanMeta?.[id]?.defaultAccount;
+  if(!a||!Object.hasOwn(s.accounts,a)||s.mergedAccounts?.[a]||s.archivedAccounts?.[a]||s.investments?.[a])continue;
+  for(const t of loan.schedule){
+   if(t.amount<=t.paid||Finance.dayGap(now,t.date)>7)continue;
+   assigned.set(a,(assigned.get(a)||0n)+Book.toRials(t.amount)-Book.toRials(t.paid));
+  }
+ }
+ const warnings=[];
+ for(const [a,due] of assigned){
+  const gap=due-Book.toRials(s.cash[a]||0);
+  if(gap<=0n)continue;
+  let amount='';
+  try{amount=' · '+money(Book.fromRials(gap))+' تومان'}catch{}
+  warnings.push(link('account:'+esc(a),esc(s.accounts[a])+' · کسری'+amount+I('next',16),'account249'));
+ }
+ const alert=warnings.length?'<div class="warn249"><b>کمبود موجودی حساب پیش‌فرض اقساط</b>'+warnings.join('')+
+  (Object.keys(s.accounts).filter(a=>!s.archivedAccounts?.[a]&&!s.mergedAccounts?.[a]&&!s.investments?.[a]).length>1?link('form:transfer','ثبت انتقال بین حساب‌ها '+I('next',16),'account249'):'')+'</div>':'';
+ const urgent=!hidden&&near.some(x=>x.gap<0||x.bounced);
  const first='<section class="panel dues dueFocus week246" aria-label="پیگیری مالی"'+(!near.length?' hidden':'')+'>'+
-  (near.length?'<div class="attentionHead243"><h2>تا ۷ روز آینده</h2>'+link('liquidity','برنامهٔ نقدینگی '+I('next',16),'plain')+'</div>'+summary+list(near):'')+
+  (near.length?'<div class="attentionHead243"><h2 class="'+(urgent?'neg':'')+'">'+(urgent?'معوق یا برگشتی':'تا ۷ روز آینده')+'</h2>'+link('liquidity','برنامهٔ نقدینگی '+I('next',16),'plain')+'</div>'+alert+summary+list(near):'')+
   '<div id="smsBanner"></div></section>';
  return {first,rest};
 }
@@ -178,10 +195,10 @@ function overview(){
  const insight=HomeInsights.card(now);
  const extra=(prefs.dues?due.rest:'')+(prefs.budget?monthPulseCard():'')+
   (prefs.allocation?allocation():'')+(prefs.trend?periodReview(homePerformance()):'');
- return '<div class="dailyHome'+(!extra&&!insight?' simple244':'')+'"><div class="column">'+
-  hero(prefs.quick?bank:[],plan)+quickButtons(quick)+due.first+insight+Transactions.recent(prefs.recent)+
+ return '<div class="dailyHome home249"><div class="column">'+
+  hero(prefs.quick?bank:[],plan)+quickButtons(quick)+due.first+'</div><div class="column">'+insight+Transactions.recent(prefs.recent)+
   link('page:reports','گزارش دارایی و عملکرد '+I('next',16),'plain full reportsLink244')+
-  '</div>'+(extra?'<div class="column">'+extra+'</div>':'')+'</div>';
+  '</div>'+(extra?'<div class="column extra249">'+extra+'</div>':'')+'</div>';
 }
 function menuGroup(title,entries){return panel(title,menuLinks(entries))}
 function menuLinks(entries){
@@ -228,9 +245,9 @@ function nameBook(){
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۸',[
- ['home','نقدینگی هفته','روی نمودار بزنید تا ماندهٔ پس از هر روز پرداخت را ببینید. اولین کسری احتمالی مشخص شده است.'],
- ['calendar','عملکرد ماه','بین ماه‌ها حرکت کنید و درآمد، هزینه و مازاد یا کسری را با دورهٔ قبلی مقایسه کنید.'],
- ['report','دسته‌بندی‌ها','با لمس مبلغ یا نام دسته، ثبت‌های همان ماه را بررسی کنید.']
+ show('تازه‌های نسخهٔ ۲۴٫۹',[
+ ['home','نقدینگی هفته','ماندهٔ نهایی بر اساس اقساط و هزینه‌های تکراری ثبت‌شده است. هر نقطه را برای دیدن ماندهٔ همان روز انتخاب کنید.'],
+ ['calendar','اولویت پرداخت‌ها','معوقه‌ها و کمبود موجودی حساب پیش‌فرض اقساط را جدا از جمع نقدینگی بررسی کنید.'],
+ ['report','عملکرد ماه','مازاد یا کسری را با دورهٔ قبل مقایسه کنید. رنگ هر دسته با تغییر رتبه ثابت می‌ماند.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

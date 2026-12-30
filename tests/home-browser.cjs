@@ -33,10 +33,10 @@ const server=http.createServer((q,r)=>{
   {kind:'income',id:'i',amount:700000,account:'A',at},{kind:'expense',id:'e',amount:700000,account:'A',at}];
   await p.evaluate(async({books,pw})=>{await vault.install(pw,books);localStorage.setItem(preference,'blank');launch()},{books:{...books,'studio.practice.2':JSON.stringify({events})},pw});
   await p.evaluate(()=>document.fonts.ready);
-  const before=await snapshot(),week=()=>p.innerText('.week246');
+  const before=await snapshot(),week=async()=>await p.innerText('.dailyHero')+' '+await p.innerText('.week246');
   assert.match(await p.innerText('.figure'),/۱۲٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/کسری احتمالی تا ۲ مرداد/);
-  assert.match(await week(),/۱٬۰۰۰٬۰۰۰ تومان/);
+  assert.match(await week(),/شروع کسری · ۲ مرداد/);
+  assert.match(await week(),/۱٬۰۰۰٬۰۰۰/);
   assert.match(await week(),/۱۳٬۰۰۰٬۰۰۰ تومان/);
   assert.match(await week(),/فردا/);
   assert.match(await p.innerText('.projected246'),/شهریه/);
@@ -72,7 +72,7 @@ const server=http.createServer((q,r)=>{
   // Only replace the in-memory rendering fixture. Leave the encrypted test vault intact.
   await p.evaluate(events=>{record={...record,events};render()},events);
   assert.match(await week(),/دریافت مورد انتظار ۷٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/کسری احتمالی/);
+  assert.match(await week(),/کسری نهایی/);
   assert.equal(await p.locator('.week246 .dueRow:visible').count(),2);
   await click('.week246 summary');assert.equal(await p.locator('.week246 .dueRow:visible').count(),5);
   for(const width of [320,390,1440]){
@@ -99,7 +99,7 @@ const server=http.createServer((q,r)=>{
   ];
   await p.evaluate(events=>{record={...record,events};render()},large);
   assert.match(await p.innerText('.figure'),/۱۲٬۰۰۰٬۰۰۰/);
-  assert.match(await week(),/کسری احتمالی/);
+  assert.match(await week(),/کسری نهایی/);
   const original=await snapshot();
   await p.evaluate(()=>Finance.openAiPanel());
   await click('#aiCheck');

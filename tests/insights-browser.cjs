@@ -36,13 +36,13 @@ const server=http.createServer((q,r)=>{
   assert.match(await panel(),/۲۶٫۳٪ بیشتر/);
   assert.match(await panel(),/۱۸٬۰۰۰٬۰۰۰/);
   assert.match(await panel(),/۳۷٫۵٪/);
-  assert.equal(await p.locator('.group248:visible').count(),3);
+  assert.equal(await p.locator('.group248:visible').count(),2);
   await shot('month');if(out)await p.locator('#month248').screenshot({path:path.join(out,engine+'-report.png')});await click('#month248 summary');assert.equal(await p.locator('.group248:visible').count(),4);
-  await act('month248:group:0');await p.waitForSelector('#results .item');assert.equal(await p.locator('#results .item').count(),1);
-  assert.match(await p.innerText('#results'),/۱۵٬۰۰۰٬۰۰۰/);await act('close');
-  await act('month248:tab:income');await act('month248:group:1');await p.waitForSelector('#results .item');assert.match(await p.innerText('#results'),/۱۲٬۰۰۰٬۰۰۰/);await act('close');
+  await act('month248:group:0');await p.waitForSelector('#results .item .value');assert.equal(await p.locator('#results .item').count(),1);
+  assert.match(await p.innerText('#results .item .value'),/۱۵٬۰۰۰٬۰۰۰/);await act('close');
+  await act('month248:tab:income');await act('month248:group:1');await p.waitForSelector('#results .item .value');assert.match(await p.innerText('#results .item .value'),/۱۲٬۰۰۰٬۰۰۰/);await act('close');
   await act('month248:prev');assert.match(await panel(),/۲۸٬۰۰۰٬۰۰۰/);await act('month248:today');
-  await act('month248:expense');await p.waitForSelector('#results .item');assert.equal(await p.locator('#results .item').count(),4);await act('close');
+  await act('month248:expense');await p.waitForSelector('#results .item .value');assert.equal(await p.locator('#results .item').count(),4);await act('close');
   await act('eye');assert.equal(await p.locator('#month248').count(),0);await act('eye');
   for(const width of [320,390,1440]){
    await p.setViewportSize({width,height:900});

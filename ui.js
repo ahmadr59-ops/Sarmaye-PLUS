@@ -4,6 +4,11 @@ const {names,types,fx,estate}=Book;
 let accounts={},places={};
 const safeNames=obj=>Object.fromEntries(Object.entries(obj).map(([key,value])=>[key,esc(value)]));
 const icons={
+ cart249:'M2 4h3l3 12h12l2-9H6M9 20h1m8 0h1',
+ car249:'M4 10l2-6h12l2 6M3 10h18v8H3ZM6 14h2m8 0h2M5 18v2m14-2v2',
+ care249:'M3 3h18v18H3ZM12 7v10M7 12h10',
+ family249:'M2 20v-2q0-5 7-5t7 5v2M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M17 4q6 3 0 6m1 4q4 1 4 6',
+ study249:'M2 6q6-3 10 0 5-3 10 0v14q-5-3-10 0-4-3-10 0ZM12 6v14',
  home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
  finance:'M3 7v12a2 2 0 0 0 2 2h15V7H5a2 2 0 0 1 0-4h12v4M20 12h-5v4h5',
  exchange:'M3 7h17l-4-4M21 17H4l4 4',
@@ -442,7 +447,7 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۴٫۸ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۴٫۹ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  document.documentElement.classList.toggle('large244',displayPrefs().large);
  const customName=getAppName(),alias=bookAlias();
  const homeName=migrationSession?'دفتر موقت':record.transfer?.sample?'نمونهٔ ذخیره‌شده':!blank?'دفتر نمونه':
@@ -451,7 +456,7 @@ function render(){
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
  else if(brandEl){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' سرمایه '});}
  $('#title').textContent=page==='home'?homeName:pages[page];
- $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۴٫۸':Settings245.label()+' · تومان';
+ $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۴٫۹':Settings245.label()+' · تومان';
  $('#nav').innerHTML=Transactions.nav(page);
  $('#nav .on').setAttribute('aria-current','page');
  if(Sections.covered){$('#nav [data-do=add]').disabled=true;return Sections.coverView()}
@@ -459,7 +464,7 @@ function render(){
  const homeTools=link('notifications',I('bell243')+'<span aria-hidden="true"></span>','icon bell244','مرکز اعلان‌ها')+icon('list:home','search','جست‌وجو در همهٔ سوابق');
  const secondary=[['report','chart','کارنامه مالی'],['list:home','search','جست‌وجو در سوابق']];
  if(!migrationSession)secondary.push(['backups','backup','پشتیبان و بازیابی']);
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۴٫۸','releaseTag','تازه‌های نسخهٔ ۲۴٫۸'):
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۴٫۹','releaseTag','تازه‌های نسخهٔ ۲۴٫۹'):
   icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+
   (page==='home'?homeTools:'<details class="tools243"><summary aria-label="ابزارهای بیشتر">'+I('more243')+'</summary><div>'+menuLinks(secondary)+'</div></details>')+
   link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
@@ -1078,6 +1083,7 @@ document.addEventListener('click',ev=>{
  case 'smsRules':Finance.openSmsRules();break;
  case 'balAudit':Finance.openBalanceAudit();break;
  case 'stmtImport':Finance.openStatementImport();break;
+ case 'point249':HomeInsights.point(b);break;
  case 'month248':HomeInsights.action(b,c);break;
  case 'liquidity':Finance.openLiquidity();break;
  case 'notifications':Finance.openNotifications();break;
@@ -1224,7 +1230,7 @@ document.addEventListener('click',ev=>{
  }
  case 'reset':if(blank)break;ownerAction('تأیید بازنشانی دفتر',()=>confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'}));break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۴٫۸','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۴٫۹','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 
