@@ -1,11 +1,11 @@
 'use strict';
 const PlusOffline=(()=>{
- const version='24.9';
+ const version='25.0';
  const independent=()=>navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches===true;
  const scope=new URL('./',location.href).href,worker=new URL('sw.js',scope).href;
  const publicApp=scope==='https://ahmadr59-ops.github.io/Sarmaye-PLUS/';
  // Keep the installed app identity after following the release link.
- if([scope,scope+'index.html'].includes(location.href.split(/[?#]/)[0])&&['?v='+version,'?v=24.8','?v=24.7','?v=24.6','?v=23.0','?v=22.0','?v=16.0','?v=16.1','?v=16.2','?v=16.3','?v=17.0','?v=17.5','?v=17.5.1','?v=17.6','?v=18.0','?v=18.1','?v=18.2','?v=19.0','?v=19.1','?v=20.0','?v=21.0','?v=21.1','?v=21.2','?v=21.3','?v=21.4','?v=21.5','?v=21.6','?v=21.7','?v=21.8','?v=21.9'].includes(location.search)){
+ if([scope,scope+'index.html'].includes(location.href.split(/[?#]/)[0])&&['?v='+version,'?v=24.9','?v=24.8','?v=24.7','?v=24.6','?v=23.0','?v=22.0','?v=16.0','?v=16.1','?v=16.2','?v=16.3','?v=17.0','?v=17.5','?v=17.5.1','?v=17.6','?v=18.0','?v=18.1','?v=18.2','?v=19.0','?v=19.1','?v=20.0','?v=21.0','?v=21.1','?v=21.2','?v=21.3','?v=21.4','?v=21.5','?v=21.6','?v=21.7','?v=21.8','?v=21.9'].includes(location.search)){
    try{history.replaceState(history.state,'',scope+location.hash)}catch{}
  }
  const check='sarmaye-plus-check-1';
@@ -56,7 +56,7 @@ const PlusOffline=(()=>{
  }
  // Keep the legacy rollback guard for the build preceding statement safeguards.
  const rollback=info=>older(info.version)||(info.version===version&&info.revision==='52fb5b049157fc9b23d38466');
- const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۴٫۹ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
+ const recovery='خطر بازگشت به نسخهٔ قدیمی. پیش از بستن برنامه پشتیبان رمزدار بگیرید. داده‌ها را پاک نکنید. از نسخهٔ قدیمی برای ثبت استفاده نکنید. نسخهٔ ۲۵٫۰ یا نسخهٔ سازگار را در همین مرورگر و نشانی بازیابی کنید.';
  const watched=new WeakSet(),warned=new WeakSet();
  function watch(r){
    if(!r||r.scope!==scope||watched.has(r))return;
@@ -161,7 +161,7 @@ const PlusOffline=(()=>{
    const guides=[['آیفون',guide],['اندروید','<p class="rt">در منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را انتخاب کنید و از آیکون برنامه وارد شوید.</p>'],['رایانه','<p class="rt">در صورت وجود، از نماد نصب کنار نوار نشانی یا گزینهٔ نصب برنامه در منوی مرورگر استفاده کنید.</p>']];
    const preferred=ios?0:android?1:2;
    const how=[preferred,...[0,1,2].filter(i=>i!==preferred)].map(i=>'<details><summary>راهنمای نصب روی '+guides[i][0]+'</summary>'+guides[i][1]+'</details>').join('');
-   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۴٫۹ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
+   const content='<div class="installPanel"><div class="installTitle"><img src="./plus-180.png" width="56" height="56" alt=""><div><b>Sarmaye PLUS</b><small>نسخهٔ ۲۵٫۰ · '+(installed?'اجرای مستقل':'در مرورگر')+'</small></div></div>'+
     '<div class="leaseCard"><div id="offlineState" role="status" aria-live="polite"></div><small id="plusNetwork"></small>'+
     '<button type="button" class="primary full mt" id="prepareOffline">آماده‌سازی آفلاین</button></div>'+
     (installed?'':how)+(vault.secured()?row('قفل محلی','فعال'):row('قفل محلی','غیرفعال')+link('security','تنظیم قفل برنامه','secondary full mt'))+

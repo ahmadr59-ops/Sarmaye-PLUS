@@ -1669,7 +1669,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .forecast249 .loss249{color:#ffcfbf}
 .plot249{height:52px;position:relative;margin:8px 0 0 12px}
 .plot249>svg{width:100%;height:100%;display:block}
-.plot249 .dot249{position:absolute;transform:translate(-50%,-50%);min-height:0;min-width:0;width:11%;max-width:48px;height:32px;padding:0;background:transparent;border:none;display:grid;place-items:center}
+.plot249 .dot249{position:absolute;margin:-16px 0 0 max(-5.5%,-24px);min-height:0;min-width:0;width:11%;max-width:48px;height:32px;padding:0;background:transparent;border:none;display:grid;place-items:center}
 .dot249:after{content:'';display:block;width:8px;height:8px;background:white;box-shadow:0 0 0 2px #07473e;border-radius:50%}
 .dot249.below249:after{background:#ffb397;border-radius:1px;transform:rotate(45deg)}
 .dot249.first249:after{box-shadow:0 0 0 2px #07473e,0 0 0 4px #ffcfbf}
@@ -1731,4 +1731,90 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  #nav button svg,#nav .txAdd span{display:block;margin:auto}
  #nav .txAdd span{display:grid}
  #nav .txAdd{border:0}
+}
+
+/* Monthly overview, current balances and historical drill-down */
+.home250 .month250{padding:9px 18px 10px;line-height:1.55;overflow-wrap:anywhere}
+.month250 .mesh{height:60%;opacity:.23;top:-8%;pointer-events:none}
+.month250 button,.month250 summary{color:inherit;background:transparent;font:inherit;border:0;padding:0;min-height:44px}
+.month250 :is(button,summary,select):focus-visible,.graph250 button:focus-visible{outline:2px solid white;outline-offset:1px}
+.month250 svg:not(.mesh),.cash250 svg:not(.plot249>svg){display:inline;vertical-align:middle}
+.month250 .select250{font-size:.86rem;color:#dbf7ee}
+.nav250{display:flex;align-items:center;margin-inline-start:-10px;color:white}
+.nav250 button{min-width:40px;font-size:1.45rem;border-radius:12px}
+.nav250 button:disabled{opacity:.42}
+.nav250 button:nth-child(2){font-size:1rem}
+.month250 #period250:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#ffffff1a;border-radius:14px}
+#period250 select{flex:1;min-width:6rem;width:auto;min-height:44px;color:var(--ink);background:var(--surface);padding:3px}
+#period250 button{padding-inline:7px}
+.net250{margin:2px 0 9px}
+.net250 h2{color:#e6fff6;font-size:.95rem;margin:0}
+.net250 strong{display:block;font-size:clamp(1.35rem,8.7cqi,2rem);line-height:1.4}
+.net250.deficit250 strong{color:#ffcebb}
+.change250{font-size:.86rem;padding:4px 10px;border-radius:18px;background:#ffffff21}
+.pair250{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+.month250 .metric250{display:block;text-align:start;min-width:0;line-height:1.5;border-radius:0}
+.metric250 span{display:block;color:#ceeee6;font-size:.9rem}
+.metric250 bdi{font-size:clamp(1rem,5cqi,1.25rem);font-weight:750}
+.metric250+.metric250{border-inline-start:1px solid #ffffff47;padding-inline-start:12px}
+.split250{font-size:.85rem;color:#e3fcf4}
+.split250 .track248{height:7px;background:#97ebca;margin-bottom:4px}
+.split250 .track248 i{background:#ffab8b;border-radius:0}
+.split250.deficit250 .track248{background:#ffab8b}
+.split250.deficit250 .track248 i{background:#97ebca}
+.split250:not(.deficit250) .row248 span:first-child,.split250.deficit250 .row248 span:last-child{color:#ffd2bf}
+.info250{margin:4px 0 0;font-size:.84rem;border-top:1px solid #ffffff2e;color:#dbf8ed}
+.info250 summary,.curve248 summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.info250 summary b{color:white}
+.info250[open] summary svg,.curve248 details[open] summary svg{transform:rotate(-90deg)}
+.info250 .row248{padding-block:5px}
+.month250 .prior250,.month250 .start250{font-size:.92rem;text-align:start}
+.month250 .start250{background:#dbfaee;color:#024b3c;text-align:center;border-radius:14px;font-weight:700}
+.mask250{min-height:180px;justify-content:center;text-align:center}
+.home250 .cash250{padding:6px 15px;overflow-wrap:anywhere}
+.cash250 .bank246,.cash250 .heroAccounts,.wealth250 .heroInfo{display:block;background:none;color:var(--blue);font:inherit;font-weight:700;min-height:44px;border:0;padding:0;text-align:start}
+.cash250 .figure{font-size:1.04rem;gap:4px;line-height:1.4;margin:0;max-width:100%;white-space:normal}
+.cash250 .figure small{font-size:.83rem;font-weight:500}
+.cash250 .quiet249{color:var(--muted);margin:0 0 5px}
+.cash250 .forecast249{border-radius:11px;background:var(--soft);color:var(--ink);padding:7px 10px}
+.cash250 .forecast249 strong{color:var(--green);font-size:1rem}
+.cash250 .low250,.cash250 .low250 .loss249{color:#902714;background:#ffede7}
+[data-theme=dark] .cash250 :is(.low250,.loss249){color:#ffd4ca;background:#502920}
+.cash250 .curve248 summary{font-size:.86rem;color:var(--blue);min-height:44px}
+.cash250 .curve248 summary span{color:var(--muted)}
+.graph250{background:#064c43;border-radius:14px;padding:12px 12px 8px;color:white;font-size:.86rem}
+.quickBalances .heroAccounts small,.wealth250 small{color:var(--muted)}
+.wealth250 summary{min-height:44px;line-height:2.6;font-weight:700;color:var(--blue)}
+.wealth250 .cashDebt{border-top:1px solid var(--line);align-items:center}
+.wealth250 bdi,.cash250 bdi{overflow-wrap:anywhere;max-width:100%}
+.home250 .month248 h2{font-size:.92rem}
+.home250 .month248 .tabs248{margin:0;flex-wrap:nowrap}
+.home250 .tabs248 button{padding-inline:8px;font-size:.86rem;white-space:nowrap;flex:0 0 auto}
+.home250 .month248 .group248{padding-block:6px}
+.home250 .group248 .track248{margin:5px 0 0}
+.home250 .group248 b{font-weight:600}
+.home250 .group248 bdi{font-weight:700}
+.home250 .cash250:has(+.week246:not([hidden])){border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:none}
+.home250 .cash250+.week246:not([hidden]){margin-top:-9px;border-top-left-radius:0;border-top-right-radius:0;padding:1px 15px 6px}
+@media(min-width:940px){
+ .home250 .cash250+.week246:not([hidden]){margin-top:-19px}
+ .home250 .month250{padding:14px 22px}
+}
+@container heroCard (max-width:290px){
+ .nav250 button{min-width:32px}
+ .month250 .select250{gap:0}
+ .metric250+.metric250{padding-inline-start:7px}
+}
+.plot249>svg,.plot249>svg *{pointer-events:none}
+.graph250 .dot249{z-index:1}
+.home250 .overdue250{display:flex;align-items:center;justify-content:space-between;width:100%;padding:5px 10px;background:var(--soft);color:var(--red);font-weight:bold;font-size:.9rem;min-height:44px}
+.cash250 .warn249{margin:2px 0 6px;padding:6px 10px 0;line-height:1.55}
+.cash250 .warn249 .account249{font-size:.87rem}
+.home250 .week246 .dueRow{min-height:54px;padding-block:5px}
+.home250 .month250{padding-block:6px}
+.month250 .info250{margin-top:5px}
+@media(max-width:420px){
+ .home250 .cash250{padding-block:2px}
+ .home250 .week246 .attentionHead243{min-height:44px}
+ .home250 .month250{padding-inline:15px}
 }

@@ -35,8 +35,9 @@ const SmsBox=(()=>{
   if(!Sections.covered){
    const banner=$('#smsBanner');
    if(page==='home'){
-    const panel=$('.dueFocus'),pending=!hidden&&(count||s.error);
+    const panel=$('.dueFocus');
     const dot=$('.shortcuts [data-do="sms"] .sms249');
+    const pending=!hidden&&((!dot&&count)||s.error);
     if(dot){dot.hidden=hidden||!count;dot.textContent=dot.hidden?'':fa(count)}
     if(banner)banner.innerHTML=pending?link('sms',I('sms',19)+(count?fa(count)+' پیامک در انتظار بررسی':'بررسی مشکل دریافت پیامک')+I('next',16),'inbox244'):'';
     if(panel){

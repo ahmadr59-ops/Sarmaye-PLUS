@@ -33,7 +33,7 @@ const server=http.createServer((q,r)=>{
   {kind:'income',id:'i',amount:700000,account:'A',at},{kind:'expense',id:'e',amount:700000,account:'A',at}];
   await p.evaluate(async({books,pw})=>{await vault.install(pw,books);localStorage.setItem(preference,'blank');launch()},{books:{...books,'studio.practice.2':JSON.stringify({events})},pw});
   await p.evaluate(()=>document.fonts.ready);
-  const before=await snapshot(),hero=()=>p.innerText('.dailyHero');
+  const before=await snapshot(),hero=()=>p.innerText('.cash250');
   assert.match(await hero(),/۵٬۰۶۷٬۸۹۰/);
   assert.doesNotMatch(await hero(),/پوشش کامل/);
   assert.match(await p.innerText('.warn249'),/۶٬۰۰۰٬۰۰۰/);
@@ -56,6 +56,7 @@ const server=http.createServer((q,r)=>{
   await replace(events.map(e=>e.id==='B'?{...e,amount:11400000}:e));
   assert.match(await hero(),/۳۱ تیر/);
   await shot('short');
+  assert(!await p.isVisible('.first249'));await click('.curve248 summary');
   await p.locator('.first249').press('Enter');
   assert.match(await p.innerText('.picked249'),/کسری ۱۰۰٬۰۰۰/);
   await click('.dot249:last-child');

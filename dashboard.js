@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 24.9</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.0</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -96,7 +96,7 @@ function upcoming(now,plan){
   const content=badge(icon,bounced?'rose':incoming?'teal':'amber')+
    '<span class="dueName">'+(hidden?(incoming?'دریافت':'پرداخت'):esc(title))+
    '<small class="captionLine '+(gap<0||bounced?'neg':'')+'">'+relative+' · '+stamp(date)+'</small></span>'+
-   '<span class="dueAmount"><bdi>'+money(amount)+'</bdi> تومان<small class="captionLine">'+cta+'</small></span>';
+   '<span class="dueAmount"><bdi>'+summaryAmount(amount)+'</bdi> تومان<small class="captionLine">'+cta+'</small></span>';
   // No posting shortcut for the following month while the editor is on this month.
   lines.push({gap,bounced,html:future?'<div class="dueRow projected246">'+content+'</div>':link(action,content+I('next',16),'dueRow')});
  }
@@ -138,8 +138,8 @@ function upcoming(now,plan){
   summary='<p class="rt">جمع مبالغ از محدودهٔ دقیق پیش‌بینی خارج است. سررسیدها را جداگانه بررسی کنید.</p>';
  }else if(!hidden&&near.length){
   const items=[];
-  if(week.dueSum)items.push(money(week.dueSum)+' تومان پرداخت · بدون دریافت جدید');
-  if(expected)items.push('دریافت مورد انتظار '+money(expected)+' تومان · جدا از مانده');
+  if(week.dueSum)items.push(summaryAmount(week.dueSum)+' تومان پرداخت');
+  if(expected)items.push('دریافت مورد انتظار '+summaryAmount(expected)+' تومان · جدا از مانده');
   if(items.length)summary='<small class="note249">'+items.join(' · ')+'</small>';
   if(hasCheque)summary+='<small class="rt">چک اجاره جداگانه پیگیری می‌شود و به جمع دریافت‌ها اضافه نشده است.</small>';
  }
@@ -159,16 +159,17 @@ function upcoming(now,plan){
   const gap=due-Book.toRials(s.cash[a]||0);
   if(gap<=0n)continue;
   let amount='';
-  try{amount=' · '+money(Book.fromRials(gap))+' تومان'}catch{}
+  try{amount=' · '+summaryAmount(Book.fromRials(gap))+' تومان'}catch{}
   warnings.push(link('account:'+esc(a),esc(s.accounts[a])+' · کسری'+amount+I('next',16),'account249'));
  }
  const alert=warnings.length?'<div class="warn249"><b>کمبود موجودی حساب پیش‌فرض اقساط</b>'+warnings.join('')+
   (Object.keys(s.accounts).filter(a=>!s.archivedAccounts?.[a]&&!s.mergedAccounts?.[a]&&!s.investments?.[a]).length>1?link('form:transfer','ثبت انتقال بین حساب‌ها '+I('next',16),'account249'):'')+'</div>':'';
  const urgent=!hidden&&near.some(x=>x.gap<0||x.bounced);
  const first='<section class="panel dues dueFocus week246" aria-label="پیگیری مالی"'+(!near.length?' hidden':'')+'>'+
-  (near.length?'<div class="attentionHead243"><h2 class="'+(urgent?'neg':'')+'">'+(urgent?'معوق یا برگشتی':'تا ۷ روز آینده')+'</h2>'+link('liquidity','برنامهٔ نقدینگی '+I('next',16),'plain')+'</div>'+alert+summary+list(near):'')+
+  (near.length?'<div class="attentionHead243"><h2 class="'+(urgent?'neg':'')+'">'+(urgent?'معوق یا برگشتی':'تا ۷ روز آینده')+'</h2>'+link('liquidity','برنامهٔ نقدینگی '+I('next',16),'plain')+'</div>'+summary+list(near):'')+
   '<div id="smsBanner"></div></section>';
- return {first,rest};
+ const overdue=urgent?link('due250','معوق یا برگشتی · بررسی سررسیدها '+I('next',16),'overdue250'):'';
+ return {first,rest,alerts:overdue+alert,priority:!!(urgent||warnings.length||(!hidden&&week?.cashLessDues<0))};
 }
 
 const displayKey244='plus.display.244';
@@ -195,8 +196,11 @@ function overview(){
  const insight=HomeInsights.card(now);
  const extra=(prefs.dues?due.rest:'')+(prefs.budget?monthPulseCard():'')+
   (prefs.allocation?allocation():'')+(prefs.trend?periodReview(homePerformance()):'');
- return '<div class="dailyHome home249"><div class="column">'+
-  hero(prefs.quick?bank:[],plan)+quickButtons(quick)+due.first+'</div><div class="column">'+insight+Transactions.recent(prefs.recent)+
+ const liquidity=hero(prefs.quick?bank:[],plan,due.alerts);
+ const shortcuts=quickButtons(quick);
+ return '<div class="dailyHome home249 home250"><div class="column">'+insight+
+  (due.priority?liquidity+shortcuts:shortcuts+liquidity)+due.first+'</div><div class="column">'+
+  HomeInsights.groups()+Transactions.recent(prefs.recent)+assets250()+
   link('page:reports','گزارش دارایی و عملکرد '+I('next',16),'plain full reportsLink244')+
   '</div>'+(extra?'<div class="column extra249">'+extra+'</div>':'')+'</div>';
 }
@@ -245,9 +249,9 @@ function nameBook(){
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۴٫۹',[
- ['home','نقدینگی هفته','ماندهٔ نهایی بر اساس اقساط و هزینه‌های تکراری ثبت‌شده است. هر نقطه را برای دیدن ماندهٔ همان روز انتخاب کنید.'],
- ['calendar','اولویت پرداخت‌ها','معوقه‌ها و کمبود موجودی حساب پیش‌فرض اقساط را جدا از جمع نقدینگی بررسی کنید.'],
- ['report','عملکرد ماه','مازاد یا کسری را با دورهٔ قبل مقایسه کنید. رنگ هر دسته با تغییر رتبه ثابت می‌ماند.']
+ show('تازه‌های نسخهٔ ۲۵٫۰',[
+ ['home','عملکرد ماه','نام ماه را برای انتخاب سال و ماه لمس کنید. جزئیات ماه، درآمد و هزینهٔ دقیق و تغییرات دوره را نشان می‌دهد.'],
+ ['calendar','نقد و بانک امروز','سررسید و کسری نقدینگی مستقل از ماه انتخابی هستند. نمودار از «پیش‌بینی ۷ روزه» باز می‌شود.'],
+ ['report','دارایی و بدهی','خالص دارایی و بدهی امروز را زیر آخرین تراکنش‌ها باز کنید.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

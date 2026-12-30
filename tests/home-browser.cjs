@@ -33,7 +33,7 @@ const server=http.createServer((q,r)=>{
   {kind:'income',id:'i',amount:700000,account:'A',at},{kind:'expense',id:'e',amount:700000,account:'A',at}];
   await p.evaluate(async({books,pw})=>{await vault.install(pw,books);localStorage.setItem(preference,'blank');launch()},{books:{...books,'studio.practice.2':JSON.stringify({events})},pw});
   await p.evaluate(()=>document.fonts.ready);
-  const before=await snapshot(),week=async()=>await p.innerText('.dailyHero')+' '+await p.innerText('.week246');
+  const before=await snapshot(),week=async()=>await p.innerText('.cash250')+' '+await p.innerText('.week246');
   assert.match(await p.innerText('.figure'),/۱۲٬۰۰۰٬۰۰۰/);
   assert.match(await week(),/شروع کسری · ۲ مرداد/);
   assert.match(await week(),/۱٬۰۰۰٬۰۰۰/);
@@ -42,7 +42,7 @@ const server=http.createServer((q,r)=>{
   assert.match(await p.innerText('.projected246'),/شهریه/);
   assert.equal(await p.locator('.projected246[data-do],.projected246 button').count(),0);
   assert((await p.locator('.week246').boundingBox()).y<(await p.locator('.txRecent').boundingBox()).y);
-  const last=await p.locator('.projected246').boundingBox();
+  const last=await p.locator('.week246 .dueRow').first().boundingBox();
   assert(last.y+last.height<(await p.locator('#nav').boundingBox()).y);
   await shot('shortfall');
   assert.match(await p.innerText('.curve248'),/شروع کسری · ۲ مرداد/);

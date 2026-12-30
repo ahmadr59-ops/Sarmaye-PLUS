@@ -59,7 +59,7 @@ function home(state,dues=true){
   localStorage:{getItem:key=>key==='plus.display.244'?JSON.stringify({dues}):null},
   fa:String,money:String,esc:String,stamp:day=>day.d,link:(action,text)=>text,
   I:()=>'',badge:()=>'',art:()=>'',JALALI_MONTHS:'فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' '),
-  Transactions:{recent:()=>''}
+  assets250:()=>"",Transactions:{recent:()=>''}
  };
  const view=fs.readFileSync(require.resolve('../home-insights.js'),'utf8').replace('return {card,timeline','return {card:()=>"",timeline');
  return vm.runInNewContext(view+'\nfunction hero(_,plan){return "cash="+plan.cash+" "+HomeInsights.timeline(plan)}\n'+fs.readFileSync(require.resolve('../dashboard.js'),'utf8')+'\noverview()', {...context,Date});

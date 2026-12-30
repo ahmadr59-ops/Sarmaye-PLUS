@@ -49,7 +49,7 @@ const server=http.createServer((q,r)=>{
   await p.evaluate(()=>document.fonts.ready)
  }
  const click=s=>p.locator(s).first().click(),act=async k=>{if(['page:finance','page:loans','page:property','page:exchange','page:budgets','page:reports'].includes(k))await act('page:hub');if(await p.isVisible('.dailyHero')&&['report','backups'].includes(k)){
-    if(k==='report')await p.click('.heroInfo');
+    if(k==='report'){if(!await p.isVisible('.heroInfo'))await p.click('.wealth250 summary');await p.click('.heroInfo')}
     else await act('page:more');
    }
    if(['report','list:home','backups'].includes(k)&&!await p.locator('[data-do="'+k+'"]:visible').count()&&await p.isVisible('.tools243 summary'))await click('.tools243 summary');const target=p.locator('.settings245 details:not([open])').filter({has:p.locator('[data-do="'+k+'"]')});
@@ -114,8 +114,8 @@ const server=http.createServer((q,r)=>{
   await act('account:A');assert(await p.isVisible('.smsWarn'));await act('close');
   await act('account:B');assert(await p.isVisible('.accReconPill.ok'));await act('close');
   await act('page:hub');assert(!await p.isVisible('#view [data-do=sms]'));await act('page:home');
-  assert(await p.isVisible('.dueFocus .inbox244'));assert.match(await text('.sms249'),/۱/);await act('notifications');await p.waitForSelector('.alert244[data-do=sms]');
-  await click('#readAll244');await act('close');assert(await p.isVisible('.inbox244'));await snap('homeSms244');
+  assert(!await p.isVisible('.dueFocus .inbox244'));assert.match(await text('.sms249'),/۱/);await act('notifications');await p.waitForSelector('.alert244[data-do=sms]');
+  await click('#readAll244');await act('close');assert(await p.isVisible('.sms249'));await snap('homeSms244');
   await act('eye');assert(!await p.isVisible('.inbox244'));assert.equal(await text('.bell244 span'),'');assert.equal(await snapshot(),before);
  });
  await check('transaction-return-243',async()=>{
@@ -351,7 +351,7 @@ const server=http.createServer((q,r)=>{
   await click('[data-do="visibility:mask"]');await p.waitForSelector('.privacyBar241');
   await click('.privacyBar241 button');assert(await p.isVisible('.privacy24'));
   await act('curtain');assert(await p.isVisible('.privacyBar241'));await act('eye');
-  assert.match(await text('.dailyHero'),/۶۷٬۱۴۰/);
+  await click('.wealth250 summary');assert.match(await text('.wealth250'),/۶۷٬۱۴۰/);
   assert.equal(await snapshot(),before);
  });
  await check('hub-15-accounts',async()=>{
@@ -391,7 +391,7 @@ const server=http.createServer((q,r)=>{
    await act('page:'+key);assert(await p.isVisible('.privacy24'));
    assert.doesNotMatch(await text('main'),/وام الف|آزمایش|۶۷٬۱۴۰|۸۹٬۷۴۰/);
   }
-  await act('curtain');assert.match(await text('.dailyHero'),/۶۷٬۱۴۰/);
+  await act('curtain');await click('.wealth250 summary');assert.match(await text('.wealth250'),/۶۷٬۱۴۰/);
   await act('eye');await act('page:hub');assert.doesNotMatch(await text('.tiles24'),/معوق|حساب فعال/);
   assert.equal(await snapshot(),before);
  });
@@ -422,13 +422,14 @@ const server=http.createServer((q,r)=>{
   const before=await snapshot();
   await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
   await act('page:home');
-  assert.equal(await p.locator('[data-do="add"]:visible').count(),1);
+  assert.equal(await p.locator('#nav [data-do="add"]:visible').count(),1);
+  assert.equal(await p.locator('#month248 .start250:visible').count(),1);
   assert.equal(await p.locator('.dueFocus').count(),1);
   assert((await p.locator('.dueFocus').boundingBox()).y<(await p.locator('.txRecent').boundingBox()).y);
-  await act('ledgerStatus');await p.waitForFunction(()=>document.querySelector('#savedTime')?.innerText.includes('آخرین ذخیره'));
+  await click('.wealth250 summary');await act('ledgerStatus');await p.waitForFunction(()=>document.querySelector('#savedTime')?.innerText.includes('آخرین ذخیره'));
   assert.match(await text('dialog'),/آزمایش ملک/);await snap('status');await act('close');
   await act('eye');assert.doesNotMatch(await text('.dailyHome'),/آزمایش الف|وام الف|۶۷٬۱۴۰|۸۹٬۷۴۰/);
-  await act('ledgerStatus');assert.doesNotMatch(await text('dialog'),/آزمایش ملک/);await act('close');await act('eye');
+  await click('.wealth250 summary');await act('ledgerStatus');assert.doesNotMatch(await text('dialog'),/آزمایش ملک/);await act('close');await act('eye');
   assert.equal(await snapshot(),before);
  });
  await check('source-balance',async()=>{
@@ -483,7 +484,7 @@ const server=http.createServer((q,r)=>{
  await check('UX05',async()=>{await act('detail:fee');await act('reverse:fee');const s=await text('dialog[open]');assert(s.includes('آزمایش الف')&&s.includes('۱۲٫۳')&&s.includes('۱۴۰۵'));await act('close');assert.equal(await net(),671408878)});
  await check('UX06',async()=>{await act('backups');await p.click('#readFile');const file=(await require('../protection.js').create(pw,books)).text;
  await p.setInputFiles('#fileInput',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(typeof file==='string'?file:JSON.stringify(file))});await p.fill('#currentPass',pw);await click('#accessForm button[type=submit]');await click('#restoreAll');await click('[data-secret-kind=text]');for(const e of await p.locator('dialog input[type=password]').all())await e.fill(pw);await click('#accessForm button[type=submit]');await p.waitForSelector('[data-do=leavePlus]:visible');assert.match(await text('#view'),/دفتر منتقل‌شده/);await snap('restore');await act('leavePlus');assert.equal(await net(),671408878)},390,844,'new');
- await check('UX07',async()=>{assert.match(await text('.hero'),/۶۵٬۰۰۰٬۰۰۰/);await act('report');const s=await text('.assetBridge');for(const n of ['۱۳۲٬۱۴۰','۶۵٬۰۰۰','۶۷٬۱۴۰'])assert(s.includes(n));await snap('assets');await click('[data-action=mask]');assert(!(await text('.hero')).includes('۶۷٬۱۴۰'))});
+ await check('UX07',async()=>{await click('.wealth250 summary');assert.match(await text('.wealth250'),/۶۵٬۰۰۰٬۰۰۰/);await act('report');const s=await text('.assetBridge');for(const n of ['۱۳۲٬۱۴۰','۶۵٬۰۰۰','۶۷٬۱۴۰'])assert(s.includes(n));await snap('assets');await click('[data-action=mask]');assert(!(await text('.wealth250')).includes('۶۷٬۱۴۰'))});
  await check('UX08',async()=>{
   assert.equal(await p.locator('.quickBalances').count(),0);
   await act('page:more');await act('displayOptions');await p.check('#display244 [name=quick]');

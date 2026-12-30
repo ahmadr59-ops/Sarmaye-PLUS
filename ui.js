@@ -153,15 +153,23 @@ function ledgerStatus(){
   if(target.isConnected&&!studioLocked)target.textContent=time?'آخرین ذخیرهٔ محلی روی دستگاه · '+fd(time,{dateStyle:'medium',timeStyle:'short'}):'نسخهٔ محلی ثبت نشده است.';
  }).catch(()=>{if(target.isConnected&&!studioLocked)target.textContent='زمان ذخیرهٔ محلی در دسترس نیست.'});
 }
-function hero(bank,plan){
- const s=all.summary,cash=plan.cash;
- const display=(v,exact)=>'<bdi dir="ltr" class="'+(!hidden&&Math.abs(v)>=1e11?'wideAmount':'')+'">'+summaryAmount(v,exact).replaceAll('٬','٬<wbr>')+'</bdi>';
+function homeMesh(){
  const mesh=Array.from({length:22},(_,i)=>'<path d="M-50 '+(60+i*6)+' C95 '+(160+i*5)+' 80 '+(-40+i*5)+' 235 '+(-40+i*4)+'"/>').join('');
- return '<section class="hero dailyHero"><svg class="mesh" aria-hidden="true" viewBox="0 0 220 180" stroke="#78e3be" stroke-width=".8" fill="none">'+mesh+'</svg>'+
-  '<div class="between"><h2>'+link('page:finance','نقد و بانک '+I('next',16),'bank246','نقد و بانک، مشاهدهٔ حساب‌ها')+'</h2><span class="demo">تومان</span></div>'+
-  '<div class="figure">'+(cash==null?'خارج از محدوده':display(cash))+'</div>'+
-  HomeInsights.timeline(plan)+'<div class="cashDebt">'+link('ledgerStatus','<small>'+(s.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی')+' '+I('info',15)+'</small>'+display(s.net),'heroAccounts heroInfo')+'<div><small>'+(s.unknown?'بدهی مشخص':'کل بدهی')+'</small>'+display(s.debt)+'</div></div>'+
-  (bank.length?'<div class="quickBalances">'+bank.slice(0,2).map((a,i)=>link('account:'+a,'<small>'+(hidden?'حساب '+fa(i+1):accounts[a])+'</small>'+display(all.state.cash[a],true),'heroAccounts')).join('')+'</div>':'')+'</section>';
+ return '<svg class="mesh" aria-hidden="true" viewBox="0 0 220 180" stroke="#78e3be" stroke-width=".8" fill="none">'+mesh+'</svg>';
+}
+function displayHome(v,exact){
+ return '<bdi dir="ltr" class="'+(!hidden&&Math.abs(v)>=1e11?'wideAmount':'')+'">'+summaryAmount(v,exact).replaceAll('٬','٬<wbr>')+'</bdi>';
+}
+function assets250(){
+ const s=all.summary;
+ return '<details class="panel wealth250"><summary>وضعیت دارایی و بدهی</summary>'+'<div class="cashDebt">'+link('ledgerStatus','<small>'+(s.unknown?'خالص با بدهی‌های مشخص':'خالص دارایی')+' '+I('info',15)+'</small>'+displayHome(s.net),'heroAccounts heroInfo')+'<div><small>'+(s.unknown?'بدهی مشخص':'کل بدهی')+'</small>'+displayHome(s.debt)+'</div></div>'+'</details>';
+}
+function hero(bank,plan,alerts){
+ const cash=plan.cash;
+ return '<section class="panel cash250" aria-label="نقدینگی امروز"><div class="row248">'+
+  link('page:finance','نقد و بانک امروز '+I('next',16),'bank246','نقد و بانک امروز، مشاهدهٔ حساب‌ها')+
+  '<span class="figure">'+(cash==null?'خارج از محدوده':displayHome(cash))+' <small>تومان</small></span></div>'+
+  alerts+HomeInsights.timeline(plan)+(bank.length?'<div class="quickBalances">'+bank.slice(0,2).map((a,i)=>link('account:'+a,'<small>'+(hidden?'حساب '+fa(i+1):accounts[a])+'</small>'+displayHome(all.state.cash[a],true),'heroAccounts')).join('')+'</div>':'')+'</section>';
 }
 function homePerformance(days=period){
  const now=Date.now();
@@ -447,7 +455,7 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۴٫۹ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۵٫۰ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  document.documentElement.classList.toggle('large244',displayPrefs().large);
  const customName=getAppName(),alias=bookAlias();
  const homeName=migrationSession?'دفتر موقت':record.transfer?.sample?'نمونهٔ ذخیره‌شده':!blank?'دفتر نمونه':
@@ -456,7 +464,7 @@ function render(){
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
  else if(brandEl){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' سرمایه '});}
  $('#title').textContent=page==='home'?homeName:pages[page];
- $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۴٫۹':Settings245.label()+' · تومان';
+ $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۵٫۰':Settings245.label()+' · تومان';
  $('#nav').innerHTML=Transactions.nav(page);
  $('#nav .on').setAttribute('aria-current','page');
  if(Sections.covered){$('#nav [data-do=add]').disabled=true;return Sections.coverView()}
@@ -464,7 +472,7 @@ function render(){
  const homeTools=link('notifications',I('bell243')+'<span aria-hidden="true"></span>','icon bell244','مرکز اعلان‌ها')+icon('list:home','search','جست‌وجو در همهٔ سوابق');
  const secondary=[['report','chart','کارنامه مالی'],['list:home','search','جست‌وجو در سوابق']];
  if(!migrationSession)secondary.push(['backups','backup','پشتیبان و بازیابی']);
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۴٫۹','releaseTag','تازه‌های نسخهٔ ۲۴٫۹'):
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۵٫۰','releaseTag','تازه‌های نسخهٔ ۲۵٫۰'):
   icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+
   (page==='home'?homeTools:'<details class="tools243"><summary aria-label="ابزارهای بیشتر">'+I('more243')+'</summary><div>'+menuLinks(secondary)+'</div></details>')+
   link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
@@ -1083,6 +1091,11 @@ document.addEventListener('click',ev=>{
  case 'smsRules':Finance.openSmsRules();break;
  case 'balAudit':Finance.openBalanceAudit();break;
  case 'stmtImport':Finance.openStatementImport();break;
+ case 'due250':{
+  const due=$('.week246 .dueRow');
+  if(due){due.tabIndex=0;due.focus({preventScroll:true});due.scrollIntoView({block:'center'})}
+  break;
+ }
  case 'point249':HomeInsights.point(b);break;
  case 'month248':HomeInsights.action(b,c);break;
  case 'liquidity':Finance.openLiquidity();break;
@@ -1230,7 +1243,7 @@ document.addEventListener('click',ev=>{
  }
  case 'reset':if(blank)break;ownerAction('تأیید بازنشانی دفتر',()=>confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'}));break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۴٫۹','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۵٫۰','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 
