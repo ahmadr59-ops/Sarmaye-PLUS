@@ -94,7 +94,7 @@ const HomeInsights=(()=>{
  }
  function selector(now){
   const today=month===latest;
-  return '<div class="row248 select250"><div class="nav250">'+
+  return '<div class="row248 select250"><h2>عملکرد ماه</h2><div class="nav250">'+
    '<button data-do="month248:prev" aria-label="ماه قبل" '+(month<=1301*12?'disabled':'')+'>‹</button>'+
    '<button data-do="month248:pick" aria-expanded="false" aria-controls="period250"><b aria-live="polite">'+title(month)+'</b> ⌄</button>'+
    '<button data-do="month248:next" aria-label="ماه بعد" '+(today?'disabled':'')+'>›</button></div>'+
@@ -121,7 +121,7 @@ const HomeInsights=(()=>{
  }
  function body(now){
   const today=month===latest,days=today?now.d:31;
-  const head=homeMesh()+selector(now);
+  const head=selector(now);
   let prev;
   try{current=readMonth(month,days)}catch{current=null;return head+'<p>نمایش دقیق جمع این ماه ممکن نیست.</p>'}
   const a=current;
@@ -155,9 +155,14 @@ const HomeInsights=(()=>{
   const comparison=compare();
   const cards=metrics.map(k=>link('month248:'+k,'<span>'+labels[k]+I('next',14)+'</span>'+figure(a[k])+bar(a[k],max),'metric250 '+k)).join('');
   const net='<div class="net250 '+(loss?'deficit250':'')+'"><h2>'+(loss?'هزینه بیشتر از درآمد':delta?'مازاد درآمد بر هزینه':'درآمد و هزینه برابر است')+'</h2>'+
-   '<strong>'+figure(Math.abs(delta))+'</strong></div>';
-  const breakdown=delta>0&&a.income?'سهم مازاد از درآمد '+share(delta,a.income):'';
-  return head+net+'<div class="pair250">'+cards+'</div>'+
+   '<strong>'+figure(Math.abs(delta))+' <small>تومان</small></strong></div>';
+  const portion=delta>0&&a.income?share(delta,a.income):'';
+  const breakdown=portion?'سهم مازاد از درآمد '+portion:'';
+  // Reuse the displayed share. No second ratio or estimate for a sub-percent value.
+  const percent=digits(portion).replace(/٪$/,'');
+  const gauge=/^\d+(?:\.\d+)?$/.test(percent)?
+   '<div class="surplusRing" aria-hidden="true" style="--portion:'+percent+'%"><b>'+portion+'</b><small>سهم مازاد</small></div>':'';
+  return head+'<div class="monthStats"><div>'+net+'<div class="pair250">'+cards+'</div></div>'+gauge+'</div>'+
    (comparison?'<div class="compare251">'+comparison+'</div>':'')+
    '<details class="info250"><summary><span>'+breakdown+'</span><b>جزئیات ماه '+I('next',14)+'</b></summary>'+
    (prev?.entries?'<p>تغییر نسبت به '+base+'</p>':'')+

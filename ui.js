@@ -132,6 +132,13 @@ function show(title,html){
  $('#dialogTitle').focus({preventScroll:true});
 }
 function toast(s){clearTimeout(timer);$('#notice').textContent=s;timer=setTimeout(()=>$('#notice').textContent='',2200)}
+// Show a shortcut to the saved row even when its effective date places it below recent activity.
+function expenseReceipt(id){
+ const notice=$('#notice');
+ clearTimeout(timer);
+ notice.innerHTML=I('check',20)+'هزینه ثبت شد.'+link('detail:'+id,'مشاهدهٔ ثبت','receiptLink');
+ timer=setTimeout(()=>notice.replaceChildren(),5500);
+}
 function ledgerStatus(){
  const state=all.state;
  const info=['<p class="rt">«نقد و بانک» ماندهٔ حساب‌های غیرسرمایه‌گذاری در دفتر است. موجودی کل حساب‌ها شامل حساب‌های سرمایه‌گذاری هم می‌شود. برای مقایسه با بانک، از «تطبیق مانده با بانک» استفاده کنید.</p>'];
@@ -167,8 +174,8 @@ function assets250(){
 }
 function hero(bank,plan,alerts){
  const cash=plan.cash;
- return '<section class="panel cash250" aria-label="نقدینگی امروز"><div class="row248">'+
-  link('page:finance','نقد و بانک امروز '+I('next',16),'bank246','نقد و بانک امروز، مشاهدهٔ حساب‌ها')+
+ return '<section class="panel cash250" aria-label="نقدینگی امروز">'+homeMesh()+'<div class="row248">'+
+  link('page:finance',I('finance',19)+' نقد و بانک امروز '+I('next',16),'bank246','نقد و بانک امروز، مشاهدهٔ حساب‌ها')+
   '<span class="figure">'+(cash==null?'خارج از محدوده':displayHome(cash))+' <small>تومان</small></span></div>'+
   alerts+HomeInsights.timeline(plan)+(bank.length?'<div class="quickBalances">'+bank.slice(0,2).map((a,i)=>link('account:'+a,'<small>'+(hidden?'حساب '+fa(i+1):accounts[a])+'</small>'+displayHome(all.state.cash[a],true),'heroAccounts')).join('')+'</div>':'')+'</section>';
 }
@@ -446,6 +453,7 @@ function estatePage(){
 let renderedSlot243;
 function render(){
  if(studioLocked)return;
+ if($('#notice .receiptLink'))$('#notice').replaceChildren();
  const slot=key+'|'+(record.transfer?.id||'')+'|'+!!migrationSession;
  if(slot!==renderedSlot243){Sections.clearSearch();renderedSlot243=slot}
  if(!all||renderedEvents!==record.events||renderedBlank!==blank){
@@ -641,9 +649,11 @@ function postingReview(event,next){
  return row('مبلغ',value(event.amount))+row('معادل ریال',hidden?'••••••':Book.toRials(event.amount).toLocaleString('fa-IR'))+
   row('تاریخ',stamp(Book.localDay(event.effective??event.at)))+
   row(transfer?'مبدأ':'حساب',accounts[event.account])+
+  (event.kind==='expense'?row('نوع هزینه',event.expenseUse==='durable'?'خرید بادوام':'هزینهٔ جاری'):'')+
   (event.category?row('دسته',esc(event.category)):'')+
+  (event.kind==='expense'&&!hidden&&event.note?row('توضیحات',esc(event.note)):'')+
   (transfer?row('مقصد',accounts[event.to])+row('کارمزد',value(fee))+row('کل برداشت',value(Book.cashAdd(event.amount,fee)))+row('ماندهٔ مقصد پس از ثبت',value(next.state.cash[event.to])):'')+
-  '<div class="preview">'+row('ماندهٔ '+accounts[event.account]+' پس از ثبت',value(next.state.cash[event.account]))+'</div>';
+  '<div class="preview">'+(event.kind==='expense'?row('ماندهٔ کنونی',value(all.state.cash[event.account])):'')+row('ماندهٔ '+accounts[event.account]+' پس از ثبت',value(next.state.cash[event.account]))+'</div>';
 }
 // Browser language may differ from the ledger language.
 modal.addEventListener('invalid',ev=>{
@@ -717,8 +727,20 @@ function form(k,pre='',edit=null,ctx=null){
  (trade?'<details '+(edit?'open':'')+'><summary>کارمزد و جزئیات معامله</summary>'+number('fee','کارمزد')+(trade?'<label>نام طرف معامله / صرافی<input name="party" maxlength="48" value="'+esc(edit?.party||'')+'"></label><label class="checkLine"><input type="checkbox" name="feeInSettlement" '+(edit?.feeInSettlement===false?'':'checked')+'>کارمزد در مبلغ تسویه منظور شود</label>'+number('mkt','نرخ بازار مرجع (اختیاری)',edit?.mkt?fa(edit.mkt):(all.state.rates[code]?fa(all.state.rates[code]):'')):'')+'</details>':'')+
  '<label class="checkLine" id="repeat" hidden><input type="checkbox" id="separate">این گردش از ثبت هم‌مبلغ همان روز جداست.</label><div id="convertPrior"></div><div class="preview" id="effect" aria-live="polite"></div><button class="primary full" type="submit">'+(edit?'ذخیرهٔ اصلاح':'ثبت')+'</button></form>');
  const f=$('#entry'),effect=$('#effect'),id=crypto.randomUUID();
- Finance.attachAmountHelper(f.elements.amount,f,()=>compute(false));
  let drawBalance;
+ if(k==='expense'&&!ctx){
+  f.classList.add('pilotExpense');
+  const account=f.elements.account,hint=document.createElement('small');
+  hint.id='expenseBalance';hint.setAttribute('role','status');
+  account.setAttribute('aria-describedby',hint.id);
+  account.after(hint);
+  drawBalance=()=>{
+   const current=all.state.cash[account.value];
+   hint.textContent=current==null?'':'ماندهٔ فعلی · '+money(current)+' تومان';
+  };
+  account.addEventListener('change',drawBalance);
+ }
+ Finance.attachAmountHelper(f.elements.amount,f,()=>compute(false));
  if(k==='transfer'){
   const source=f.elements.account,dest=f.elements.to;
   const balance=document.createElement('div');
@@ -894,7 +916,9 @@ function form(k,pre='',edit=null,ctx=null){
      const post=async()=>{
       await save(next);bankDone(ctx);done=true;send.disabled=true;
       if(v.staged){page='exchange';render();orderDetail(id);return}
-      modal.close();render();toast('ثبت شد.');
+      modal.close();render();
+      if(k==='expense'&&!ctx&&!edit&&!studioLocked)expenseReceipt(id);
+      else toast('ثبت شد.');
      };
      if(reviewCash)return reviewPosting(f,'بررسی '+types[k],postingReview(event,preview),post);
      await post();

@@ -198,8 +198,8 @@ function overview(){
  const liquidity=hero(prefs.quick?bank:[],plan,due.alerts);
  const shortcuts=quickButtons(quick);
  return '<div class="dailyHome home249 home250"><div class="column">'+insight+
-  (due.priority?liquidity+shortcuts:shortcuts+liquidity)+due.first+'</div><div class="column">'+
-  HomeInsights.groups()+Transactions.recent(prefs.recent)+assets250()+
+  liquidity+shortcuts+due.first+'</div><div class="column">'+
+  Transactions.recent(prefs.recent)+HomeInsights.groups()+assets250()+
   link('page:reports','گزارش دارایی و عملکرد '+I('next',16),'plain full reportsLink244')+
   '</div>'+(extra?'<div class="column extra249">'+extra+'</div>':'')+'</div>';
 }
