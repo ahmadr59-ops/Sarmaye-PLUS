@@ -352,6 +352,29 @@ function journalStore(storage,codec,ledger,beforeMigration){
    if(session!==active||!synced())stale();
    return result;
  }
+ // Keep the required personal slot, but never carry its undo history into an empty book.
+ // Repack with the same key so other books, their inboxes and device login remain usable.
+ async function eraseBook(k,expected,pw,signal){
+   const version=revision;
+   if(!session||!expected||current(k)!==expected||!(k===keys[1]||isPlus(k)))stale();
+   const auth=await authenticated(pw);
+   check(version);
+   if(signal?.aborted)stale();
+   const next={...books};
+   if(isPlus(k))delete next[k];
+   else next[k]=JSON.stringify({events:[]});
+   checkBundle(next);
+   const packed=await codec.pack(auth,next);
+   const verified=await codec.unlock(pw,packed);
+   if(JSON.stringify(verified.books)!==JSON.stringify(next))throw Error('بازخوانی دفترها ناموفق بود.');
+   await locked(async()=>{
+     check(version);
+     if(signal?.aborted||current(k)!==expected)stale();
+     await write(vaultKey,packed);
+     if(version!==revision)stale();
+     base=packed;books=next;revision++;
+   });
+ }
  async function replaceAll(pw,bundle,signal){
    const version=revision;
    if(!session)stale();
@@ -371,7 +394,7 @@ function journalStore(storage,codec,ledger,beforeMigration){
      base=text;session=test.session;books=test.books;revision++;
    });
  }
- return {direct,enableDirect,disableDirect,enterDirect,authorizeFolder,checkBundle,empty,drafts,install,replaceAll,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,needsBioUpgrade,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
+ return {direct,enableDirect,disableDirect,enterDirect,authorizeFolder,checkBundle,empty,drafts,install,replaceAll,eraseBook,exportAll,inbox,vaultKey,plusKey,isPlus,sameTransfer,secured,paired,bioMode,needsBioUpgrade,current,parse,validate,enable,enter,drop,verify,pairDevice,change,commit};
 }
 function canonicalRecord(value){
  if(value===null||typeof value!=='object')return JSON.stringify(value);

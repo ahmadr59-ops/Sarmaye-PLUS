@@ -30,13 +30,13 @@ const server=http.createServer((q,r)=>{
   await p.evaluate(()=>document.fonts.ready);const initial=await snapshot();
   await act('page:more');assert.equal(await p.locator('.group245').count(),6);
   assert.equal(await p.locator('[data-do=shortcutSettings],#homeChoices').count(),0);
-  await shot('settings');await group('books');await act('nameBook');
+  await shot('settings');await act('books251');await p.waitForSelector('#manager252');await act('nameBook');
   await p.fill('#nameBook242 input','خانواده');await click('#nameBook242 button');
   await p.waitForFunction(()=>!modal.open&&!history.state?.detail24);
   await p.waitForSelector('#notice',{state:'hidden',timeout:4500});await shot('books');await act('backups');await shot('backups');assert.match(await dialog('.backup245').innerText(),/خانواده/);
   await click('#makeFile');assert.match(await dialog('.scope245').innerText(),/فقط خانواده · دفتر شخصی/);await close();
   await act('backups');await click('#makeAll');const scope=await dialog('.scope245').innerText();
-  for(const name of ['خانواده','دفتر دوم','دفتر نمونه','نمونهٔ ذخیره‌شده'])assert(scope.includes(name),scope);
+  for(const name of ['خانواده','دفتر بازیابی‌شده','دفتر نمونه','نمونهٔ ذخیره‌شده'])assert(scope.includes(name),scope);
   await close();await act('backups');await click('#cloudBackup');await p.fill('#currentPass',pw);
   await click('#accessForm button[type=submit]');await p.waitForSelector('#cgUpload');
   assert.equal(await p.locator('#cgPause').count(),0);assert.match(await dialog('.scope245').innerText(),/خانواده/);
@@ -64,7 +64,7 @@ const server=http.createServer((q,r)=>{
    await p.evaluate(w=>document.documentElement.style.fontSize=w===320?'200%':'',w);
    await shot('width'+w);
    for(const k of ['books','security','data','appearance','install']){
-    await group(k);await p.waitForTimeout(100);
+    if(k==='books'){await act('books251');await p.waitForSelector('#manager252');assert(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth+1));await close()}else await group(k);await p.waitForTimeout(100);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'layout '+w+' '+k);
    }
    await act('page:home');await act('page:more');

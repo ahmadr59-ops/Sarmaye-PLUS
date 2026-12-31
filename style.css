@@ -1845,3 +1845,33 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .planned251 b{color:var(--ink)}
 #categories250 h2 small{display:block;font-size:.84rem;margin-top:2px;color:var(--muted);font-weight:500}
 .home250 .week246 .attentionHead243{flex-wrap:wrap}
+
+/* Journal management and restore selection */
+#manager252,.menu252,.item252,.pick252,.fold252{min-width:0;overflow-wrap:anywhere}
+#manager252,.menu252{display:grid;gap:14px}
+.item252,.pick252,.fold252{margin:0;padding:16px;background:var(--surface-alt);border:1px solid var(--line);border-radius:20px}
+.item252.primary252{background:linear-gradient(125deg,color-mix(in srgb,var(--blue) 9%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--blue) 36%,var(--line))}
+.top252,.actions252,.pick252 label{display:flex;align-items:center;gap:10px}
+.top252>div{flex:1;min-width:0}
+.top252 h3,.menu252 h3,.item252 h3{margin:0;color:var(--ink);font-size:1.04rem;line-height:1.7}
+.mark252{display:grid;place-items:center;flex:none;width:42px;height:42px;background:var(--soft);border-radius:14px;color:var(--blue)}
+.primary252 .mark252{background:#216454;color:white}
+.top252 small{display:block;color:var(--blue);font-weight:750}
+button.more252{width:44px;height:44px;flex:none;background:var(--surface);border:1px solid var(--line);padding:0;border-radius:14px;color:var(--ink)}
+#manager252 p,.item252 p,.pick252 p,.menu252 p,.pick252 small{display:block;color:var(--muted);font-size:.875rem;line-height:1.9;margin:0}
+.item252>p,#manager252 .item252>p{margin:12px 0 0}
+.actions252{flex-wrap:wrap;margin-top:12px;gap:8px}
+.actions252:empty{display:none}
+.actions252 button{flex:1 1 105px;min-width:0;font-size:.88rem}
+.actions252 button,.menu252 button,.pick252 label,.fold252 summary{min-height:46px;white-space:normal;height:auto}
+.fold252{padding:4px 12px;border-radius:14px;background:var(--surface)}
+.fold252 summary{cursor:pointer;line-height:1.7;padding:11px 0;font-weight:700;color:var(--blue)}
+.fold252 .item252{margin-block:5px 10px}
+.preview .fold252{margin-top:10px}
+.pick252{margin:18px 0;padding:12px}
+.pick252 legend{font-weight:800;padding:0 6px}
+.pick252 label{border:1px solid var(--line);border-radius:14px;margin:10px 0 0;padding:11px;background:var(--surface);cursor:pointer}
+.pick252 label:has(:checked){outline:2px solid var(--blue)}
+.pick252 input[type=radio]{appearance:auto;accent-color:var(--blue);width:20px;height:20px;min-height:0;flex:none;margin:0}
+.restoreSummary{margin-bottom:14px}
+@media(max-width:360px){.item252{padding:12px}.top252{gap:6px}.top252 .mark252{display:none}.actions252 button{flex-basis:100%}}

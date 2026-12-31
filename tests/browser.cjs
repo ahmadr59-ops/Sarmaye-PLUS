@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
   const add=async(k,values)=>{await action('form:'+k);await fill(values);await submit();await closed()};
   if(release!==root){
    p=await fresh();const ctx=p.context();
-   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۵٫۰|۲۴٫۹|۲۴٫۸|۲۴٫۷|۲۴٫۶|۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
+   assert.match(await p.title(),/^Sarmaye PLUS · سرمایه پلاس (?:۲۵٫۱|۲۵٫۰|۲۴٫۹|۲۴٫۸|۲۴٫۷|۲۴٫۶|۲۴٫۵|۲۴٫۴|۲۴٫۳|۲۴٫۲|۲۴٫۱|۲۴٫۰|۲۳٫۲|۲۳٫۱|۲۳٫۰|۲۲٫۰|۲۱٫۹٫۱|۱۶٫[۰۱۲۳]|۱۷٫۰|۱۷٫۶|۱۸٫[۰۱۲]|۱۹٫[۰۱]|۲۰٫۰|۲۱٫[۰۱۲۳۴۵۶۷۸۹]|۱۷٫۵(?:٫۱)?)$/);
    await action('security');await secure();
    await action('form:newAccount');await fill({name:'آزمون ارتقا',amount:'۵۰۰۰۰۰۰۰٫۱'});await submit();await sub('close');
    await action('page:finance');await add('expense',{amount:1250.1,category:'خرید'});
@@ -93,9 +93,9 @@ const server=http.createServer((req,res)=>{
     });
    });
    p=await ctx.newPage();
-   await p.goto(url+'?v=25.0');await p.fill('#loginPass',pw);await p.click('#login button.primary');
+   await p.goto(url+'?v=25.1');await p.fill('#loginPass',pw);await p.click('#login button.primary');
    await p.waitForSelector('#view:visible');
-   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۵٫۱');assert.equal(p.url(),url);
+   assert.equal(await p.title(),'Sarmaye PLUS · سرمایه پلاس ۲۵٫۲');assert.equal(p.url(),url);
    assert.equal(await snapshot(),previous);
    if(from244){
     await action('page:home');assert.equal(await p.locator('.shortcut').first().getAttribute('data-do'),'page:loans');
@@ -126,9 +126,9 @@ const server=http.createServer((req,res)=>{
     setTimeout(()=>resolve(null),8000);
    }));
    assert.ok(info?.ok);
-   assert.equal(info.version,'25.1');
+   assert.equal(info.version,'25.2');
    assert.equal(info.revision,fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/REVISION='([a-f0-9]+)'/)[1]);
-   await ctx.close();console.log('PASS previous to 25.1 service worker and encrypted journal upgrade',info.version,info.revision);
+   await ctx.close();console.log('PASS previous to 25.2 service worker and encrypted journal upgrade',info.version,info.revision);
   }
   {
    p=await fresh(360);await action('security');await secure();
@@ -588,7 +588,7 @@ const server=http.createServer((req,res)=>{
   }
   p=await fresh(320);
   assert.equal(await p.evaluate(()=>blank&&all.rows.length===0),true);
-  await action('news');assert.match(await p.innerText('dialog'),/۲۵٫۱/);await sub('close');
+  await action('news');assert.match(await p.innerText('dialog'),/۲۵٫۲/);await sub('close');
   await action('switch');await action('page:reports');await action('period244');await action('range:7');
   assert.equal(await p.getAttribute('.periods .on','aria-pressed'),'true');
   await sub('close');await action('page:home');await action('eye');assert.equal(await p.locator('.plot svg,.ring').count(),0);
@@ -702,7 +702,7 @@ const server=http.createServer((req,res)=>{
   await action('report');await p.waitForSelector('#plot svg');await card('exit');
   await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));
   if(b.browserType()===chromium)await p.context().setOffline(false);
-  await action('page:more');await action('backups');await p.click('#previousDevice');await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0');await sub('close');
+  await action('page:more');await action('backups');await p.click('#previousDevice');await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0',{state:'attached'});await p.click('dialog details:has(#recover0) summary');await p.waitForSelector('#recover0');await sub('close');
   console.log('Passed responsive pages, report, search, encrypted local snapshot and offline relaunch');
   p=await fresh();
   await action('page:more');await action('intake');await p.click('#auditAdvanced');await p.click('#openIndependent');
@@ -722,7 +722,7 @@ const server=http.createServer((req,res)=>{
    const archive={name:'all.json',mimeType:'application/json',buffer:fs.readFileSync(await saved.path())};
    const inspectArchive=async()=>{
     await action('backups');await p.click('#readFile');await p.setInputFiles('#fileInput',archive);
-    await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0');
+    await p.fill('#currentPass',pw);await submit();await p.waitForSelector('#recover0',{state:'attached'});await p.click('dialog details:has(#recover0) summary');await p.waitForSelector('#recover0');
    };
    await sub('close');await inspectArchive();assert.equal(await p.locator('#restoreAll').count(),0);
    await p.context().close();p=await fresh(320);await inspectArchive();await p.click('#restoreAll');await secure();

@@ -90,7 +90,7 @@ function cover(){
  clearAway();
  shell.hidden=true;
  leaveMigration(false);
- studioLocked=true;Sections.clearSearch();MarketBoard.pause();SmsBox.clear();pending?.abort();pending=null;vault?.drop();
+ studioLocked=true;Books252.clear();Sections.clearSearch();MarketBoard.pause();SmsBox.clear();pending?.abort();pending=null;vault?.drop();
  gate.hidden=false;
  if(modal.open)modal.close();
  modal.replaceChildren();releaseFile();
@@ -430,15 +430,35 @@ function securityPage(){
    if(active())openEnrollStep(false);
  },'رمز فعلی نادرست است.');
 }
-function activateBestRestoredBook(books){
- localStorage.removeItem(plusResume);
- if(books?.[vault.plusKey(false)]!=null&&vault.secured()&&vault.current(vault.plusKey(false))!==null){
-  openPlus(false);
-  return;
- }
- localStorage.setItem(preference,'blank');
- blank=true;key='studio.practice.2';
- load();render();window.scrollTo(0,0);
+function duplicate252(events,other){
+ if(!events.length||!vault.secured())return false;
+ const raw=vault.current(other);
+ if(!raw||!compareEvents(JSON.parse(raw).events,events).identical)return false;
+ show('اطلاعات تکراری','<p>همین ثبت‌ها در «'+esc(Settings245.label(other))+'» وجود دارند. دفتر دیگری ساخته نشد.</p>'+link('books251','مدیریت دفترها','primary full'));
+ return true;
+}
+function restoreChoice252(books){
+ const available=['studio.practice.2',vault.plusKey(false)].filter(k=>books[k]&&JSON.parse(books[k]).events.length);
+ if(available.length<2)return {html:'',read:()=>available[0]||'studio.practice.2'};
+ const html='<fieldset class="pick252"><legend>کدام دفتر اصلی باشد؟</legend><p>هر دو دفتر جداگانه بازیابی می‌شوند. بعداً می‌توانید انتخابتان را تغییر دهید.</p>'+
+  available.map((k,i)=>{
+   const events=JSON.parse(books[k]).events,at=events.reduce((a,e)=>Math.max(a,e.at),0);
+   return '<label><input type="radio" name="main252" required value="'+i+'"><span>'+(i?'دفتر بازیابی‌شده':'دفتر شخصی')+'<small>'+fa(events.length)+' ثبت · آخرین ثبت '+fd(at,{dateStyle:'short'})+'</small></span></label>';
+  }).join('')+'</fieldset>';
+ return {html,read:()=>{
+  const selected=$('#accessForm [name=main252]:checked');
+  if(!selected||!available[selected.value])throw Error('دفتر اصلی را انتخاب کنید.');
+  return available[selected.value];
+ }};
+}
+function restored252(slot){
+ Books252.restored(slot);
+ if(studioLocked)return;
+ const name=Books252.state().visible.length>1?esc(Settings245.label()):'دفتر اصلی';
+ $('#view').insertAdjacentHTML('afterbegin','<section class="panel restoreSummary"><h2 role="status">اطلاعات شما بازیابی شد</h2>'+
+   row(name,hidden?'••••':fa(record.events.length)+' ثبت')+
+   (record.events.length&&!hidden?row('آخرین ثبت',fd(Books252.info(key).at,{dateStyle:'short'})):'')+
+   link('dismiss252','ادامه در خانه','primary full mt')+'</section>');
 }
 function installPracticeBackup(d){
  const target=vault.validate(d.events,true);
@@ -452,18 +472,19 @@ function installPracticeBackup(d){
    try{await vault.enable(pw,'studio.practice.2',null,{events:d.events},signal);rememberPinMode(pw)}finally{writing=false}
    if(studioLocked||document.hidden||!active())return lockScreen(false);
    localStorage.removeItem(plusResume);localStorage.setItem(preference,'blank');
-   blank=true;key='studio.practice.2';load();render();window.scrollTo(0,0);
+   restored252('studio.practice.2');
    if(active())modal.close();toast('دفتر شخصی بازیابی و رمزگذاری شد.');
   },'بازیابی انجام نشد. حافظهٔ دستگاه را بررسی کنید.');
 }
 function restoreBundle(books,labels,onInstalled){
- const drafts=vault.drafts();
+ const drafts=vault.drafts(),choice=restoreChoice252(books);
  const confirm=drafts.some(value=>value!==null)?
   '<label class="checkLine"><input id="confirmDrafts" required type="checkbox">پیش‌نویس‌های بدون قفل روی این دستگاه با همهٔ دفترهای پشتیبان جایگزین شوند. اگر لازم‌اند ابتدا از آن‌ها پشتیبان بگیرید.</label>':'';
- accessForm('بازیابی همهٔ دفترها',labels+confirm+
+ accessForm('بازیابی همهٔ دفترها',labels+choice.html+confirm+
   '<p class="rt">برای این دستگاه رمز تعیین کنید. تنظیمات ورود و صندوق پیامک منتقل نمی‌شوند.</p>'+
   freshPass('رمز برنامه روی این دستگاه'),'بازیابی همهٔ دفترها',async({pw,signal,active})=>{
    if(writing||!active()||vault.secured())throw Error('بازیابی یکجا فقط پیش از فعال‌سازی رمز مجاز است.');
+   const selected=choice.read();
    writing=true;
    try{
     await vault.install(pw,books,signal,drafts);
@@ -476,12 +497,7 @@ function restoreBundle(books,labels,onInstalled){
     localStorage.removeItem(autoKey);localStorage.removeItem(delayKey);
    }catch{return lockScreen(false)}
    launch();
-   activateBestRestoredBook(books);
-   const name=Settings245.label(key,true)+(record.transfer&&!record.transfer.sample?' · دفتر منتقل‌شده':'');
-   $('#view').insertAdjacentHTML('afterbegin','<section class="panel restoreSummary"><h2 role="status">همهٔ دفترها بازیابی شدند.</h2>'+
-    row('دفتر بازشده',esc(name))+row('خالص با بدهی‌های مشخص',money(all.summary.net)+' تومان')+
-    (record.transfer&&books['studio.practice.2']!=null?link('leavePlus','مشاهدهٔ دفتر شخصی','secondary full'):'')+'</section>');
-   toast('بازیابی انجام شد · '+name);
+   restored252(selected);
   },'بازیابی انجام نشد. حافظهٔ دستگاه را بررسی کنید.');
 }
 async function recoverDevice(text,pw,active,onInstalled){
@@ -489,21 +505,29 @@ async function recoverDevice(text,pw,active,onInstalled){
  if(!active())return;
  const choices=Object.keys(books).filter(k=>vault.isPlus(k)||['studio.practice.2','studio.sandbox.1'].includes(k));
  vault.checkBundle(books);
- const name=k=>k===vault.plusKey(false)?'دفتر دوم · دفتر منتقل‌شده':vault.isPlus(k)?plusLabel(true):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
- const labels='<div class="preview">'+choices.map(k=>row(name(k),fa(JSON.parse(books[k]).events.length)+' ثبت')).join('')+'</div>';
- show('بررسی نسخهٔ رمزدار',labels+'<p class="rt">تمام دفترها خوانده و کنترل شدند. هنوز تغییری انجام نشده است.</p>'+
-  (!vault.secured()?actionBtn('restoreAll','بازیابی یکجا روی این دستگاه','primary'):actionBtn('replaceAllBtn','جایگزینی کامل همهٔ دفترها با این پشتیبان','danger'))+
-  '<h3 class="mt">بررسی یک دفتر</h3>'+choices.map((k,i)=>actionBtn('recover'+i,name(k))).join('')+issueBox);
+ const name=k=>k===vault.plusKey(false)?'دفتر بازیابی‌شده':vault.isPlus(k)?plusLabel(true):k==='studio.practice.2'?'دفتر شخصی':'دفتر نمونه';
+ const real=choices.filter(k=>k==='studio.practice.2'||k===vault.plusKey(false));
+ const showSlots=real.filter(k=>JSON.parse(books[k]).events.length);
+ const others=choices.filter(k=>!showSlots.includes(k));
+ const rows=list=>list.map(k=>row(name(k),fa(JSON.parse(books[k]).events.length)+' ثبت')).join('');
+ const labels='<div class="preview">'+rows(showSlots)+(others.length?'<details class="fold252"><summary>دفترهای نمونه و خالی · '+fa(others.length)+'</summary>'+rows(others)+'</details>':'')+'</div>';
+ const same=vault.secured()&&choices.every(k=>books[k]===vault.current(k))&&[vault.plusKey(false),vault.plusKey(true)].every(k=>books[k]!==undefined||vault.current(k)==null);
+ const choice=restoreChoice252(books);
+ show('بررسی نسخهٔ رمزدار',labels+(same?'<p role="status">همین نسخه روی دستگاه موجود است. نیازی به بازیابی دوباره نیست.</p>':'<p class="rt">همهٔ دفترها بررسی شدند. هنوز تغییری انجام نشده است.</p>')+
+  (same?link('books251','مدیریت دفترها','primary full'):!vault.secured()?actionBtn('restoreAll','بازیابی یکجا روی این دستگاه','primary'):actionBtn('replaceAllBtn','جایگزینی کامل همهٔ دفترها با این پشتیبان','danger'))+
+  '<details class="fold252"><summary>بررسی یک دفتر</summary>'+choices.map((k,i)=>actionBtn('recover'+i,name(k))).join('')+'</details>'+issueBox);
  if($('#restoreAll'))$('#restoreAll').onclick=()=>restoreBundle(books,labels,onInstalled);
- if($('#replaceAllBtn'))$('#replaceAllBtn').onclick=()=>accessForm('جایگزینی کامل همهٔ دفترها',labels+
+ if($('#replaceAllBtn'))$('#replaceAllBtn').onclick=()=>accessForm('جایگزینی کامل همهٔ دفترها',labels+choice.html+
+  '<p class="rt hint">دفترهایی که در فایل نیستند، از نسخهٔ فعال حذف خواهند شد. پیش از جایگزینی از اطلاعات فعلی پشتیبان بگیرید.</p>'+
   '<p class="rt hint">فایل پشتیبان با موفقیت باز شد. برای تأیید جایگزینی تمامی دفترهای فعلی با این فایل، <b>رمز فعلی برنامه در همین دستگاه</b> را وارد کنید.</p>'+
   pwField('currentPass','رمز فعلی برنامه در همین دستگاه')+'<label class="checkLine"><input required type="checkbox">جایگزینی کامل همهٔ دفترها را تأیید می‌کنم</label>',
   'جایگزینی کامل',async({old,signal,active})=>{
    if(writing||!active())throw Error('ثبت دیگری در جریان است.');
+   const selected=choice.read();
    writing=true;
    try{await vault.replaceAll(old,books,signal);onInstalled?.()}finally{writing=false}
    if(studioLocked||document.hidden||!active())return lockScreen(false);
-   activateBestRestoredBook(books);backupPage();toast('همهٔ دفترها جایگزین شدند.');
+   restored252(selected);
   },'رمز فعلی این دستگاه درست نیست یا جایگزینی انجام نشد.');
  choices.forEach((k,i)=>$('#recover'+i).onclick=()=>{
    try{
@@ -698,6 +722,7 @@ function reviewRestore(events,at,label,targetKey=key){
  const target=vault.validate(events,destBlank),snapshot=record;
  const existingRaw=targetKey===key?null:vault.current(targetKey);
  const existingEvents=targetKey===key?record.events:(existingRaw?vault.parse(existingRaw,targetKey).events:[]);
+ if(targetKey==='studio.practice.2'&&!existingEvents.length&&duplicate252(events,vault.plusKey(false)))return;
  const diff=compareEvents(existingEvents,events);
  const destName=esc(Settings245.label(targetKey,true));
  const curNet=targetKey===key?all.summary.net:Book.read(existingEvents,destBlank,null,existingEvents).summary.net;
@@ -716,7 +741,7 @@ function reviewRestore(events,at,label,targetKey=key){
     blank=targetKey==='studio.practice.2';key=targetKey;load();
    }
    await save(events,true);
-   if(active()){render();backupPage();toast('دفتر بازیابی شد.')}
+   if(active()){if(targetKey==='studio.practice.2'||targetKey===vault.plusKey(false))Books252.reveal(targetKey);render();backupPage();toast('دفتر بازیابی شد.')}
  },'بازیابی انجام نشد.');
 }
 (async()=>{

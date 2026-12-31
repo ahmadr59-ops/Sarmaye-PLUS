@@ -3,7 +3,7 @@
 const Settings245=(()=>{
  const personal='studio.practice.2',sample='studio.sandbox.1';
  let expanded='',opener=null;
- const defaultLabel=slot=>slot===personal?'دفتر شخصی':slot===sample?'دفتر نمونه':slot===vault.plusKey(true)?'نمونهٔ ذخیره‌شده':'دفتر دوم';
+ const defaultLabel=slot=>slot===personal?'دفتر شخصی':slot===sample?'دفتر نمونه':slot===vault.plusKey(true)?'نمونهٔ ذخیره‌شده':'دفتر بازیابی‌شده';
  function label(slot=key,withType=false){
   if(migrationSession)return 'دفتر موقت';
   const base=defaultLabel(slot);
@@ -22,25 +22,16 @@ const Settings245=(()=>{
   const slots=[personal,vault.plusKey(false),sample,vault.plusKey(true)].filter(k=>vault.current(k)!=null);
   return 'همهٔ دفترهای ذخیره‌شده'+(slots.length?' · '+slots.map(k=>esc(label(k,true))).join('، '):'');
  }
- function books(){
-  const trial=!!migrationSession,saved=!!record.transfer;
-  let html='<div class="current245">'+I('check',18)+'<span>'+esc(label(key,true))+' · فعال</span></div>';
-  if(trial)return html+menuLinks([['leaveMigration','reset','بازگشت به دفتر قبلی'],['migrationReport','import','گزارش انتقال']]);
+ function learning(){
+  if(migrationSession)return '';
   const actions=[];
-  if(blank&&!record.transfer?.sample&&!hidden)actions.push(['nameBook','settings','نام نمایشی دفتر']);
-  if(saved){
-   const prev=usePersonal()?personal:sample;
-   actions.push(['leavePlus','reset','بازگشت به '+esc(label(prev))],['plusReport','import','گزارش انتقال']);
-  }else{
-   if(!blank)actions.push(['switch','exchange','بازگشت به '+esc(label(personal))]);
-   if(vault.secured()&&vault.current(vault.plusKey(false))!==null)actions.push(['openPlus:import','finance',esc(label(vault.plusKey(false),true))]);
-   html+=menuLinks(actions)+'<h3 class="sample245">دفترهای آزمایشی</h3>';
-   actions.length=0;
-   if(blank)actions.push(['switch','exchange','مشاهدهٔ دفتر نمونه']);
-   if(vault.secured()&&vault.current(vault.plusKey(true))!==null)actions.push(['openPlus:example','finance','نمونهٔ ذخیره‌شده']);
-   if(!blank)actions.push(['reset','reset','بازنشانی دفتر نمونه']);
+  if(key!=='studio.sandbox.1')actions.push(['book252:open:2','study249','مشاهدهٔ دفتر نمونه']);
+  else actions.push(['reset','reset','بازنشانی دفتر نمونه']);
+  if(vault.current(vault.plusKey(true))!=null){
+   if(key!==vault.plusKey(true))actions.push(['book252:open:3','finance','نمونهٔ ذخیره‌شده']);
+   actions.push(['book252:menu:3','settings','مدیریت نمونهٔ ذخیره‌شده']);
   }
-  return html+menuLinks(actions);
+  return '<h3 class="sample245">آموزش و آشنایی</h3>'+menuLinks(actions);
  }
  function lockStatus(){return !vault.secured()?'قفل غیرفعال':vault.direct()?'ورود بدون رمز فعال است':'قفل فعال · '+delays[lockMinutes()]}
  function view(){
@@ -52,7 +43,8 @@ const Settings245=(()=>{
    const head='<span class="art24">'+I(ic,23)+'</span><span class="caption245"><b>'+title+'</b><small>'+status+'</small></span>'+I('next',17);
    items.push(body?'<details class="group245" data-group="'+id+'" '+(expanded===id?'open':'')+'><summary>'+head+'</summary><div class="options245">'+body+'</div></details>':link(id,head,'group245'));
   }
-  group('books','finance','مدیریت دفترها',esc(label())+' · فعال',books());
+  if(trial)group('books','finance','دفتر موقت',esc(label()),menuLinks([['leaveMigration','reset','بازگشت به دفتر قبلی'],['migrationReport','import','گزارش انتقال']]));
+  else group('books251','finance','مدیریت دفترها',esc(Books252.status()));
   const security='<span id="lock245">'+lockStatus()+'</span>';
   group('security','lock','امنیت و حریم خصوصی',trial?'پیش‌نمایش موقت':security,menuLinks([
    ...(!trial?[['security','lock',secure?'قفل و ورود سریع':'فعال‌سازی قفل']]:[]),['privacy','hidden','پوشاندن صفحه و مبالغ']
@@ -67,9 +59,9 @@ const Settings245=(()=>{
    ...(!trial?[['displayOptions','home','چیدمان خانه و نمایش'],['editAppName','info','نام برنامه روی این دستگاه']]:[]),
    ['alertOptions','bell243','تنظیمات اعلان مرورگر']
   ]));
-  if(!trial)group('install','device','نصب و به‌روزرسانی','نسخهٔ ۲۵٫۱ · <span id="offline245">'+PlusOffline.summary()+'</span>',menuLinks([
-   ['offline','device','بررسی نسخه و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۵٫۱'],['about','info','دربارهٔ سرمایه پلاس']
-  ]));
+  if(!trial)group('install','device','آموزش و نصب','نسخهٔ ۲۵٫۲ · <span id="offline245">'+PlusOffline.summary()+'</span>',menuLinks([
+   ['offline','device','بررسی نسخه و کار آفلاین'],['news','spark','تازه‌های نسخهٔ ۲۵٫۲'],['about','info','دربارهٔ سرمایه پلاس']
+  ])+learning());
   return '<div class="settings245 menuGroups">'+items.join('')+'</div><p class="rt menuNote">'+(trial?'این پیش‌نمایش موقت است. تغییرات آن ذخیره نمی‌شود.':!blank||record.transfer?.sample?'اطلاعات دفتر نمونه آزمایشی است.':'داده‌ها روی همین دستگاه‌اند. فایل پشتیبان را جداگانه نگه دارید.')+'</p>';
  }
  function bind(){

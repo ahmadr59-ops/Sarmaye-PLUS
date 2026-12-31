@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.1</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.2</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -230,27 +230,27 @@ function bookAlias(){
  if(hidden||migrationSession||!blank||record.transfer?.sample||Sections.covered)return '';
  return savedAlias(key,record.transfer)
 }
-function nameBook(){
- if(migrationSession||!blank||record.transfer?.sample)return;
+function nameBook(target=key){
+ if(migrationSession||!['studio.practice.2',vault.plusKey(false)].includes(target))return;
  if(hidden)return toast('ابتدا نمایش اطلاعات را فعال کنید.');
- const slot=aliasKey();
- show('نام نمایشی دفتر','<form id="nameBook242"><label>نام روی این دستگاه<input name="alias" maxlength="24" autocomplete="off" placeholder="'+(record.transfer?'دفتر دوم':'دفتر شخصی')+'" value="'+esc(bookAlias())+'"></label>'+
+ const transfer=Books252.info(target).transfer,slot=aliasKey(target,transfer);
+ show('نام نمایشی دفتر','<form id="nameBook242"><label>نام روی این دستگاه<input name="alias" maxlength="24" autocomplete="off" placeholder="'+(transfer?'دفتر بازیابی‌شده':'دفتر شخصی')+'" value="'+esc(savedAlias(target,transfer))+'"></label>'+
   '<p class="rt">این نام فقط در تنظیمات محلی مرورگر، خارج از دفتر رمزدار، می‌ماند. از اطلاعات حساس استفاده نکنید. برای بازگشت به نام پیش‌فرض، کادر را خالی بگذارید.</p>'+
   '<p role="alert" class="neg"></p><button class="primary full" type="submit">ذخیرهٔ نام</button></form>');
  $('#nameBook242').onsubmit=e=>{
   e.preventDefault();
-  if(studioLocked||slot!==aliasKey())return;
+  if(studioLocked||slot!==aliasKey(target,Books252.info(target).transfer))return;
   const value=e.target.elements.alias.value.trim().slice(0,24);
   try{if(value)localStorage.setItem(slot,value);else localStorage.removeItem(slot)}
   catch{e.target.querySelector('[role=alert]').textContent='مرورگر اجازهٔ ذخیرهٔ نام را نداد.';return}
-  modal.close();render();$('#view [data-do=nameBook]')?.focus({preventScroll:true});toast('نام نمایشی دفتر به‌روز شد.');
+  modal.close();render();$('#view [data-do=books251]')?.focus({preventScroll:true});toast('نام نمایشی دفتر به‌روز شد.');
  };
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۵٫۱',[
- ['home','مقایسهٔ ماهانه','مبلغ مازاد یا کسری را با بازهٔ مشابه ماه قبل مقایسه کنید. جزئیات هر ماه مبالغ دقیق را نشان می‌دهد.'],
- ['calendar','پرداخت‌های هفته','مبلغ اقساط و هزینه‌های تکراری از موجودی امروز کسر می‌شود. دریافت‌های احتمالی در این مانده حساب نمی‌شوند.'],
- ['lock','ورود ساده‌تر','زمان قفل را در تنظیمات امنیت تغییر دهید. راهنمای نصب در صفحهٔ ورود در دسترس است.']
+ show('تازه‌های نسخهٔ ۲۵٫۲',[
+ ['finance','مدیریت دفترها','دفتر اصلی را تعیین کنید. دفترهای دیگر را مخفی یا بایگانی کنید و در صورت نیاز بازگردانید.'],
+ ['history','بازیابی اطلاعات','اگر دو دفتر مالی در پشتیبان باشد، پیش از بازیابی دفتر اصلی را انتخاب می‌کنید. دفترهای خالی جدا می‌مانند.'],
+ ['study249','دفتر نمونه','برای تمرین، از بخش آموزش و نصب در تنظیمات وارد دفتر نمونه شوید.']
  ].map(([i,t,s])=>'<div class="newsRow">'+badge(i)+'<div><h3>'+t+'</h3><p class="rt">'+s+'</p></div></div>').join(''));
 }

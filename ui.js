@@ -4,6 +4,7 @@ const {names,types,fx,estate}=Book;
 let accounts={},places={};
 const safeNames=obj=>Object.fromEntries(Object.entries(obj).map(([key,value])=>[key,esc(value)]));
 const icons={
+ dots252:'M12 5h.01M12 12h.01M12 19h.01 M11 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
  cart249:'M2 4h3l3 12h12l2-9H6M9 20h1m8 0h1',
  car249:'M4 10l2-6h12l2 6M3 10h18v8H3ZM6 14h2m8 0h2M5 18v2m14-2v2',
  care249:'M3 3h18v18H3ZM12 7v10M7 12h10',
@@ -455,25 +456,26 @@ function render(){
  const mirror=all.state.propertyMirror;
  if(mirror)Object.defineProperty(accounts,mirror,{enumerable:false});
  places=safeNames(all.state.places);
- $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۵٫۱ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
+ $('.asideFoot').textContent=migrationSession?'دفتر مستقل و موقت':!record.transfer?.sample&&blank?'سرمایه پلاس ۲۵٫۲ · دفتر محلی':'دفتر نمونه · ارقام آزمایشی';
  document.documentElement.classList.toggle('large244',displayPrefs().large);
  const customName=getAppName(),alias=bookAlias();
+ const multi252=page==='home'&&!migrationSession&&vault.secured()&&Books252.state().visible.length>1;
  const homeName=migrationSession?'دفتر موقت':record.transfer?.sample?'نمونهٔ ذخیره‌شده':!blank?'دفتر نمونه':
-  alias||(record.transfer?'دفتر دوم':vault.secured()&&vault.current(vault.plusKey(false))!==null?'دفتر شخصی':customName||'سرمایه پلاس');
+  alias||(multi252?Settings245.label():customName||'سرمایه پلاس');
  const brandEl=$('.brand');
  if(brandEl&&customName){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' '+customName+' '});}
  else if(brandEl){brandEl.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=' سرمایه '});}
  const titleEl=$('#title');
  titleEl.textContent=page==='home'?homeName:pages[page];
  if(page==='home'&&!Sections.covered){
-  const multiple=migrationSession||record.transfer||!blank||vault.secured()&&vault.current(vault.plusKey(false))!==null;
+  const multiple=multi252||record.transfer?.sample||!blank;
   if(multiple){
    titleEl.innerHTML=link('books251',esc(homeName)+I('next',16),'book251','مدیریت دفترها، '+esc(homeName));
-  }else if(!alias){
+  }else if(!alias&&!migrationSession){
    titleEl.insertAdjacentHTML('afterbegin','<img src="./plus-180.png" alt="" width="26" height="26">');
   }
  }
- $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۵٫۱':Settings245.label()+' · تومان';
+ $('#date').textContent=page==='home'?today():page==='more'?'سرمایه پلاس · ۲۵٫۲':Settings245.label()+' · تومان';
  $('#nav').innerHTML=Transactions.nav(page);
  $('#nav .on').setAttribute('aria-current','page');
  if(Sections.covered){$('#nav [data-do=add]').disabled=true;return Sections.coverView()}
@@ -481,7 +483,7 @@ function render(){
  const homeTools=link('notifications',I('bell243')+'<span aria-hidden="true"></span>','icon bell244','مرکز اعلان‌ها')+icon('list:home','search','جست‌وجو در همهٔ سوابق');
  const secondary=[['report','chart','کارنامه مالی'],['list:home','search','جست‌وجو در سوابق']];
  if(!migrationSession)secondary.push(['backups','backup','پشتیبان و بازیابی']);
- $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۵٫۱','releaseTag','تازه‌های نسخهٔ ۲۵٫۱'):
+ $('#tools').innerHTML=emptyHome?link('news',I('spark',18)+'۲۵٫۲','releaseTag','تازه‌های نسخهٔ ۲۵٫۲'):
   icon('eye',hidden?'hidden':'eye',hidden?'نمایش ارقام':'پنهان کردن ارقام')+
   (page==='home'?homeTools:'<details class="tools243"><summary aria-label="ابزارهای بیشتر">'+I('more243')+'</summary><div>'+menuLinks(secondary)+'</div></details>')+
   link('add',I('add',24)+'<span>ثبت جدید</span>','primary','ثبت جدید');
@@ -1169,12 +1171,9 @@ document.addEventListener('click',ev=>{
    if(temp){toast('امکان ذخیره در این مرورگر وجود ندارد.');break}
    try{localStorage.setItem(preference,blank?'sample':'blank')}catch{toast('تعویض دفتر امکان‌پذیر نیست.');break}
    blank=!blank;key=currentKey();try{load()}catch{return failClosed()}page='home';render();window.scrollTo(0,0);break;
- case 'books251':{
-  Sections.navigate('more',false);
-  const books=$('[data-group="books"]');
-  if(books){books.open=true;books.querySelector('summary').focus()}
-  break;
- }
+ case 'dismiss252':btn.closest('.restoreSummary')?.remove();$('#title').focus();break;
+ case 'books251':Books252.manager();break;
+ case 'book252':Books252.handle(b,c);break;
  case 'page':Sections.navigate(b,false,!!btn.closest('.sectionPath'));break;
  case 'pickLoan':Sections.pickLoan();break;
  case 'loanSchedule':Sections.pickLoan(true);break;
@@ -1258,7 +1257,7 @@ document.addEventListener('click',ev=>{
  }
  case 'reset':if(blank)break;ownerAction('تأیید بازنشانی دفتر',()=>confirm('بازنشانی','فقط ثبت‌های دفتر آزمایشی فعلی پاک می‌شوند. دفتر دیگر دست‌نخورده می‌ماند.',async()=>{await save(blank?[]:Book.demo(Date.now()));page='home'}));break;
  case 'news':whatsNew();break;
- case 'about':show('سرمایه پلاس · ۲۵٫۱','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
+ case 'about':show('سرمایه پلاس · ۲۵٫۲','<p>مدیریت یکپارچهٔ حساب‌ها، ارز و املاک.</p><p class="rt mt">دفتر نمونه داده‌های ساختگی دارد. برای آزمون انتقال از فایل‌های کپی استفاده کنید. پیش از پاک کردن داده‌های مرورگر، پشتیبان رمزدار بگیرید.</p>');break;
  }
 });
 
@@ -1310,7 +1309,7 @@ function setupForm(k,p){
   tip='دریافت و بازگشت وجه را جدا ثبت کنید.'+(held?' ودیعهٔ ثبت‌شده '+fa(held)+' تومان است.':'');
  }
  if(['newAccount','newPlace'].includes(k))body+='<details><summary>تاریخ ماندهٔ اولیه</summary>'+dateInput('when','تاریخ شمسی')+'</details>';
- show(actionsTitle[k]+(k==='lease'||old?' · '+places[p]:''),'<form id="setup"><p class="rt">'+(blank?'دفتر شخصی · مبالغ به تومان':'دفتر نمونه · مبالغ به تومان')+'</p>'+body+'<p class="rt">'+tip+'</p><div role="alert" id="problem" class="neg"></div><button type="submit" class="primary full mt">ثبت</button></form>');
+ show(actionsTitle[k]+(k==='lease'||old?' · '+places[p]:''),'<form id="setup"><p class="rt">'+(esc(Settings245.label())+' · مبالغ به تومان')+'</p>'+body+'<p class="rt">'+tip+'</p><div role="alert" id="problem" class="neg"></div><button type="submit" class="primary full mt">ثبت</button></form>');
  const f=$('#setup'),id=crypto.randomUUID();
  if(k==='newAccount'){
   f.elements.amount.inputMode='decimal';

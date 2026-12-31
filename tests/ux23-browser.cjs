@@ -136,8 +136,8 @@ const server=http.createServer((q,r)=>{
   assert.equal(await text('#txCount'),'۱ تراکنش');assert(await p.isVisible('#txExplain'));
   await act('page:home');await act('page:transactions');assert.equal(await p.inputValue('#txQuery'),'کنترل');
   await act('eye');assert.equal(await p.inputValue('#txQuery'),'');await act('eye');
-  await p.fill('#txQuery','کنترل');await act('page:more');await act('openPlus:import');await act('page:transactions');
-  assert.equal(await p.inputValue('#txQuery'),'');await act('page:more');await act('leavePlus');
+  await p.fill('#txQuery','کنترل');await act('page:more');await act('books251');await act('book252:open:1');await act('page:transactions');
+  assert.equal(await p.inputValue('#txQuery'),'');await act('page:more');await act('books251');await act('book252:open:0');
   await act('page:transactions');assert.equal(await p.inputValue('#txQuery'),'');
   assert.equal(await snapshot(),before);
  });
@@ -196,19 +196,19 @@ const server=http.createServer((q,r)=>{
   await click('#edit23');await act('close');assert.equal(await snapshot(),before);
  });
  await check('alias-menu-243',async()=>{
-  await act('page:more');await act('openPlus:import');await act('page:more');await act('nameBook');
+  await act('page:more');await act('books251');await act('book252:open:1');await act('page:more');await act('books251');await act('nameBook');
   await p.fill('#nameBook242 input','خانواده');await click('#nameBook242 button');
-  await act('leavePlus');assert.match(await text('[data-do="openPlus:import"]'),/خانواده/);
+  await act('books251');await act('book252:open:0');await act('page:more');await act('books251');assert.match(await text('#manager252'),/خانواده/);await act('close');
   await act('eye');assert.doesNotMatch(await text('#view'),/خانواده/);await act('eye');
   await act('page:hub');await click('.tools243 summary');assert(await p.isVisible('.tools243 [data-do=backups]'));
   await p.keyboard.press('Escape');assert(!await p.isVisible('.tools243 [data-do=backups]'));
   await act('page:more');await snap('switch243');
  },320,680);
  await check('saved-book-242',async()=>{
-  await act('page:more');await act('openPlus:import');
+  await act('page:more');await act('books251');await act('book252:open:1');
   const before=await snapshot();
-  assert.equal(await text('#title'),'دفتر دوم');assert.doesNotMatch(await p.textContent('.asideFoot'),/منتقل/);
-  await act('books251');await p.waitForSelector('[data-group=books][open]');await act('page:home');
+  assert.equal(await text('#title'),'دفتر بازیابی‌شده');assert.doesNotMatch(await p.textContent('.asideFoot'),/منتقل/);
+  await act('books251');await p.waitForSelector('#manager252');await act('close');await act('page:home');
   for(const name of ['home','transactions','finance','loans','exchange','property','budgets','reports','more','hub']){
    await act('page:'+name);assert.equal(await p.locator('.migrationBar').count(),0);
    if(name!=='home')await click('.tools243 summary');
@@ -220,14 +220,14 @@ const server=http.createServer((q,r)=>{
   assert.equal(await snapshot(),before);
  },320,680);
  await check('book-name-242',async()=>{
-  await act('page:more');await act('openPlus:import');const before=await snapshot();
-  await act('page:more');await act('nameBook');await p.fill('#nameBook242 input','دفتر خانواده');await snap('rename242');
+  await act('page:more');await act('books251');await act('book252:open:1');const before=await snapshot();
+  await act('page:more');await act('books251');await act('nameBook');await p.fill('#nameBook242 input','دفتر خانواده');await snap('rename242');
   await click('#nameBook242 button');await act('page:home');assert.equal(await text('#title'),'دفتر خانواده');
   await act('eye');assert.doesNotMatch(await text('main'),/دفتر خانواده/);await act('eye');
-  await act('page:more');await act('leavePlus');await act('page:home');assert.doesNotMatch(await text('#title'),/دفتر خانواده/);
-  await act('page:more');await act('openPlus:import');assert.equal(await text('#title'),'دفتر خانواده');assert.equal(await snapshot(),before);
-  await act('page:more');await act('nameBook');await p.fill('#nameBook242 input','');await click('#nameBook242 button');
-  await act('page:home');assert.equal(await text('#title'),'دفتر دوم');
+  await act('page:more');await act('books251');await act('book252:open:0');await act('page:home');assert.doesNotMatch(await text('#title'),/دفتر خانواده/);
+  await act('page:more');await act('books251');await act('book252:open:1');assert.equal(await text('#title'),'دفتر خانواده');assert.equal(await snapshot(),before);
+  await act('page:more');await act('books251');await act('nameBook');await p.fill('#nameBook242 input','');await click('#nameBook242 button');
+  await act('page:home');assert.equal(await text('#title'),'دفتر بازیابی‌شده');
  });
  await check('temporary-242',async()=>{
   await act('page:more');await act('intake');await click('#auditAdvanced');await click('#openIndependent');
@@ -484,7 +484,7 @@ const server=http.createServer((q,r)=>{
  await check('UX04',async()=>{await act('page:reports');await act('allocation244');assert(await contrast('.attention')>=4.5)},390,844,'normal','dark');
  await check('UX05',async()=>{await act('detail:fee');await act('reverse:fee');const s=await text('dialog[open]');assert(s.includes('آزمایش الف')&&s.includes('۱۲٫۳')&&s.includes('۱۴۰۵'));await act('close');assert.equal(await net(),671408878)});
  await check('UX06',async()=>{await act('backups');await p.click('#readFile');const file=(await require('../protection.js').create(pw,books)).text;
- await p.setInputFiles('#fileInput',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(typeof file==='string'?file:JSON.stringify(file))});await p.fill('#currentPass',pw);await click('#accessForm button[type=submit]');await click('#restoreAll');await click('[data-secret-kind=text]');for(const e of await p.locator('dialog input[type=password]').all())await e.fill(pw);await click('#accessForm button[type=submit]');await p.waitForSelector('[data-do=leavePlus]:visible');assert.match(await text('#view'),/دفتر منتقل‌شده/);await snap('restore');await act('leavePlus');assert.equal(await net(),671408878)},390,844,'new');
+ await p.setInputFiles('#fileInput',{name:'demo.json',mimeType:'application/json',buffer:Buffer.from(typeof file==='string'?file:JSON.stringify(file))});await p.fill('#currentPass',pw);await click('#accessForm button[type=submit]');await click('#restoreAll');await click('[name=main252][value="1"]');await click('[data-secret-kind=text]');for(const e of await p.locator('dialog input[type=password]').all())await e.fill(pw);await click('#accessForm button[type=submit]');await p.waitForSelector('.restoreSummary');assert.match(await text('#view'),/دفتر بازیابی‌شده/);await snap('restore');await act('books251');await act('book252:open:0');assert.equal(await net(),671408878)},390,844,'new');
  await check('UX07',async()=>{await click('.wealth250 summary');assert.match(await text('.wealth250'),/۶۵٬۰۰۰٬۰۰۰/);await act('report');const s=await text('.assetBridge');for(const n of ['۱۳۲٬۱۴۰','۶۵٬۰۰۰','۶۷٬۱۴۰'])assert(s.includes(n));await snap('assets');await click('[data-action=mask]');assert(!(await text('.wealth250')).includes('۶۷٬۱۴۰'))});
  await check('UX08',async()=>{
   assert.equal(await p.locator('.quickBalances').count(),0);

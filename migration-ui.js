@@ -108,11 +108,8 @@ function plusReport(){
 }
 function resumePlus(){
  const slot=localStorage.getItem(plusResume);
- if(vault.isPlus(slot)){
-   if(!vault.secured()||vault.current(slot)===null)throw Error('دفتر محفوظ در دسترس نیست.');
-   blank=true;key=slot;
- }
- else{blank=usePersonal();key=currentKey()}
+ key=Books252.resume(vault.isPlus(slot)?slot:usePersonal()?'studio.practice.2':'studio.sandbox.1');
+ blank=key!=='studio.sandbox.1';
 }
 function openPlus(sample){
  if(studioLocked||writing||migrationSession||!vault.secured())return;
@@ -150,11 +147,12 @@ function preparePlus(next,previous,fromFile=false){
  const sample=next.transfer.sample,dest=vault.plusKey(sample),secured=vault.secured();
  vault.parse(JSON.stringify(next),dest);
  const target=vault.validate(next.events,true);
+ const first=!sample&&!Books252.info('studio.practice.2').count;
  const tip=secured?'قفل فعلی برنامه از این دفتر هم محافظت می‌کند.':'یک رمز برای قفل برنامه بسازید. دفترهای قبلی هم رمزگذاری می‌شوند. رمز فراموش‌شده قابل بازیابی نیست.';
  accessForm(fromFile?'بازیابی دفتر PLUS':'ذخیرهٔ رمزدار',
- '<div class="preview">'+row(plusLabel(sample),fa(next.events.length)+' ثبت')+row(target.summary.unknown?'خالص با بدهی‌های مشخص به تومان':'خالص دارایی به تومان',money(target.summary.net))+'</div>'+
+ '<div class="preview">'+row(first?'دفتر اصلی':plusLabel(sample),fa(next.events.length)+' ثبت')+row(target.summary.unknown?'خالص با بدهی‌های مشخص به تومان':'خالص دارایی به تومان',money(target.summary.net))+'</div>'+
  '<p class="rt hint">'+tip+'</p><p class="rt">فقط روی این مرورگر ذخیره می‌شود. برای بازیابی در دستگاه دیگر فایل پشتیبان بگیرید.</p>'+
- (secured?currentPass():freshPass('پین یا رمز برنامه')),fromFile?'بازیابی در دفتر جداگانه':'ذخیره روی این دستگاه',
+ (secured?currentPass():freshPass('پین یا رمز برنامه')),fromFile?(first?'بازیابی دفتر اصلی':'بازیابی در دفتر جداگانه'):'ذخیره روی این دستگاه',
  async({pw,active,signal})=>{
    if(!active()||writing||vault.secured()!==secured||vault.current(dest)!==null)throw Error('وضعیت دفتر تغییر کرده است.');
    const context=migrationSession;
@@ -165,15 +163,22 @@ function preparePlus(next,previous,fromFile=false){
    }finally{writing=false}
    if(studioLocked||document.hidden||migrationSession!==context)return lockScreen(false);
    if(context)leaveMigration(false);
-   openPlus(sample);
+   if(first)restored252(dest);
+   else{Books252.reveal(dest);openPlus(sample)}
    toast('دفتر رمزدار ذخیره شد.');
  },'ذخیره انجام نشد. دفتر قبلی را بررسی کنید.');
 }
 function restorePlus(d){
  const next={events:d.events,transfer:d.transfer},sample=d.transfer.sample,dest=vault.plusKey(sample);
  vault.parse(JSON.stringify(next),dest);
- if(vault.current(dest)===null)return preparePlus(next,{raw,record},true);
- if(key!==dest)throw Error('ابتدا از «تنظیمات» وارد «'+plusLabel(sample)+'» شوید و فایل را همان‌جا بررسی کنید.');
+ if(vault.current(dest)===null){
+  if(!sample&&duplicate252(next.events,'studio.practice.2'))return;
+  return preparePlus(next,{raw,record},true);
+ }
+ const stored=vault.parse(vault.current(dest),dest);
+ if(vault.sameTransfer(stored,next)&&compareEvents(stored.events,next.events).identical)
+  return show('بررسی پشتیبان','<p>همین اطلاعات قبلاً بازیابی شده است. دفتر جدیدی ساخته نشد.</p>'+link('books251','مدیریت دفترها','primary full'));
+ if(key!==dest)throw Error('ابتدا از «تنظیمات» وارد «'+Settings245.label(dest)+'» شوید و فایل را همان‌جا بررسی کنید.');
  if(!vault.sameTransfer(record,next))throw Error('این فایل مربوط به انتقال دیگری است. دفتر فعلی تغییر نکرد.');
  reviewRestore(next.events,d.savedAt,'پشتیبان PLUS');
 }
