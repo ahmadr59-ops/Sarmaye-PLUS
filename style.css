@@ -266,7 +266,8 @@ button.lockSymbol.bioSymbol{cursor:pointer;box-shadow:0 8px 20px color-mix(in sr
 }
 #reportBody{margin-top:16px}
 #reportBody .line,.legend{flex-wrap:wrap;overflow-wrap:anywhere}
-#results .item{content-visibility:auto;contain-intrinsic-size:auto 68px}
+/* Render the first screen of results immediately, including single-category drill-downs. */
+#results .item:nth-child(n+9){content-visibility:auto;contain-intrinsic-size:auto 68px}
 #repeat[hidden]{display:none}
 #matchPartner{overflow-wrap:anywhere}
 #matchPartner select{min-width:0;max-width:100%;text-overflow:ellipsis}
@@ -2094,4 +2095,127 @@ button.more252{width:44px;height:44px;flex:none;background:var(--surface);border
 @media(min-width:940px){
  .shell:has(.home250) .title:before{display:none}
  .shell:has(.home250) .title{display:block}
+}
+
+/* Shared surfaces. Keep positive/negative amounts independent of navigation colour. */
+:root:root {
+ --ink:var(--pilot-ink);--muted:var(--pilot-muted);--blue:var(--pilot-link);
+ --green:var(--pilot-good);--red:var(--pilot-bad);--line:var(--pilot-line);--soft:var(--pilot-tint);
+ --bg:var(--pilot-paper);--surface:var(--pilot-paper);--surface-input:var(--pilot-paper);
+ --surface-alt:var(--pilot-soft);--surface-soft:var(--pilot-soft);--hover-row:var(--pilot-soft);
+ --border-input:color-mix(in srgb,var(--ink) 49%,var(--surface));--hero-bg:var(--pilot-bank);
+ font-variant-numeric:tabular-nums
+}
+:root:root .primary,#nav .txAdd span,#view .filters24 button[aria-pressed=true],#modal .unitBar button[aria-pressed=true]{
+ background:var(--pilot-fill);color:white
+}
+:root:root :is(.primary,.secondary){border-radius:14px}
+:root:root :is(#tools .icon,.tools243>summary,#modal .dialogHead .icon){
+ width:44px;min-height:44px;border-radius:50%;color:var(--ink);background:var(--surface-alt);box-shadow:none;border:none
+}
+#nav .txAdd span{border-radius:50%;box-shadow:none}
+#nav .on{color:var(--blue);background:var(--soft)}
+.shell header{margin-bottom:10px}
+.shell .title #date{color:var(--muted)}
+#view .sectionPath{margin:-4px 0 6px;font-size:.89rem}
+#view .sectionPath .plain{color:var(--blue)}
+#view :is(.panel,.shortcuts,.group245,.reportTile244,.tile24){box-shadow:none}
+#view :is(.tile24,.reportTile244):is(:hover,:focus-visible){border-color:var(--blue)}
+#view .shortcut .badge{border-radius:15px;box-shadow:none;background-image:none}
+#view :is(.find24,.filters24){background:var(--surface-alt);border-color:var(--line)}
+#view .find24:focus-within{outline:3px solid var(--blue);outline-offset:1px}
+#view .tiles24,#view .reports244{gap:10px}
+#view :is(.tile24,.reportTile244){
+ border-radius:19px;padding:14px;background:var(--surface-alt);border:1px solid transparent;
+ font-weight:730;gap:4px;min-height:116px
+}
+#view .tile24 .art24,#view .reportTile244 .art24{border-radius:14px}
+#view .tile24 small:not(.neg){color:var(--muted)}
+#view .tile24:after{border-width:0 0 1.7px 1.7px}
+#view .reportTile244>svg{color:var(--muted)}
+#view :is(.reports,.reportTile244,.group245) .art24,
+#view .hubActions .badge,#view[data-page=reports] .menuGroups .badge{
+ color:var(--blue);background:var(--soft)
+}
+#view .reportTile244[data-do=report]{background:var(--pilot-bank);color:white}
+#view .reportTile244[data-do=report] :is(.art24,svg){color:white}
+#view .reportTile244[data-do=report] .art24{background:#ffffff22}
+#view :is(.hubActions,.menuGroups .panel){border:none;padding-inline:4px}
+#view .menuGroups .block{min-height:54px}
+#view .settings245{gap:8px}
+#view .group245{background:var(--surface);border-color:var(--line)}
+#view .group245[open]{border-color:var(--blue)}
+#view .group245[open]>summary{background:var(--surface-alt);border-radius:17px 17px 0 0}
+#view .group245 .options245{border:none}
+#view :is(.group245>summary,button.group245){padding:12px;min-height:76px}
+#view .group245[data-group=security] .art24{background:var(--pilot-reminder);color:var(--pilot-warm)}
+#view .group245[data-do=backups] .art24{background:color-mix(in srgb,var(--green) 10%,var(--surface));color:var(--green)}
+#view .menuNote{line-height:1.85}
+
+/* Assets, bank accounts, liabilities and budgets */
+#view .cards{gap:10px;margin-bottom:12px}
+#view .cards>.panel{border-radius:18px;background:var(--surface-alt);border:none}
+#view .cards>.panel:first-child,#view #loans .summary24,#modal .periodReview.hero{
+ color:white;background:var(--pilot-bank);border-radius:20px
+}
+#view .cards>.panel:first-child .right{font-weight:650}
+#view .cards>.panel:first-child :is(.balance small,.kpiSub),#view .summary24 small{color:#eeedff}
+#view .cards>.panel:first-child .kpiSub{border-color:#ffffff38}
+#view .cards>.panel:first-child .badge{background:#ffffff26;color:white}
+#view .cards>.panel:first-child .balance bdi{font-weight:780}
+#view .cards>.panel:not(:first-child) .balance small{color:var(--muted)}
+#view :is([data-do="page:budgets"],[data-do="form:rate"]) .badge{background:var(--soft);color:var(--blue)}
+#view .cards .addRate243{color:var(--blue)}
+#view .paid244{background:var(--surface-alt);border:none;border-radius:16px}
+#view .paid244 summary{min-height:44px}
+#view .accCard .accMain{font-weight:660}
+#view .accCard .accAmt{font-variant-numeric:tabular-nums}
+#view .accCard .bankBadge{box-shadow:none}
+#view .loanProgBar{background:var(--soft)}
+#view .loanProgBar span{background:var(--blue)}
+#view .loanCard .secondary{min-height:44px;background:var(--soft);color:var(--blue)}
+#view .pulseRow>div{padding:13px;border-radius:15px}
+#view .pulseRow small{color:var(--muted);line-height:1.8}
+#view .monthPulse .plain{min-height:44px}
+#modal .accHeroHead{background:var(--soft);color:var(--ink)}
+#modal .accStatGrid small{color:var(--muted)}
+#modal .item .value .runBal{white-space:normal;overflow-wrap:normal;line-height:1.75}
+#modal .item:has(.runBal) .value{min-width:0}
+#modal .budgetCard,#modal .preview:not(.error){border-radius:15px}
+#modal .dialogHead{background:var(--surface)}
+#modal .dialogHead h2{line-height:1.7}
+#modal .choice{border-radius:16px;min-height:58px;background:var(--surface-alt);border-color:transparent;color:var(--ink)}
+#modal .choice svg{color:var(--blue)}
+#modal .dialogBody :is(input,select,textarea):focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#modal .dialogBody .primary,#gate .primary{min-height:48px}
+#modal #entry:not(.pilotExpense)>.unitBar{border-radius:16px;background:var(--surface-alt);padding:5px 12px}
+#modal #entry:not(.pilotExpense)>.unitBar button:not([aria-pressed=true]){border:none;color:var(--muted)}
+#modal #entry:not(.pilotExpense)>label>input[name=amount]{font-size:1.35rem;font-weight:750;font-variant-numeric:tabular-nums}
+#modal :is(.amtQuick,.jDateQuick) button{min-height:44px;min-width:44px}
+#modal .dialogBody #review23 .line{gap:10px;overflow-wrap:anywhere}
+#modal .dialogBody :is(.loanTabs,.smsTabs) .on{color:var(--blue);background:var(--surface)}
+#modal .dialogBody .compare242>div:last-child,#preview245{background:var(--pilot-bank)}
+:root:root :is(button,summary,a):focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+:root:root :is(.hero,.summary24,.cash250) :focus-visible{outline-color:white}
+@media(max-width:939px){
+ .shell main{padding-top:max(10px,env(safe-area-inset-top))}
+ #nav .txAdd span{width:42px;height:42px}
+ #nav .on{background:none}
+ #view .cards>.panel:first-child{padding:14px 16px}
+ #view:not([data-page=home]) .shortcuts{border:none;padding-inline:0}
+ #view .workspace .panel:not(.quotePanel){padding-inline:4px;border:none}
+ #view .settings245{gap:0}
+ #view .group245:not([open]){border:none;border-bottom:1px solid var(--line);border-radius:0}
+ #view :is(.group245>summary,button.group245){padding:12px 4px;min-height:80px}
+ #view .group245[open]>summary{padding-inline:10px}
+ #view .group245[open]{margin-block:6px}
+}
+@media(max-width:365px){
+ #view :is(.tile24,.reportTile244){padding:10px;min-height:108px}
+ #view .cards>.panel:not(:first-child){padding-inline:10px}
+ #view .pulseRow>div{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ button,.shortcut .badge,.tile24{transition:none}
+ button:active:not(:disabled),.shortcut:active .badge,.tile24:active{transform:none}
 }

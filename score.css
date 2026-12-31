@@ -260,3 +260,20 @@ main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .bipolar .scale:after{content:'';position:absolute;left:50%;height:15px;top:-3px;border-left:1px solid #fff}
 .deep .pair span{color:var(--muted)}
 :focus-visible{outline:3px solid #0077db;outline-offset:2px}
+
+/* Shadow DOM mirrors the ledger's palette, with separate gain and loss colours. */
+:host,:host([data-theme="dark"]){
+ --ink:var(--pilot-ink);--muted:var(--pilot-muted);--teal:var(--pilot-link);
+ --green:var(--pilot-good);--red:var(--pilot-bad);--line:var(--pilot-line);
+ --shade:var(--pilot-soft);--tint:var(--pilot-tint);
+ background:var(--pilot-soft);font-variant-numeric:tabular-nums
+}
+:host([data-theme]) :is(header,.card,dialog,.sheetTop){background:var(--pilot-paper);border-color:var(--line)}
+:host([data-theme]) :is(.tabs,.units){background:var(--shade)}
+:host([data-theme]) :is(.tabs,.units) .on{background:var(--pilot-paper);color:var(--teal);border-color:var(--line)}
+:host([data-theme]) .periods .on{background:var(--tint);color:var(--teal)}
+:host([data-theme]) .primary{background:var(--pilot-fill);color:white}
+:host .square{border-radius:50%;color:var(--ink)}
+:host .assetBridge{background:var(--pilot-bank);border-radius:18px}
+:host :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
