@@ -47,7 +47,7 @@ function walletArt(){
 function startScreen(){
  const secure=vault.secured();
  const entry=(id,i,label)=>link(id,'<span class="right">'+badge(i)+label+'</span>'+I('next',18),'block between');
- return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.2</span></div>'+
+ return '<section class="welcome panel"><div class="artBoard">'+walletArt()+'<span dir="ltr">Sarmaye PLUS · 25.3</span></div>'+
  '<div class="welcomeText"><h2>'+(secure?'اولین ثبت را انتخاب کنید':'به سرمایه پلاس خوش آمدید')+'</h2>'+
  (secure?'<p class="rt">با هر کدام که می‌خواهید شروع کنید.</p>'+entry('form:newAccount','finance','حساب جدید')+entry('form:newPlace','property','ملک جدید')+entry('form:fxStart','exchange','موجودی ارز'):
  '<p class="rt">حساب‌ها، ارز و املاک را یک‌جا مدیریت کنید. اطلاعات دفتر با رمز روی همین دستگاه می‌ماند.</p>'+link('security',I('lock',20)+'ساخت دفتر رمزدار','primary full')+link('switch',I('eye',20)+'مشاهدهٔ دفتر نمونه','secondary full'))+
@@ -248,7 +248,10 @@ function nameBook(target=key){
 }
 function morePage(){return Settings245.view()}
 function whatsNew(){
- show('تازه‌های نسخهٔ ۲۵٫۲',[
+ show('تازه‌های نسخهٔ ۲۵٫۳',[
+ ['chart','عملکرد ماه','در خانه، درآمد و هزینهٔ ماه را کنار هم ببینید. ماندهٔ نقد و بانک و پرداخت‌های هفت روز آینده در بخش جداگانه نمایش داده می‌شوند.'],
+ ['expense','ثبت هزینه','پیش از تأیید، حساب و مبلغ را بررسی کنید. پس از ثبت، از پیام موفقیت به جزئیات هزینه بروید.'],
+ ['list','گزارش‌ها و حساب‌ها','از «بخش‌ها» به حساب‌ها، وام‌ها، املاک، صرافی، بودجه و گزارش‌ها دسترسی دارید.'],
  ['finance','مدیریت دفترها','دفتر اصلی را تعیین کنید. دفترهای دیگر را مخفی یا بایگانی کنید و در صورت نیاز بازگردانید.'],
  ['history','بازیابی اطلاعات','اگر دو دفتر مالی در پشتیبان باشد، پیش از بازیابی دفتر اصلی را انتخاب می‌کنید. دفترهای خالی جدا می‌مانند.'],
  ['study249','دفتر نمونه','برای تمرین، از بخش آموزش و نصب در تنظیمات وارد دفتر نمونه شوید.']
